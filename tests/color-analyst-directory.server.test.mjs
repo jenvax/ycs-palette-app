@@ -1,13 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { DIRECTORY_BIO_LIMIT, hasDirectoryAccess, normalizeDirectoryListing, validateDirectoryImageUpload, validateDirectoryListing } from "../app/services/color-analyst-directory.server.js";
+import { DIRECTORY_BIO_LIMIT, canManageDirectoryOwner, hasDirectoryAccess, hasDirectoryAdminAccess, hasDirectoryConsultantAccess, normalizeDirectoryListing, validateDirectoryImageUpload, validateDirectoryListing } from "../app/services/color-analyst-directory.server.js";
 
 test("YCSMEMBER and TRADE have directory access", () => {
   assert.equal(hasDirectoryAccess(["YCSMEMBER"]), true);
   assert.equal(hasDirectoryAccess(["trade"]), true);
   assert.equal(hasDirectoryAccess(["YCS_ADMIN"]), true);
   assert.equal(hasDirectoryAccess(["FREEMEMBER"]), false);
+});
+
+test("directory roles distinguish administrators from eligible consultants", () => {
+  assert.equal(hasDirectoryAdminAccess([" ycs_admin "]), true);
+  assert.equal(hasDirectoryAdminAccess(["TRADE"]), false);
+  assert.equal(hasDirectoryConsultantAccess(["trade"]), true);
+  assert.equal(hasDirectoryConsultantAccess(["YCSMEMBER"]), true);
+  assert.equal(hasDirectoryConsultantAccess(["YCSMEMBER_CERTIFICATION"]), true);
+  assert.equal(hasDirectoryConsultantAccess(["YCMEMBER_CERTIFICATION"]), true);
+  assert.equal(hasDirectoryConsultantAccess(["YCS_ADMIN"]), false);
+});
+
+test("only administrators can manage another customer's directory listing", () => {
+  assert.equal(canManageDirectoryOwner("100", "100", false), true);
+  assert.equal(canManageDirectoryOwner("100", "200", false), false);
+  assert.equal(canManageDirectoryOwner("100", "200", true), true);
 });
 
 test("publish validation allows an optional valid website URL", () => {

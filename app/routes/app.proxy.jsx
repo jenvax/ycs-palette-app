@@ -7,11 +7,14 @@ import { validateClientPaletteAccessToken } from "../services/trade-client-palet
 import { createTradePaletteAccessToken } from "../services/trade-palette-access-token.server.js";
 import { giveTradeClientPaletteAccess } from "../services/trade-palette-access.server.js";
 import {
+  canManageDirectoryOwner,
   deleteOwnDirectoryListing,
-  getCustomerDirectoryEligibility,
+  getCustomerDirectoryTags,
+  getDirectoryConsultants,
   getOwnDirectoryListing,
   getPublishedDirectoryListings,
   hasDirectoryAccess,
+  hasDirectoryAdminAccess,
   saveOwnDirectoryListing,
   setOwnDirectoryStatus,
   uploadDirectoryImage
@@ -428,7 +431,7 @@ function verifyAppProxySignature(url, sharedSecret) {
   }
 }
 
-async function requireSignedDirectoryCustomer(request, url) {
+async function getSignedDirectoryActor(request, url) {
   let proxyContext;
   try {
     proxyContext = await authenticate.public.appProxy(request);
@@ -437,19 +440,33 @@ async function requireSignedDirectoryCustomer(request, url) {
   }
   const id = normalizeCustomerId(url.searchParams.get("logged_in_customer_id"));
   if (!id) throw Object.assign(new Error("Please sign in to manage your directory listing"), { status: 401 });
-  let eligible = false;
+  let tags = [];
   if (proxyContext?.admin) {
     const response = await proxyContext.admin.graphql(
       `#graphql query DirectoryCustomerAccess($id: ID!) { customer(id: $id) { tags } }`,
       { variables: { id: `gid://shopify/Customer/${id}` } }
     );
     const result = await response.json();
-    eligible = hasDirectoryAccess(result.data?.customer?.tags || []);
+    tags = result.data?.customer?.tags || [];
   } else {
-    eligible = await getCustomerDirectoryEligibility(id);
+    tags = await getCustomerDirectoryTags(id);
   }
-  if (!eligible) throw Object.assign(new Error("An active YCS membership is required"), { status: 403 });
-  return id;
+  if (!hasDirectoryAccess(tags)) throw Object.assign(new Error("An active YCS membership is required"), { status: 403 });
+  return { id, isAdmin: hasDirectoryAdminAccess(tags) };
+}
+
+async function requireSignedDirectoryCustomer(request, url) {
+  return (await getSignedDirectoryActor(request, url)).id;
+}
+
+async function resolveDirectoryOwner(request, url, requestedCustomerId, signedActor) {
+  const actor = signedActor || await getSignedDirectoryActor(request, url);
+  const ownerId = normalizeCustomerId(requestedCustomerId) || actor.id;
+  if (!/^\d+$/.test(ownerId)) throw Object.assign(new Error("Enter a valid consultant customer ID"), { status: 400 });
+  if (!canManageDirectoryOwner(actor.id, ownerId, actor.isAdmin)) {
+    throw Object.assign(new Error("Only a YCS administrator can manage another consultant's listing"), { status: 403 });
+  }
+  return { ...actor, ownerId };
 }
 
 function firstSavedDrapedField(fields, names) {
@@ -1469,14 +1486,20 @@ export async function loader({ request }) {
 
   if (action === "colorAnalystDirectory") {
     try {
-      const listingPromise = loggedInCustomerId
-        ? getOwnDirectoryListing(loggedInCustomerId)
-        : Promise.resolve(null);
-      const [, listing] = await Promise.all([
-        requireSignedDirectoryCustomer(request, url),
-        listingPromise,
-      ]);
-      return Response.json({ listing });
+      const actor = await getSignedDirectoryActor(request, url);
+      if (url.searchParams.get("admin") === "consultants") {
+        if (!actor.isAdmin) throw Object.assign(new Error("YCS administrator access is required"), { status: 403 });
+        return Response.json({ consultants: await getDirectoryConsultants() });
+      }
+      const targetCustomerId = url.searchParams.get("targetCustomerId");
+      const resolved = await resolveDirectoryOwner(request, url, targetCustomerId, actor);
+      const listing = await getOwnDirectoryListing(resolved.ownerId);
+      return Response.json({
+        listing,
+        managedCustomerId: resolved.ownerId,
+        isAdmin: resolved.isAdmin,
+        isManagingConsultant: resolved.ownerId !== resolved.id
+      });
     } catch (error) {
       console.error("colorAnalystDirectory loader failed:", error);
       return Response.json({ error: error.message || "Unable to load your listing" }, { status: error.status || 500 });
@@ -2302,8 +2325,9 @@ export async function action({ request }) {
 
   if (actionName === "colorAnalystDirectory") {
     try {
-      const ownerId = await requireSignedDirectoryCustomer(request, url);
       const body = await request.json();
+      const resolved = await resolveDirectoryOwner(request, url, body.targetCustomerId || url.searchParams.get("targetCustomerId"));
+      const ownerId = resolved.ownerId;
       const operation = String(body.operation || "save");
       if (operation === "delete") {
         await deleteOwnDirectoryListing(ownerId);

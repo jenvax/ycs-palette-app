@@ -11,9 +11,14 @@
   var previewCard = root.querySelector('[data-preview-card]');
   var loading = root.querySelector('[data-load]');
   var imagePreview = root.querySelector('[data-image]');
-  var endpoint = root.dataset.url + '?action=colorAnalystDirectory';
-  var draftKey = 'ycs-directory-draft-' + root.dataset.customerId;
-  var listingCacheKey = 'ycs-directory-listing-' + root.dataset.customerId;
+  var actorCustomerId = String(root.dataset.customerId || '');
+  var isAdmin = root.dataset.directoryAdmin === 'true';
+  var requestedCustomerId = new URLSearchParams(window.location.search).get('consultantId') || '';
+  var managedCustomerId = isAdmin && /^\d+$/.test(requestedCustomerId) ? requestedCustomerId : actorCustomerId;
+  var isManagingConsultant = managedCustomerId !== actorCustomerId;
+  var endpoint = root.dataset.url + '?action=colorAnalystDirectory' + (isManagingConsultant ? '&targetCustomerId=' + encodeURIComponent(managedCustomerId) : '');
+  var draftKey = 'ycs-directory-draft-' + managedCustomerId;
+  var listingCacheKey = 'ycs-directory-listing-' + managedCustomerId;
   var listing = null;
   var image = { imageUrl: '', imagePublicId: '' };
   var saveTimer = null;
@@ -26,6 +31,75 @@
     contactEmail: 'contact email',
     bio: 'short bio'
   };
+
+  function setManagedCustomer(customerId) {
+    var id = String(customerId || '').trim();
+    if (!/^\d+$/.test(id)) {
+      var status = root.querySelector('[data-admin-status]');
+      if (status) {
+        status.hidden = false;
+        status.textContent = 'Enter a valid Shopify customer ID.';
+      }
+      return;
+    }
+    var url = new URL(window.location.href);
+    if (id === actorCustomerId) url.searchParams.delete('consultantId');
+    else url.searchParams.set('consultantId', id);
+    window.location.assign(url.toString());
+  }
+
+  function setManagedHeading(label) {
+    if (!isManagingConsultant) return;
+    var heading = root.querySelector('[data-directory-heading]');
+    var intro = root.querySelector('[data-directory-intro]');
+    if (heading) heading.textContent = label ? label + ' Directory Listing' : 'Consultant Directory Listing';
+    if (intro) intro.textContent = 'Create and manage this consultant\'s listing in the Your Color Style Color Analyst Directory.';
+  }
+
+  function initializeAdminManager() {
+    if (!isAdmin) return;
+    var select = root.querySelector('[data-admin-consultant]');
+    var idInput = root.querySelector('[data-admin-customer-id]');
+    var loadButton = root.querySelector('[data-admin-load]');
+    var status = root.querySelector('[data-admin-status]');
+    if (idInput) idInput.value = managedCustomerId;
+    if (loadButton) loadButton.addEventListener('click', function () { setManagedCustomer(idInput.value); });
+    if (idInput) idInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); setManagedCustomer(idInput.value); }
+    });
+    if (select) select.addEventListener('change', function () { setManagedCustomer(this.value); });
+    fetch(root.dataset.url + '?action=colorAnalystDirectory&admin=consultants').then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok) throw new Error(data.error || 'Unable to load consultants');
+        return data;
+      });
+    }).then(function (data) {
+      var selectedLabel = '';
+      (data.consultants || []).forEach(function (consultant) {
+        if (consultant.customerId === actorCustomerId) return;
+        var option = document.createElement('option');
+        option.value = consultant.customerId;
+        var identity = consultant.name || consultant.email || ('Customer ' + consultant.customerId);
+        var state = consultant.listingStatus === 'published' ? 'Published' : (consultant.listingStatus === 'draft' ? 'Draft' : 'No listing');
+        option.textContent = identity + ' — ' + state;
+        option.selected = consultant.customerId === managedCustomerId;
+        if (option.selected) selectedLabel = identity;
+        select.appendChild(option);
+      });
+      if (isManagingConsultant && !selectedLabel) {
+        var option = document.createElement('option');
+        option.value = managedCustomerId;
+        option.textContent = 'Customer ' + managedCustomerId;
+        option.selected = true;
+        select.appendChild(option);
+      }
+      setManagedHeading(selectedLabel);
+    }).catch(function (error) {
+      status.hidden = false;
+      status.textContent = error.message;
+      setManagedHeading('');
+    });
+  }
 
   function request(body) {
     return fetch(endpoint, {
@@ -102,7 +176,9 @@
     try {
       if (data) localStorage.setItem(listingCacheKey, JSON.stringify(data));
       else localStorage.removeItem(listingCacheKey);
-    } catch (error) {}
+    } catch (error) {
+      // Storage can be unavailable in private browsing; the server remains authoritative.
+    }
   }
 
   function persistDraft() {
@@ -256,7 +332,7 @@
       fill(listing);
       form.hidden = true;
       showPreview(listing);
-      showMessage('Your listing is published.');
+      showMessage(isManagingConsultant ? 'The consultant listing is published.' : 'Your listing is published.');
     }).catch(function (error) {
       var errorFields = error.errors ? Object.keys(error.errors) : [];
       var errorLabels = errorFields.map(function (field) {
@@ -275,7 +351,7 @@
       listing = response.listing;
       cacheListing(listing);
       updateActionLabels(listing);
-      showMessage('Your listing has been unpublished.');
+      showMessage(isManagingConsultant ? 'The consultant listing has been unpublished.' : 'Your listing has been unpublished.');
     }).catch(function (error) {
       showMessage(error.message, true);
     }).finally(function () {
@@ -315,6 +391,7 @@
   };
 
   var initialListing = cachedListing();
+  initializeAdminManager();
   if (initialListing) {
     listing = initialListing;
     loading.hidden = true;

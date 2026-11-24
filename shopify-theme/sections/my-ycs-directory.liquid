@@ -1,20 +1,30 @@
-{% assign paid = false %}{% assign free = false %}
+{% assign paid = false %}{% assign admin = false %}{% assign free = false %}
 {% if customer %}
   {% for customer_tag in customer.tags %}
     {% assign normalized_customer_tag = customer_tag | strip | upcase %}
-    {% if normalized_customer_tag == 'YCSMEMBER' or normalized_customer_tag == 'TRADE' or normalized_customer_tag == 'YCS_ADMIN' %}
+    {% if normalized_customer_tag == 'YCS_ADMIN' %}
+      {% assign admin = true %}
       {% assign paid = true %}
-      {% break %}
+    {% elsif normalized_customer_tag == 'YCSMEMBER' or normalized_customer_tag == 'TRADE' or normalized_customer_tag == 'YCSMEMBER_CERTIFICATION' or normalized_customer_tag == 'YCMEMBER_CERTIFICATION' %}
+      {% assign paid = true %}
     {% endif %}
   {% endfor %}
 {% endif %}
 {% if customer and paid == false %}{% assign free = true %}{% endif %}
-<section class="dir{% if free %} dir--locked{% endif %}"{% if paid %} data-directory-manager data-url="/apps/palette-data" data-customer-id="{{ customer.id }}"{% endif %}>
+<section class="dir{% if free %} dir--locked{% endif %}"{% if paid %} data-directory-manager data-url="/apps/palette-data" data-customer-id="{{ customer.id }}" data-directory-admin="{{ admin }}"{% endif %}>
   <nav>{% render 'my-ycs-logo' %}<a href="/pages/my-ycs">Back to My YCS</a><a href="mailto:support@yourcolorstyle.com">Contact</a></nav>
   {% if customer == nil %}
     <h1>Directory</h1><p>Please sign in to access My YCS.</p><a class="btn" href="{{ routes.account_login_url }}?return_url=%2Fpages%2Fmy-ycs">Sign In</a>
   {% elsif paid %}
-    <header><small>MY YCS</small><h1>My Directory Listing</h1><p>Create and manage the listing potential clients see in the Your Color Style Color Analyst Directory.</p></header>
+    <header><small>MY YCS</small><h1 data-directory-heading>My Directory Listing</h1><p data-directory-intro>Create and manage the listing potential clients see in the Your Color Style Color Analyst Directory.</p></header>
+    {% if admin %}
+      <section class="admin-manager" data-admin-manager>
+        <div><h2>Manage Consultant Listings</h2><p>Select a consultant or enter their Shopify customer ID to create or update their directory listing.</p></div>
+        <label>Consultant<select data-admin-consultant><option value="{{ customer.id }}">My listing</option></select></label>
+        <div class="admin-manager__id"><label>Customer ID<input data-admin-customer-id inputmode="numeric" pattern="[0-9]*" placeholder="Shopify customer ID"></label><button type="button" data-admin-load>Manage Listing</button></div>
+        <p data-admin-status role="status" aria-live="polite" hidden></p>
+      </section>
+    {% endif %}
     <p data-msg role="status" aria-live="polite" hidden></p><p data-load>Loading your listing...</p>
     <section data-preview hidden>
       <div class="preview-card" id="ycs-analyst-directory-preview" data-preview-card></div>
@@ -53,5 +63,7 @@
 .dir{--ycs-directory-navy:#12253f;--ycs-directory-ink:#292832;--ycs-directory-muted:#505868;--ycs-directory-border:#ece8e3;--ycs-directory-violet:#7b5cff;--ycs-directory-violet-hover:#6546ce;color:var(--ycs-directory-ink);font-family:Poppins,Arial,Tahoma,Verdana,sans-serif}.dir h1{color:var(--ycs-directory-navy);font-family:Georgia,"Times New Roman",serif;font-weight:400}.dir h2,.dir label{color:var(--ycs-directory-navy);font-family:Poppins,Arial,Tahoma,Verdana,sans-serif}.dir p,.dir .grid span{color:var(--ycs-directory-muted)}.dir small{color:var(--ycs-directory-violet)}.dir .btn,.dir button:not(.link):not(.close){min-height:46px;border-color:var(--ycs-directory-violet);border-radius:10px;background:var(--ycs-directory-violet);color:#fff;font-family:Poppins,Arial,Tahoma,Verdana,sans-serif;font-weight:700;padding:12px 24px;transition:background-color 200ms ease,transform 200ms ease}.dir .btn:hover,.dir button:not(.link):not(.close):hover{background:var(--ycs-directory-violet-hover)!important;color:#fff!important;transform:translateY(-1px)}.dir .link{color:var(--ycs-directory-violet-hover)!important;font-family:Poppins,Arial,Tahoma,Verdana,sans-serif;font-weight:700}.dir .summary{border-color:var(--ycs-directory-border);border-radius:24px;background:#fff;box-shadow:0 18px 45px rgba(32,28,45,.08)}.dir .grid input,.dir .grid select,.dir .grid textarea{border-color:var(--ycs-directory-border);border-radius:10px;color:var(--ycs-directory-ink);font-family:Poppins,Arial,Tahoma,Verdana,sans-serif}.dir .crop-dialog{font-family:Poppins,Arial,Tahoma,Verdana,sans-serif}.dir .btn:focus-visible,.dir button:focus-visible,.dir input:focus-visible,.dir select:focus-visible,.dir textarea:focus-visible{outline:3px solid rgba(77,161,255,.55);outline-offset:3px}@media(prefers-reduced-motion:reduce){.dir .btn,.dir button{transition:none!important}.dir .btn:hover,.dir button:hover{transform:none!important}}
 
 .dir--locked{max-width:1120px;padding-bottom:96px}.dir--locked header{max-width:850px;margin-bottom:42px}.dir--locked header h1{max-width:760px;margin-top:10px;font-size:clamp(40px,5vw,56px);line-height:1.08}.dir--locked header p{max-width:790px;margin:12px 0 0;font-size:18px;line-height:1.65}.dir--locked .summary{max-width:780px;padding:34px 36px}.dir--locked .summary h2{margin:0 0 18px;font-size:26px;font-weight:700;line-height:1.25}.dir--locked .summary p{margin:12px 0;font-size:16px;line-height:1.65}.dir--locked .summary p:first-of-type strong{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #dcd3ff;border-radius:10px;background:#f0ebff;color:var(--ycs-directory-violet-hover);font-size:14px;letter-spacing:0}.dir--locked .summary .btn{margin-top:8px;border-color:var(--ycs-directory-violet)!important;background:var(--ycs-directory-violet)!important}.dir--locked .summary p:last-child{margin:20px 0 0}.dir--locked .summary p:last-child a{color:var(--ycs-directory-violet-hover);font-weight:700;text-underline-offset:4px}.dir--locked .summary p:last-child a:hover{color:#5336b3}@media(max-width:700px){.dir--locked header{margin-bottom:30px}.dir--locked header h1{font-size:38px}.dir--locked header p{font-size:16px}.dir--locked .summary{padding:26px 22px}.dir--locked .summary h2{font-size:23px}}
+
+.admin-manager{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,.8fr);gap:18px 28px;max-width:850px;margin:0 0 30px;padding:22px 0;border-top:1px solid var(--ycs-directory-border);border-bottom:1px solid var(--ycs-directory-border)}.admin-manager h2{margin:0 0 5px;font-size:22px}.admin-manager p{margin:0;font-size:15px}.admin-manager label{display:flex;flex-direction:column;gap:7px;font-weight:700}.admin-manager select,.admin-manager input{width:100%;min-height:46px;box-sizing:border-box;border:1px solid var(--ycs-directory-border);border-radius:10px;padding:10px 12px;background:#fff;color:var(--ycs-directory-ink);font:inherit;font-weight:400}.admin-manager__id{grid-column:1/-1;display:grid;grid-template-columns:minmax(220px,1fr) auto;align-items:end;gap:12px}.admin-manager [data-admin-status]{grid-column:1/-1;color:#84223d;font-weight:600}@media(max-width:700px){.admin-manager{grid-template-columns:1fr}.admin-manager__id{grid-template-columns:1fr}.admin-manager__id button{width:100%}}
 {% endstyle %}
 {% schema %}{"name":"My YCS Directory","settings":[],"presets":[{"name":"My YCS Directory"}]}{% endschema %}

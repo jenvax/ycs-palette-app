@@ -3,7 +3,8 @@ import sharp from "sharp";
 
 export const DIRECTORY_TABLE = process.env.AIRTABLE_DIRECTORY_TABLE || "ColorAnalystDirectory";
 export const DIRECTORY_BIO_LIMIT = 180;
-export const DIRECTORY_MEMBER_TAGS = new Set(["YCSMEMBER", "TRADE", "YCS_ADMIN"]);
+export const DIRECTORY_CONSULTANT_TAGS = new Set(["YCSMEMBER", "TRADE", "YCSMEMBER_CERTIFICATION", "YCMEMBER_CERTIFICATION"]);
+export const DIRECTORY_MEMBER_TAGS = new Set([...DIRECTORY_CONSULTANT_TAGS, "YCS_ADMIN"]);
 
 const clean = (value) => String(value || "").trim();
 const customerId = (value) => clean(value).replace("gid://shopify/Customer/", "");
@@ -11,6 +12,20 @@ const escapeFormula = (value) => clean(value).replace(/\\/g, "\\\\").replace(/"/
 
 export function hasDirectoryAccess(tags = []) {
   return tags.some((tag) => DIRECTORY_MEMBER_TAGS.has(clean(tag).toUpperCase()));
+}
+
+export function hasDirectoryAdminAccess(tags = []) {
+  return tags.some((tag) => clean(tag).toUpperCase() === "YCS_ADMIN");
+}
+
+export function hasDirectoryConsultantAccess(tags = []) {
+  return tags.some((tag) => DIRECTORY_CONSULTANT_TAGS.has(clean(tag).toUpperCase()));
+}
+
+export function canManageDirectoryOwner(actorId, ownerId, isAdmin = false) {
+  const actor = customerId(actorId);
+  const owner = customerId(ownerId);
+  return Boolean(actor && owner && (actor === owner || isAdmin));
 }
 
 export function normalizeDirectoryListing(input = {}) {
@@ -61,6 +76,19 @@ async function airtable(url, options = {}) {
   return data;
 }
 
+async function allAirtableRecords(url) {
+  const records = [];
+  let offset = "";
+  do {
+    const pageUrl = new URL(url);
+    if (offset) pageUrl.searchParams.set("offset", offset);
+    const data = await airtable(pageUrl.toString());
+    records.push(...(data.records || []));
+    offset = data.offset || "";
+  } while (offset);
+  return records;
+}
+
 function tableUrl() {
   return `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${encodeURIComponent(DIRECTORY_TABLE)}`;
 }
@@ -79,6 +107,47 @@ async function findByCustomerId(id) {
 
 export async function getOwnDirectoryListing(id) {
   return serialize(await findByCustomerId(customerId(id)));
+}
+
+export async function getDirectoryConsultants() {
+  const customerTable = `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${encodeURIComponent("CustomerDirectory")}`;
+  const [customers, listings] = await Promise.all([
+    allAirtableRecords(customerTable),
+    allAirtableRecords(tableUrl())
+  ]);
+  const listingByCustomerId = new Map(listings.map((record) => [customerId(record.fields?.CustomerId), serialize(record)]));
+  const consultants = new Map();
+
+  customers.forEach((record) => {
+    const fields = record.fields || {};
+    const tags = String(fields.Tags || "").split(",");
+    if (!hasDirectoryConsultantAccess(tags)) return;
+    const id = customerId(fields.CustomerId);
+    if (!id) return;
+    const listing = listingByCustomerId.get(id);
+    consultants.set(id, {
+      customerId: id,
+      name: [fields.FirstName, fields.LastName].map(clean).filter(Boolean).join(" ") || listing?.name || "Consultant",
+      email: clean(fields.Email) || listing?.contactEmail || "",
+      tags: tags.map((tag) => clean(tag)).filter(Boolean),
+      listingStatus: listing?.status || "none"
+    });
+  });
+
+  listings.forEach((record) => {
+    const id = customerId(record.fields?.CustomerId);
+    if (!id || consultants.has(id)) return;
+    const listing = serialize(record);
+    consultants.set(id, {
+      customerId: id,
+      name: listing.name || listing.businessName || "Consultant",
+      email: listing.contactEmail || "",
+      tags: [],
+      listingStatus: listing.status || "draft"
+    });
+  });
+
+  return [...consultants.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function saveOwnDirectoryListing(id, input, { publish = false } = {}) {
@@ -116,17 +185,20 @@ async function shopify(query, variables) {
   return json.data;
 }
 
-export async function getCustomerDirectoryEligibility(id) {
+export async function getCustomerDirectoryTags(id) {
   try {
     const data = await shopify(`query($id: ID!) { customer(id: $id) { tags } }`, { id: `gid://shopify/Customer/${customerId(id)}` });
-    return hasDirectoryAccess(data.customer?.tags || []);
+    return data.customer?.tags || [];
   } catch (error) {
     console.warn("Shopify directory eligibility lookup failed; using synced Airtable tags", error.message);
     const params = new URLSearchParams({ filterByFormula: `{CustomerId}="${escapeFormula(customerId(id))}"`, maxRecords: "1" });
     const data = await airtable(`https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${encodeURIComponent("CustomerDirectory")}?${params}`);
-    const tags = String(data.records?.[0]?.fields?.Tags || "").split(",");
-    return hasDirectoryAccess(tags);
+    return String(data.records?.[0]?.fields?.Tags || "").split(",");
   }
+}
+
+export async function getCustomerDirectoryEligibility(id) {
+  return hasDirectoryAccess(await getCustomerDirectoryTags(id));
 }
 
 export async function getPublishedDirectoryListings() {
