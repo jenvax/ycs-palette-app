@@ -41,18 +41,6 @@ export const masters = Object.freeze({
   }
 });
 
-// Oblique companion: the same Chelsea construction, with the toe turned toward the viewer.
-export const ankleBootAlternate = {
-  viewBox: "0 0 100 100",
-  bounds: { x: 12, y: 10, width: 78, height: 75 },
-  outline: "M66 25 Q67 18 70 14 Q73 11 75 15 L75 25 Q81 27 81 33 C79 43 81 52 85 60 Q88 66 86 72 L83 79 Q74 83 63 81 L62 73 C54 75 49 80 40 81 Q28 85 18 81 Q12 78 14 72 Q16 67 29 62 C43 57 48 49 48 32 Q48 27 52 25 Q59 24 66 25Z",
-  layers: {
-    accents: "M63 26 Q67 29 73 27 L72 52 Q71 58 65 59 Q59 59 59 54 L60 27 M15 74 Q24 80 39 77 Q52 73 61 69 Q74 65 85 68",
-    shade: "M61 28 Q66 30 72 28 L71 51 Q71 56 66 58 Q60 58 60 53Z"
-  },
-  details: "M71 16 L71 23 M65 60 L65 68 M63 74 Q73 72 84 72 M54 28 C51 45 51 50 43 56 M19 73 Q26 69 34 68"
-};
-
 // Each flat has a silhouette and tailoring lines in the same 100-unit viewBox.
 // Visible path bounds (left, top, right, bottom), rounded out with contour padding.
 export const garmentBounds = Object.freeze({
@@ -65,7 +53,7 @@ export const garmentBounds = Object.freeze({
   "tailored-trousers":[24,5,76,97], leggings:[24,6,76,96], shorts:[17,22,83,75],
   "pencil-skirt":[23,18,77,88], "a-line-skirt":[13,21,87,83], skirt:[14,10,86,95],
   "sheath-dress":[25,7,75,96], "wrap-dress":[11,6,89,95], "shirt-dress":[12,5,88,96], dress:[14,7,86,96],
-  "maxi-dress":[20,4,80,98], "ankle-boots":[15,10,97,83], "tall-boots":[17,7,91,95], shoe:[6,37,95,82],
+  "maxi-dress":[20,4,80,98], "ankle-boots":[15,10,97,83], "tall-boots":[17,7,91,95], shoe:[4,31,98,76],
   "ballet-flats":[8,47,95,83], loafers:[10,46,95,84], pumps:[8,36,96,89], sandals:[9,39,96,89],
   "tote-bag":[10,12,90,92], handbag:[13,13,88,89], "crossbody-bag":[19,10,84,89], clutch:[10,32,90,79],
   scarf:[13,12,81,92], belt:[9,24,93,80]
@@ -107,7 +95,7 @@ export const flats = [
   ["dress_jumpsuit","maxi-dress","Maxi Dress","M36 5H40L42 17Q47 16 50 22Q53 16 58 17L60 5H64L62 18Q64 30 61 39C65 54 66 76 78 94Q69 98 61 95Q50 99 39 95Q28 98 22 94C32 77 35 54 39 39Q35 28 38 18Z","M38 24Q45 19 50 28Q55 19 62 24M39 38Q50 42 61 38M43 42Q39 71 37 92M57 42Q61 70 63 92M24 91Q32 96 39 92Q49 97 61 92Q68 95 76 91"],
   ["shoe","ankle-boots","Ankle Boots","master"],
   ["shoe","tall-boots","Tall Boots","M26 10Q36 6 48 10Q51 29 48 47Q49 63 55 68Q66 75 80 76Q89 78 90 84Q89 91 74 91Q60 91 45 86L35 87L34 94H19V82Q17 75 21 66Q27 50 24 32Z","M26 15Q38 11 48 15M43 15Q45 32 43 51Q44 65 50 70M20 81Q32 78 45 83Q69 92 89 85M27 68Q36 69 43 64"],
-  ["shoe","shoe","Sneakers","M12 64Q17 57 25 57Q36 55 45 42Q49 38 56 39L65 53Q77 58 87 61Q94 66 94 72Q92 80 83 81H18Q7 79 8 72Z","M9 71Q43 75 93 71M31 54Q41 55 48 62L62 54M44 47L53 51M40 51L49 55M55 43L61 46M17 62Q22 66 22 72"],
+  ["shoe","shoe","Sneakers","M7 56Q7 46 11 38Q16 36 22 41Q32 46 42 43Q47 41 49 33Q50 31 53 33L69 45Q76 50 85 52Q94 53 96 59Q98 64 95 69Q81 75 58 74L12 73Q6 72 5 68L5 61Z","M11 40Q25 51 41 46Q47 44 51 37M7 57Q20 61 42 60L76 60Q87 59 94 56M6 62Q23 66 54 65Q82 65 96 60M7 69Q28 71 57 71Q82 71 94 66M17 44Q20 50 19 59M10 43Q14 47 16 57M41 59Q43 51 52 49Q61 48 69 51L77 55M78 54Q77 57 75 60M82 61Q80 65 79 69M52 39L57 44M56 41L61 46M60 44L65 48M64 47L69 51M49 43L52 44M52 46L55 46"],
   ["shoe","ballet-flats","Ballet Flats","M10 59Q13 50 23 48Q31 49 35 57Q43 65 55 63Q70 59 79 61Q90 63 93 70Q96 79 80 81Q50 82 17 77Q9 72 10 59Z","M10 71Q54 80 92 75M12 59Q20 53 29 57Q42 72 62 66L77 63M72 64Q66 58 71 58Q75 58 75 64Q78 58 82 61Q83 64 75 65"],
   ["shoe","loafers","Loafers","M11 59Q14 49 25 49L37 56L52 55L60 48Q65 47 70 55Q85 56 92 64Q97 73 88 78Q82 82 49 79L33 77L31 83H13L12 74Z","M12 73Q28 72 39 75Q72 81 92 72M46 62Q56 51 70 55Q83 57 87 64Q80 72 59 69ZM48 57L59 55L66 67L55 69ZM53 60L60 60"],
   ["shoe","pumps","Pumps","M10 54Q15 36 25 38C32 52 47 66 62 66Q73 66 90 73Q100 78 88 81Q62 84 48 74Q38 62 28 64Q21 70 20 88H14L16 65Z","M12 53Q17 43 25 42Q40 65 61 69L88 75M20 86Q22 72 28 64M49 74Q65 83 90 79"],

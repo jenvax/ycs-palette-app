@@ -18,8 +18,12 @@ function measure(item, slot) {
   const w = style.bounds.width * scale;
   const h = style.bounds.height * scale;
   if (slot === "shoe") {
-    const angled = style.id === "ankle-boots";
-    return { item, slot, angled, w: w * 1.58 + 8, h: h * (angled ? 1.50 : 1.22) + 10, shoeW: w, shoeH: h };
+    const cosine = Math.cos(Math.PI / 6);
+    const turnedW = w * cosine + h * .5;
+    const turnedH = w * .5 + h * cosine;
+    return { item, slot, w: Math.max(w, turnedW + w * .42) + 8,
+      h: Math.max(turnedH, h * 1.48) + 8, shoeW: w, shoeH: h,
+      turnedX: 4 + w * .42 + (turnedW - w) / 2, turnedY: 4 + (turnedH - h) / 2 };
   }
   return { item, slot, w, h };
 }
@@ -101,9 +105,9 @@ export function renderOutfitComposition(items, renderGarment, compact = false) {
   const pos = (x, y, w, h, canvasW, canvasH) =>
     `left:${pct(x, canvasW)};top:${pct(y, canvasH)};width:${pct(w, canvasW)};height:${pct(h, canvasH)}`;
   const fit = { fitted: true };
-  const renderPiece = ({ item, slot, x, y, w, h, shoeW, shoeH, angled }) => {
+  const renderPiece = ({ item, slot, x, y, w, h, shoeW, shoeH, turnedX, turnedY }) => {
     const artwork = slot === "shoe"
-      ? `<div class="ycs-outfit-composition__pair${angled ? ' ycs-outfit-composition__pair--angled' : ''}"><span style="${pos(angled ? w - shoeW - 4 : 4, 4, shoeW, shoeH, w, h)}">${renderGarment(item, { ...fit, alternate: angled })}</span><span style="${pos(angled ? 4 : w - shoeW - 4, h - shoeH - 4, shoeW, shoeH, w, h)}">${renderGarment(item, fit)}</span></div>`
+      ? `<div class="ycs-outfit-composition__pair"><span class="ycs-outfit-composition__shoe--turned" style="${pos(turnedX, turnedY, shoeW, shoeH, w, h)}">${renderGarment(item, fit)}</span><span style="${pos(4, h - shoeH - 4, shoeW, shoeH, w, h)}">${renderGarment(item, fit)}</span></div>`
       : renderGarment(item, fit);
     return `<div class="ycs-outfit-composition__piece ycs-outfit-composition__piece--${slot}" style="${pos(x - minX, y - minY, w, h, width, height)}">${artwork}</div>`;
   };

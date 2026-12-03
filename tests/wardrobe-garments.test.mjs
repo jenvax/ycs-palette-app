@@ -51,16 +51,14 @@ test("category changes and legacy items use compatible defaults", () => {
   assert.doesNotMatch(svg, /script|onload|<pattern/);
 });
 
-test("the storefront bundle uses two distinct views of the same Chelsea boot", () => {
+test("the storefront bundle pairs the same artwork with a mirrored and turned shoe", () => {
   const boot = { itemType: "shoe", garmentStyle: "ankle-boots", colors };
   const front = runtime.renderGarment(boot, { fitted: true });
-  const back = runtime.renderGarment(boot, { fitted: true, alternate: true });
   assert.equal(front, renderGarment(boot, { fitted: true }));
-  assert.notEqual(front, back);
-  for (const image of [front, back]) assert.match(image, /fill="#FAF5E3"/);
+  assert.match(front, /fill="#FAF5E3"/);
   const pair = runtime.renderOutfitComposition([boot], runtime.renderGarment);
-  assert.match(pair, /pair--angled/);
-  assert.ok(pair.includes(front) && pair.includes(back));
+  assert.match(pair, /shoe--turned/);
+  assert.equal(pair.split(front).length - 1, 2);
 });
 
 test("wardrobe writes round-trip garment choices, primary color and existing palette metadata", async (t) => {
