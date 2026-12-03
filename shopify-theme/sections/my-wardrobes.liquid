@@ -1247,8 +1247,12 @@
       }
     }
 
-    async function refreshAfter(message) {
-      if (!await loadWardrobes()) return;
+    async function refreshAfter(updated, message) {
+      if (updated?.id && Array.isArray(updated.items) && Array.isArray(updated.outfits)) {
+        state.wardrobes = state.wardrobes.map((wardrobe) => wardrobe.id === updated.id ? updated : wardrobe)
+          .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+        render();
+      } else if (!await loadWardrobes()) return;
       setStatus(message, false);
       window.setTimeout(() => setStatus('', false), 1800);
     }
@@ -1491,7 +1495,7 @@
     async function saveWardrobeItemOrder() {
       const wardrobe = activeWardrobe();
       if (!wardrobe) return;
-      await apiPost({
+      return apiPost({
         action: 'reorderItems',
         wardrobeId: wardrobe.id,
         items: orderedItemPayload(wardrobe)
@@ -1704,8 +1708,8 @@
       if (!applyVisibleRowOrderToState()) return;
 
       try {
-        await saveWardrobeItemOrder();
-        await refreshAfter('Wardrobe order saved.');
+        const result = await saveWardrobeItemOrder();
+        await refreshAfter(result.wardrobe, 'Wardrobe order saved.');
       } catch (error) {
         console.error(error);
         setStatus(error.message || 'Could not save wardrobe order.', true);
@@ -1800,11 +1804,11 @@
         : '';
       if (!window.confirm(`Delete "${item.description}" from this wardrobe?${consequence}`)) return;
       try {
-        await apiPost({ action: 'removeFromWardrobe', wardrobeId: wardrobe.id, itemId: item.id });
+        const result = await apiPost({ action: 'removeFromWardrobe', wardrobeId: wardrobe.id, itemId: item.id });
         const slot = outfitSlot(item);
         if (state.outfitSelections[slot] === item.id) delete state.outfitSelections[slot];
         if (modalEl.open) closeModal();
-        await refreshAfter('Item removed from wardrobe.');
+        await refreshAfter(result.wardrobe, 'Item removed from wardrobe.');
       } catch (error) {
         reportError(error.message || 'Could not remove item.', true);
       }
@@ -1960,9 +1964,9 @@
           if (!state.editingItem) return;
           payload.itemId = state.editingItem.id;
         }
-        await apiPost(payload);
+        const result = await apiPost(payload);
         closeAfterSave();
-        await refreshAfter(isCreate ? 'Item added.' : 'Item saved.');
+        await refreshAfter(result.wardrobe, isCreate ? 'Item added.' : 'Item saved.');
       } catch (error) {
         console.error(error);
         modalMessage(error.message || 'Could not save item.');

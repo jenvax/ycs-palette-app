@@ -24,7 +24,11 @@ const palette = ${JSON.stringify(palette)};
 let next = 0;
 async function fetch(url, options = {}) {
   if (url.includes("wardrobePalette")) return Response.json({ colors: palette });
-  if (options.method !== 'POST') return Response.json({ wardrobes });
+  if (options.method !== 'POST') {
+    const root = document.documentElement;
+    root.dataset.wardrobeReads = Number(root.dataset.wardrobeReads || 0) + 1;
+    return Response.json({ wardrobes });
+  }
   const data = JSON.parse(options.body);
   const { action, wardrobeId, itemId, outfitId } = data;
   const wardrobe = wardrobes.find(w => w.id === wardrobeId);
@@ -40,11 +44,12 @@ async function fetch(url, options = {}) {
     const saved = { ...data, id: item?.id || "test-" + ++next };
     if (item) Object.assign(item, saved);
     else wardrobe.items.push(saved);
-    return Response.json({ item: saved });
+    return Response.json({ item: saved, wardrobe });
   }
   if (["deleteItem", "removeFromWardrobe"].includes(action)) {
     wardrobe.items = wardrobe.items.filter(i => i !== item);
-    return Response.json({ ok: true });
+    wardrobe.outfits.forEach(o => { o.itemIds = o.itemIds.filter(id => id !== itemId); });
+    return Response.json({ ok: true, wardrobe });
   }
   if (action === "reorderItems") {
     (data.items || []).forEach(({ itemId, itemType }, index) => {
@@ -52,7 +57,7 @@ async function fetch(url, options = {}) {
       if (piece) Object.assign(piece, { itemType, displayOrder: index });
     });
     wardrobe.items.sort((a, b) => (a.displayOrder ?? 1000) - (b.displayOrder ?? 1000));
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, wardrobe });
   }
   if (action === "createOutfit" || action === "duplicateOutfit") {
     const saved = { itemIds: outfit?.itemIds, notes: outfit?.notes, ...data, id: "test-" + ++next };
