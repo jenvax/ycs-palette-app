@@ -1442,6 +1442,7 @@
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
             <button type="submit" class="ycs-wardrobes__button">${isNew ? 'Add Item' : 'Save Changes'}</button>
           </div>
+          <p data-item-save-status role="status" hidden></p>
         </form>
       `;
     }
@@ -1982,7 +1983,16 @@
 
       const submit = form.querySelector('[type="submit"]');
       if (submit.disabled) return;
-      submit.disabled = true;
+      const label = submit.textContent;
+      const progress = form.querySelector('[data-item-save-status]');
+      const buttons = [submit, form.querySelector('[data-ycs-wardrobe-close]'),
+        form.querySelector('[data-ycs-remove-from-wardrobe]'),
+        modalEl.querySelector('.ycs-wardrobes-modal__head [data-ycs-wardrobe-close]')].filter(Boolean);
+      buttons.forEach((button) => { button.disabled = true; });
+      submit.textContent = 'Saving...';
+      progress.hidden = false;
+      progress.textContent = 'Saving item...';
+      modalMessage('');
       try {
         const isCreate = state.editingMode === 'create';
         const payload = {
@@ -2006,7 +2016,11 @@
         console.error(error);
         modalMessage(error.message || 'Could not save item.');
       } finally {
-        submit.disabled = false;
+        buttons.forEach((button) => { button.disabled = false; });
+        submit.textContent = label;
+        progress.textContent = '';
+        progress.hidden = true;
+        if (modalEl.open && form.isConnected) submit.focus();
       }
     });
 
