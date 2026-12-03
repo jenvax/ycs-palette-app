@@ -22,22 +22,23 @@
     data-palette-tags="{{ palette_access_string | escape }}"
   >
 
+    <nav class="my-ycs-submenu" aria-label="Wardrobe navigation">
+      <div class="my-ycs-submenu__inner">
+        <a href="{{ request.path }}" class="is-active" data-wardrobe-back>My Wardrobes</a>
+      </div>
+    </nav>
+
     <header class="ycs-wardrobes__header">
       <div>
-        <a href="{{ request.path }}" data-wardrobe-back hidden>← My Wardrobes</a>
         <h1 data-wardrobe-heading tabindex="-1">My Wardrobes</h1>
         <p class="ycs-wardrobes__intro" data-wardrobe-intro>Organize your clothes, explore color combinations, and create outfits using your personal colors.</p>
       </div>
       <button type="button" class="ycs-wardrobes__button" data-wardrobe-create data-ycs-wardrobe-action="create-wardrobe">+ Create Wardrobe</button>
-    </header>
-
-    <section class="ycs-wardrobes__controls" data-ycs-wardrobe-controls hidden>
-      <label>
+      <label class="ycs-wardrobes__switcher" data-ycs-wardrobe-controls hidden>
         <span>Switch Wardrobe</span>
         <select data-ycs-wardrobe-select></select>
       </label>
-      <div data-wardrobe-detail-menu></div>
-    </section>
+    </header>
 
     <p class="ycs-wardrobes__status" data-ycs-wardrobe-status role="status" hidden></p>
     <div class="ycs-wardrobes__body" data-ycs-wardrobe-body></div>
@@ -87,7 +88,7 @@
   }
 
   .ycs-wardrobes--workspace {
-    padding: 108px 18px 48px;
+    padding: 158px 18px 48px;
   }
 
   .ycs-wardrobes__button {
@@ -647,7 +648,7 @@
 
   @media (max-width: 720px) {
     .ycs-wardrobes--workspace {
-      padding-top: 96px;
+      padding-top: 146px;
     }
 
     .ycs-wardrobes__header,
@@ -704,11 +705,15 @@
 <style>
   #ycs-wardrobes [hidden], #ycs-wardrobes dialog:not([open]) { display: none !important; }
   #ycs-wardrobes dialog[open] { margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; border: 0; background: transparent; }
-  #ycs-wardrobes .ycs-wardrobes__controls { display: flex; flex-wrap: wrap; align-items: end; margin: 0 0 16px; padding: 0; border: 0; background: transparent; }
+  #ycs-wardrobes .ycs-wardrobes__switcher { display: grid; gap: 6px; width: min(240px, 100%); flex-shrink: 0; font-size: 13px; font-weight: 800; }
+  #ycs-wardrobes .ycs-wardrobes__switcher select { width: 100%; min-height: 42px; border: 1px solid #ddd3c8; border-radius: 8px; background-color: #fff; color: #2f2a25; }
+  #ycs-wardrobes .ycs-wardrobes__add-item { margin: 0 0 18px; }
   #ycs-wardrobes .ycs-wardrobes-row { margin-bottom: 16px; }
   #ycs-wardrobes .ycs-wardrobes-row__scroller { overflow-x: auto; }
   #ycs-wardrobes .ycs-wardrobes-row__scroll-button:disabled { visibility: hidden; }
-  #ycs-wardrobes .ycs-outfit-panel { top: 94px; }
+  @media (min-width: 721px) {
+    #ycs-wardrobes .ycs-outfit-panel { top: 144px; }
+  }
   .ycs-wardrobe-collection { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
   .ycs-wardrobe-summary { position: relative; border: 1px solid #e7e3f0; border-radius: 8px; }
   .ycs-wardrobe-summary > a { display: block; min-height: 130px; padding: 16px 56px 16px 16px; color: #12253f; text-decoration: none; overflow-wrap: anywhere; }
@@ -730,9 +735,38 @@
   .ycs-wardrobe-modes { display: flex; flex-wrap: wrap; gap: 8px; }
   .ycs-wardrobe-modes [aria-pressed="true"] { background: #f0ebff; color: #5c31bd !important; }
   #ycs-wardrobes :focus-visible { outline: 2px solid #5c31bd; outline-offset: 2px; }
+  #ycs-wardrobes .ycs-garment { display: block; width: 100%; height: 100%; }
+  #ycs-wardrobes .ycs-wardrobe-card__garment { position: relative; display: grid; grid-template-rows: 108px 2.5em; align-items: center; width: 100%; padding: 4px 5px; border: 1px solid #e7e3f0; border-radius: 8px; background: #f9f8fb; color: #12253f; text-align: left; }
+  #ycs-wardrobes .ycs-wardrobe-card__garment[aria-pressed="true"] { border-color: #6546ce; box-shadow: inset 0 0 0 1px #6546ce; background: #f0ebff; }
+  #ycs-wardrobes .ycs-wardrobe-card__name { margin: 0; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #ycs-wardrobes .ycs-wardrobe-card__handle { left: 5px; right: auto; }
+  #ycs-wardrobes .ycs-wardrobe-card__menu { position: absolute; z-index: 2; top: 1px; right: 1px; }
+  #ycs-wardrobes .ycs-wardrobe-card__menu summary { width: 44px; height: 44px; border-radius: 50%; color: #12253f; background: #ffffffc9; }
+  #ycs-wardrobes .ycs-wardrobe-card .ycs-wardrobe-colors { margin: 6px 0 0; gap: 4px; }
+  #ycs-wardrobes .ycs-wardrobe-card .ycs-wardrobe-colors span { width: 14px; height: 14px; }
+  #ycs-wardrobes .ycs-garment-check { position: absolute; top: 8px; left: 32px; padding: 1px 4px; border-radius: 4px; color: #5c31bd; background: #fff; }
+  #ycs-wardrobes .ycs-outfit-panel__garment { width: 78px; aspect-ratio: 1; }
+  #ycs-wardrobes .ycs-outfit-panel__stack { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+  #ycs-wardrobes .ycs-wardrobe-category-add { margin-inline-start: auto; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #5c31bd; font-weight: 700; }
+  #ycs-wardrobes .ycs-wardrobes-row__track { min-height: 0; }
+  #ycs-wardrobes:not(:has(.is-dragging)) [data-empty-row] { display: none; }
+  #ycs-wardrobes:has(.is-dragging) [data-empty-row] [data-ycs-row-track] { min-height: 56px; }
+  #ycs-wardrobes .ycs-garment-field { margin: 0; padding: 0; border: 0; min-width: 0; }
+  #ycs-wardrobes .ycs-garment-field legend { margin-bottom: 6px; font-weight: 700; }
+  #ycs-wardrobes .ycs-garment-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }
+  #ycs-wardrobes .ycs-garment-options button { display: grid; grid-template-rows: 50px auto; gap: 4px; align-items: center; padding: 5px; border: 1px solid #e7e3f0; border-radius: 8px; background: #fff; color: #12253f; font-size: 12px; overflow-wrap: anywhere; }
+  #ycs-wardrobes .ycs-garment-options button[aria-pressed="true"] { border-color: #6546ce; box-shadow: inset 0 0 0 1px #6546ce; background: #f0ebff; }
+  #ycs-wardrobes .ycs-garment-options button[aria-pressed="true"] span::after { content: ' ✓'; }
+  #ycs-wardrobes .ycs-garment-preview { text-align: center; padding: 10px; background: #f9f8fb; border-radius: 8px; }
+  #ycs-wardrobes [data-live-garment] { width: min(100%, 170px); aspect-ratio: 1; margin-inline: auto; }
+  #ycs-wardrobes .ycs-wardrobes-color-pill .ycs-primary-color { font-size: 12px; color: #5c31bd; }
+  #ycs-wardrobes [data-ycs-item-form] .ycs-wardrobes-form__actions { position: sticky; bottom: -18px; z-index: 2; margin: 0 -18px -18px; padding: 10px 18px; border-top: 1px solid #e7e3f0; background: #fff; }
+  #ycs-wardrobes [data-wardrobe-modal-status] { position: sticky; bottom: 62px; z-index: 3; padding: 8px; background: #fff5f7; color: #8e2948; }
 </style>
 
-<script>
+<script type="module">
+  import { garmentPatterns, renderGarment, resolveGarmentStyle, stylesForCategory } from {{ 'ycs-garments.js' | asset_url | json }};
+
   document.addEventListener('DOMContentLoaded', function () {
     const root = document.getElementById('ycs-wardrobes');
     if (!root) return;
@@ -775,6 +809,8 @@
       editingItem: null,
       editingMode: 'edit',
       editingColors: [],
+      garmentStyle: '',
+      pattern: '',
       draggingItemId: '',
       didDragCard: false,
       dragEndedAt: 0,
@@ -844,54 +880,34 @@
       return /^[0-9a-fA-F]{6}$/.test(raw) ? '#' + raw.toUpperCase() : '';
     }
 
-    function mosaicStyle(colors) {
-      const count = Math.max(1, colors.length);
-      if (count <= 1) return 'grid-template-columns:1fr;grid-template-rows:1fr;';
-      if (count === 2) return 'grid-template-columns:1fr 1fr;grid-template-rows:1fr;';
-      if (count <= 4) return 'grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;';
-      if (count <= 6) return 'grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);';
-      return 'grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);';
-    }
-
-    function displayMosaicColors(colors) {
-      const displayColors = colors.slice(0, 9);
-      const count = displayColors.length;
-      const targetCount = count <= 4 ? count : count <= 6 ? 6 : 9;
-      let fillIndex = 0;
-      while (displayColors.length < targetCount) {
-        displayColors.push(colors[fillIndex % colors.length]);
-        fillIndex += 1;
-      }
-      return displayColors;
+    function itemColorSummary(item) {
+      return colorPreview(wardrobeColors({ items: [item] }));
     }
 
     function cardMarkup(item) {
-      const colors = item.colors && item.colors.length ? item.colors : [{ hex: '#eee', name: 'Color' }];
-      const mosaicColors = displayMosaicColors(colors);
-      const isInOutfit = state.outfitSelections?.[item.itemType] === item.id;
+      const selected = state.outfitSelections[item.itemType] === item.id;
+      const name = escapeHtml(item.description);
       return `
-        <div class="ycs-wardrobe-card${isInOutfit ? ' is-in-outfit' : ''}" data-ycs-item-id="${escapeHtml(item.id)}" data-ycs-item-type="${escapeHtml(item.itemType)}">
+        <div class="ycs-wardrobe-card${selected ? ' is-in-outfit' : ''}" data-ycs-item-id="${escapeHtml(item.id)}" data-ycs-item-type="${escapeHtml(item.itemType)}">
           <span class="ycs-wardrobe-card__handle" draggable="true" data-ycs-drag-handle aria-label="Move wardrobe item">⋮</span>
-          <button type="button" class="ycs-wardrobe-card__edit" data-edit-item aria-label="Edit ${escapeHtml(item.description)}">
-          <span class="ycs-wardrobe-card__swatch" style="${mosaicStyle(mosaicColors)}">
-            ${mosaicColors.map((color) => `<span style="background:${escapeHtml(color.hex || color.hexCode || '#eee')}"></span>`).join('')}
-          </span>
-          <span class="ycs-wardrobe-card__name">${escapeHtml(item.description)}</span>
+          <details class="ycs-wardrobe-menu ycs-wardrobe-card__menu">
+            <summary aria-label="Manage ${name}">⋯</summary>
+            <div><button type="button" data-edit-item>Edit Item</button><button type="button" data-delete-item>Delete Item</button></div>
+          </details>
+          <button type="button" class="ycs-wardrobe-card__garment" data-ycs-add-to-outfit aria-label="${name}" aria-pressed="${selected}">
+            ${renderGarment(item)}
+            ${selected ? '<span class="ycs-garment-check" aria-hidden="true">✓</span>' : ''}
+            <span class="ycs-wardrobe-card__name">${name}</span>
           </button>
-          <button type="button" class="ycs-wardrobe-card__outfit-button" data-ycs-add-to-outfit aria-pressed="${isInOutfit}">${isInOutfit ? 'In Outfit' : 'Add to Outfit'}</button>
-        </div>
-      `;
+          ${itemColorSummary(item)}
+        </div>`;
     }
 
     function outfitItemMarkup(item) {
-      const colors = item.colors && item.colors.length ? item.colors : [{ hex: '#eee', name: 'Color' }];
-      const mosaicColors = displayMosaicColors(colors);
       return `
         <div class="ycs-outfit-panel__item">
           <span class="ycs-outfit-panel__label">${escapeHtml(typeLabels[item.itemType] || item.itemType)}</span>
-          <span class="ycs-outfit-panel__swatch" style="${mosaicStyle(mosaicColors)}">
-            ${mosaicColors.map((color) => `<span style="background:${escapeHtml(color.hex || color.hexCode || '#eee')}"></span>`).join('')}
-          </span>
+          <div class="ycs-outfit-panel__garment">${renderGarment(item)}</div>
           <span class="ycs-outfit-panel__name">${escapeHtml(item.description)}</span>
           <button type="button" class="ycs-outfit-panel__clear" data-remove-outfit="${escapeHtml(item.itemType)}" aria-label="Remove ${escapeHtml(item.description)} from outfit">Remove</button>
         </div>
@@ -914,20 +930,26 @@
       `;
     }
 
-    function addCardMarkup(type) {
-      return `
-        <button type="button" class="ycs-wardrobe-card ycs-wardrobe-card--add" data-ycs-add-item-type="${type}" aria-label="Add ${escapeHtml(typeLabels[type])} item">
-          <span class="ycs-wardrobe-card__swatch">+</span>
-          <span class="ycs-wardrobe-card__name">Add Item</span>
-        </button>
-      `;
+    function refreshOutfit() {
+      const wardrobe = activeWardrobe();
+      if (!wardrobe) return;
+      bodyEl.querySelector('.ycs-outfit-panel').outerHTML = outfitPanelMarkup(wardrobe);
+      bodyEl.querySelectorAll('[data-ycs-item-id]').forEach((card) => {
+        const selected = state.outfitSelections[card.dataset.ycsItemType] === card.dataset.ycsItemId;
+        card.classList.toggle('is-in-outfit', selected);
+        const button = card.querySelector('[data-ycs-add-to-outfit]');
+        button.setAttribute('aria-pressed', String(selected));
+        const mark = button.querySelector('.ycs-garment-check');
+        if (selected && !mark) button.insertAdjacentHTML('beforeend', '<span class="ycs-garment-check" aria-hidden="true">✓</span>');
+        if (!selected) mark?.remove();
+      });
     }
 
     function render() {
       const wardrobe = activeWardrobe();
 
       root.querySelector('[data-wardrobe-heading]').textContent = wardrobe ? wardrobe.name : 'My Wardrobes';
-      root.querySelector('[data-wardrobe-back]').hidden = !wardrobe;
+      root.querySelector('[data-wardrobe-back]').setAttribute('aria-current', wardrobe ? 'location' : 'page');
       root.querySelector('[data-wardrobe-intro]').hidden = Boolean(wardrobe);
       root.querySelector('[data-wardrobe-create]').hidden = Boolean(wardrobe);
       controlsEl.hidden = !wardrobe;
@@ -944,7 +966,6 @@
         return;
       }
 
-      root.querySelector('[data-wardrobe-detail-menu]').innerHTML = wardrobeMenu(wardrobe);
       selectEl.innerHTML = state.wardrobes
         .map((item) => `<option value="${escapeHtml(item.id)}"${item.id === wardrobe.id ? ' selected' : ''}>${escapeHtml(item.name)}</option>`)
         .join('');
@@ -966,13 +987,13 @@
                 <h2>${typeLabels[type]}</h2>
                 <span class="ycs-wardrobes-row__count">(${items.length})</span>
               </div>
+              <button type="button" class="ycs-wardrobe-category-add" data-ycs-add-item-type="${type}" aria-label="Add item to ${escapeHtml(typeLabels[type])}">+ Add Item</button>
             </div>
-            <div class="ycs-wardrobes-row__scroll-shell" aria-label="${typeLabels[type]} row controls">
+            <div class="ycs-wardrobes-row__scroll-shell" aria-label="${typeLabels[type]} row controls"${items.length ? '' : ' data-empty-row'}>
               <button type="button" class="ycs-wardrobes-row__scroll-button" data-ycs-scroll-row="-1" aria-label="Scroll ${typeLabels[type]} left">‹</button>
               <div class="ycs-wardrobes-row__scroller" data-ycs-row-scroller>
                 <div class="ycs-wardrobes-row__track" data-ycs-row-track data-ycs-row-type="${type}">
                   ${items.map(cardMarkup).join('')}
-                  ${addCardMarkup(type)}
                 </div>
               </div>
               <button type="button" class="ycs-wardrobes-row__scroll-button" data-ycs-scroll-row="1" aria-label="Scroll ${typeLabels[type]} right">›</button>
@@ -983,7 +1004,8 @@
 
       const colors = wardrobeColors(wardrobe);
       bodyEl.innerHTML = `
-        ${colors.length ? '<section><h2>My Wardrobe Colors</h2>' + colorPreview(colors, true) + '</section>' : ''}
+        ${colorPreview(colors, true)}
+        <button type="button" class="ycs-wardrobes__button ycs-wardrobes__add-item" data-ycs-add-item-type="top">Add Item</button>
         <div class="ycs-wardrobes__workspace">
           <div class="ycs-wardrobes__rows">
             ${rows || '<div class="ycs-wardrobes__empty">This wardrobe is empty. Add an item from one of the wardrobe rows.</div>'}
@@ -1076,8 +1098,9 @@
       if (!list) return;
       list.innerHTML = state.editingColors.map((color, index) => `
         <span class="ycs-wardrobes-color-pill">
-          <span class="ycs-wardrobes-color-pill__swatch" style="background:${escapeHtml(color.hex || color.hexCode)}"></span>
+          <span class="ycs-wardrobes-color-pill__swatch" style="background:${normalizeHex(color.hex || color.hexCode)}"></span>
           ${escapeHtml(color.name || color.colorName)}
+          ${index === 0 ? '<small>Primary</small>' : `<button type="button" class="ycs-primary-color" data-make-primary="${index}" aria-label="Make ${escapeHtml(color.name || color.colorName)} primary">Make primary</button>`}
           <button type="button" data-ycs-remove-color="${index}" aria-label="Remove color">×</button>
         </span>
       `).join('');
@@ -1086,6 +1109,29 @@
         button.setAttribute('aria-pressed', String(selected));
         button.firstElementChild.hidden = !selected;
       });
+      renderGarmentPreview();
+    }
+
+    function renderStylePicker() {
+      const form = modalBodyEl.querySelector('[data-ycs-item-form]');
+      const itemType = form.elements.itemType.value;
+      state.garmentStyle = resolveGarmentStyle(itemType, state.garmentStyle).id;
+      form.querySelector('[data-garment-styles]').innerHTML = stylesForCategory(itemType).map((style) =>
+        `<button type="button" data-garment-style="${style.id}" aria-pressed="${style.id === state.garmentStyle}">${renderGarment({ itemType, garmentStyle: style.id })}<span>${style.name}</span></button>`).join('');
+    }
+
+    function renderGarmentPreview() {
+      const form = modalBodyEl.querySelector('[data-ycs-item-form]');
+      if (!form) return;
+      const appearance = { itemType: form.elements.itemType.value, garmentStyle: state.garmentStyle, colors: state.editingColors };
+      const multiple = appearance.colors.length > 1;
+      const pattern = state.pattern || (multiple ? 'color-block' : 'solid');
+      form.querySelector('[data-pattern-field]').hidden = !multiple;
+      form.querySelector('[data-live-garment]').innerHTML = renderGarment({ ...appearance, pattern });
+      if (multiple) {
+        form.querySelector('[data-garment-patterns]').innerHTML = Object.entries(garmentPatterns).map(([id, label]) =>
+          `<button type="button" data-garment-pattern="${id}" aria-pressed="${id === pattern}">${renderGarment({ ...appearance, pattern: id })}<span>${label}</span></button>`).join('');
+      }
     }
 
     async function loadItemPalette(code) {
@@ -1126,13 +1172,17 @@
       return `
         <form class="ycs-wardrobes-form" data-ycs-item-form>
           <label>Item Name
-            <input name="description" value="${escapeHtml(item?.description || '')}" placeholder="e.g. Olive knit top" required>
+            <input name="description" value="${escapeHtml(item?.description || '')}" placeholder="e.g. Striped sweater" required>
           </label>
           <label>Category
             <select name="itemType">
               ${itemTypeOptions.map(([value, label]) => `<option value="${value}"${value === itemType ? ' selected' : ''}>${label}</option>`).join('')}
             </select>
           </label>
+          <fieldset class="ycs-garment-field">
+            <legend>Clothing Style</legend>
+            <div class="ycs-garment-options" data-garment-styles></div>
+          </fieldset>
           <div>
             <strong>Item Colors</strong>
             <p>Select the colors that best represent this item. You can select more than one color for prints and patterns.</p>
@@ -1156,6 +1206,14 @@
             </label>
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-add-manual-color>Add Color</button>
           </div>
+          <fieldset class="ycs-garment-field" data-pattern-field hidden>
+            <legend>Pattern</legend>
+            <div class="ycs-garment-options" data-garment-patterns></div>
+          </fieldset>
+          <div class="ycs-garment-preview">
+            <strong>Garment Preview</strong>
+            <div data-live-garment></div>
+          </div>
           <div class="ycs-wardrobes-form__actions">
             ${isNew ? '' : '<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--danger" data-ycs-remove-from-wardrobe>Remove from Wardrobe</button>'}
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
@@ -1168,6 +1226,8 @@
     function openItemModal(item) {
       state.editingItem = item;
       state.editingMode = 'edit';
+      state.garmentStyle = item.garmentStyle || '';
+      state.pattern = item.pattern || '';
       state.editingColors = (item.colors || []).map((color) => ({
         ...color,
         name: color.name || color.colorName,
@@ -1176,6 +1236,7 @@
       }));
       modalTitleEl.textContent = 'Edit Wardrobe Item';
       modalBodyEl.innerHTML = itemFormMarkup({ item, itemType: item.itemType, isNew: false });
+      renderStylePicker();
       showModal();
       renderColorPills();
       if (ownedPalettes.length) loadItemPalette(ownedPalettes[0]);
@@ -1185,8 +1246,11 @@
       state.editingItem = null;
       state.editingMode = 'create';
       state.editingColors = [];
+      state.garmentStyle = '';
+      state.pattern = '';
       modalTitleEl.textContent = 'Add Wardrobe Item';
       modalBodyEl.innerHTML = itemFormMarkup({ item: null, itemType, isNew: true });
+      renderStylePicker();
       showModal();
       renderColorPills();
       if (ownedPalettes.length) loadItemPalette(ownedPalettes[0]);
@@ -1276,14 +1340,16 @@
       const removeOutfit = event.target.closest('[data-remove-outfit]');
       if (removeOutfit) {
         delete state.outfitSelections[removeOutfit.dataset.removeOutfit];
-        render();
+        refreshOutfit();
+        bodyEl.querySelector('[data-ycs-add-to-outfit]')?.focus();
         return;
       }
       const clearOutfitButton = event.target.closest('[data-ycs-clear-outfit]');
       if (clearOutfitButton) {
         event.preventDefault();
         state.outfitSelections = {};
-        render();
+        refreshOutfit();
+        bodyEl.querySelector('[data-ycs-add-to-outfit]')?.focus();
         return;
       }
 
@@ -1295,9 +1361,10 @@
         const wardrobe = activeWardrobe();
         const item = (wardrobe?.items || []).find((entry) => entry.id === card?.dataset.ycsItemId);
         if (!item) return;
+        if (state.didDragCard || Date.now() - state.dragEndedAt < 350) return;
         if (state.outfitSelections[item.itemType] === item.id) delete state.outfitSelections[item.itemType];
         else state.outfitSelections[item.itemType] = item.id;
-        render();
+        refreshOutfit();
         return;
       }
 
@@ -1308,6 +1375,12 @@
       }
 
       const card = event.target.closest('[data-ycs-item-id]');
+      if (card && event.target.closest('[data-delete-item]')) {
+        const wardrobe = activeWardrobe();
+        const item = wardrobe?.items.find((entry) => entry.id === card.dataset.ycsItemId);
+        if (item) await deleteWardrobeItem(wardrobe, item, setStatus);
+        return;
+      }
       if (card && event.target.closest('[data-edit-item]')) {
         if (event.target.closest('[data-ycs-drag-handle]')) return;
         if (state.didDragCard || Date.now() - state.dragEndedAt < 350) {
@@ -1396,6 +1469,29 @@
         return;
       }
 
+      const styleButton = event.target.closest('[data-garment-style]');
+      if (styleButton) {
+        state.garmentStyle = styleButton.dataset.garmentStyle;
+        modalBodyEl.querySelectorAll('[data-garment-style]').forEach((button) => button.setAttribute('aria-pressed', String(button === styleButton)));
+        renderGarmentPreview();
+        return;
+      }
+      const patternButton = event.target.closest('[data-garment-pattern]');
+      if (patternButton) {
+        state.pattern = patternButton.dataset.garmentPattern;
+        renderGarmentPreview();
+        modalBodyEl.querySelector(`[data-garment-pattern="${state.pattern}"]`)?.focus();
+        return;
+      }
+      const makePrimary = event.target.closest('[data-make-primary]');
+      if (makePrimary) {
+        const [color] = state.editingColors.splice(Number(makePrimary.dataset.makePrimary), 1);
+        if (color) state.editingColors.unshift(color);
+        renderColorPills();
+        modalBodyEl.querySelector('[data-ycs-remove-color="0"]')?.focus();
+        return;
+      }
+
       const mode = event.target.closest('[data-color-mode]');
       if (mode) {
         const custom = mode.dataset.colorMode === 'custom';
@@ -1443,17 +1539,21 @@
       if (event.target.closest('[data-ycs-remove-from-wardrobe]')) {
         const wardrobe = activeWardrobe();
         if (!wardrobe || !state.editingItem) return;
-        if (!window.confirm('Remove this item from the current wardrobe?')) return;
-        try {
-          await apiPost({ action: 'removeFromWardrobe', wardrobeId: wardrobe.id, itemId: state.editingItem.id });
-          closeModal();
-          await refreshAfter('Item removed from wardrobe.');
-        } catch (error) {
-          console.error(error);
-          modalMessage(error.message || 'Could not remove item.');
-        }
+        await deleteWardrobeItem(wardrobe, state.editingItem, modalMessage);
       }
     });
+
+    async function deleteWardrobeItem(wardrobe, item, reportError) {
+      if (!window.confirm(`Delete "${item.description}" from this wardrobe?`)) return;
+      try {
+        await apiPost({ action: 'removeFromWardrobe', wardrobeId: wardrobe.id, itemId: item.id });
+        if (state.outfitSelections[item.itemType] === item.id) delete state.outfitSelections[item.itemType];
+        if (modalEl.open) closeModal();
+        await refreshAfter('Item removed from wardrobe.');
+      } catch (error) {
+        reportError(error.message || 'Could not remove item.', true);
+      }
+    }
 
     modalEl.addEventListener('input', function (event) {
       const form = event.target.form;
@@ -1465,6 +1565,10 @@
     });
     modalEl.addEventListener('change', function (event) {
       if (event.target.matches('[data-item-palette]')) loadItemPalette(event.target.value);
+      if (event.target.name === 'itemType') {
+        renderStylePicker();
+        renderGarmentPreview();
+      }
     });
 
     async function saveWardrobeForm(form) {
@@ -1520,7 +1624,9 @@
           wardrobeId: wardrobe.id,
           description: form.elements.description.value,
           itemType: form.elements.itemType.value,
-          colors: state.editingColors
+          colors: state.editingColors,
+          garmentStyle: state.garmentStyle,
+          pattern: state.pattern || (state.editingColors.length > 1 ? 'color-block' : 'solid')
         };
         if (!isCreate) {
           if (!state.editingItem) return;

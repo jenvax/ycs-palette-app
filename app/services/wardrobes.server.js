@@ -1,5 +1,7 @@
 /* global process */
 
+import { garmentPatterns, resolveGarmentStyle } from "../../shopify-theme/assets/ycs-garments.js";
+
 const WARDROBE_TABLE = "WardrobeItems";
 const DISPLAY_ORDER_FIELD = "DisplayOrder";
 const ITEM_TYPES = new Set([
@@ -235,24 +237,41 @@ function cleanColors(colors) {
     .filter(Boolean);
 }
 
-function parseColors(value) {
+function parseAppearance(value) {
   try {
     const parsed = JSON.parse(String(value || "[]"));
-    return Array.isArray(parsed) ? parsed : [];
+    if (Array.isArray(parsed)) return { colors: parsed };
+    if (Array.isArray(parsed?.colors)) return parsed;
   } catch {
-    return [];
+    // Invalid legacy color data renders with the category default.
   }
+  return { colors: [] };
+}
+
+function serializeAppearance(body, itemType, colors, previous = {}) {
+  const pattern = body.pattern ?? previous.pattern;
+  const garmentStyle = resolveGarmentStyle(itemType, body.garmentStyle ?? previous.garmentStyle).id;
+  return JSON.stringify({
+    colors,
+    garmentStyle,
+    pattern: Object.hasOwn(garmentPatterns, pattern) ? pattern : colors.length > 1 ? "color-block" : "solid"
+  });
 }
 
 function itemFromRecord(record) {
   const fields = record.fields || {};
   const displayOrder = Number(fields[DISPLAY_ORDER_FIELD]);
+  const appearance = parseAppearance(fields.ColorsJson);
+  const itemType = String(fields.ItemType || "");
   return {
     id: String(fields.ItemId || record.id),
     airtableRecordId: record.id,
     description: String(fields.Description || ""),
-    itemType: String(fields.ItemType || ""),
-    colors: parseColors(fields.ColorsJson),
+    itemType,
+    colors: appearance.colors,
+    garmentStyle: resolveGarmentStyle(itemType, appearance.garmentStyle).id,
+    pattern: Object.hasOwn(garmentPatterns, appearance.pattern) ? appearance.pattern
+      : appearance.colors.length > 1 ? "color-block" : "solid",
     displayOrder: Number.isFinite(displayOrder) ? displayOrder : null,
     wardrobeIds: [String(fields.WardrobeId || "")].filter(Boolean),
     createdAt: String(fields.CreatedAt || record.createdTime || ""),
@@ -435,7 +454,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
           ItemId: itemId,
           Description: description,
           ItemType: itemType,
-          ColorsJson: JSON.stringify(colors),
+          ColorsJson: serializeAppearance(body, itemType, colors),
           [DISPLAY_ORDER_FIELD]: Date.now(),
           CreatedAt: now,
           UpdatedAt: now
@@ -475,7 +494,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
         fields: {
           Description: description,
           ItemType: itemType,
-          ColorsJson: JSON.stringify(colors),
+          ColorsJson: serializeAppearance(body, itemType, colors, parseAppearance(item.fields?.ColorsJson)),
           UpdatedAt: now
         }
       });

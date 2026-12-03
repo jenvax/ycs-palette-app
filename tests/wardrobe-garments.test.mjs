@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import sharp from "sharp";
+import { garmentLibrary, garmentPatterns, renderGarment, resolveGarmentStyle } from "../shopify-theme/assets/ycs-garments.js";
+import { wardrobeResponse } from "../app/services/wardrobes.server.js";
+
+const colors = [{ hex: "#FAF5E3" }, { hex: "#00515B" }, { hex: "#AC3434" }];
+
+test("all 17 garment templates render with transparent edges and visible ivory", async () => {
+  assert.equal(Object.keys(garmentLibrary).length, 17);
+  for (const style of Object.values(garmentLibrary)) {
+    const svg = renderGarment({ itemType: style.category, garmentStyle: style.id, colors: colors.slice(0, 1) });
+    const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.equal(data[3], 0, style.id);
+    assert.ok(data.some((value, index) => index % info.channels === 3 && value === 255), style.id);
+    assert.match(svg, /fill="#FAF5E3"/);
+    assert.match(svg, /stroke-opacity="\.65"/);
+  }
+});
+
+test("patterns render independently and stripes include colors in selection order", async () => {
+  const seen = new Set();
+  const twoColor = renderGarment({ itemType: "top", garmentStyle: "sweater", colors: colors.slice(0, 2), pattern: "horizontal-stripes" });
+  assert.match(twoColor, /fill="#FAF5E3"[\s\S]+fill="#00515B"/);
+  for (const pattern of Object.keys(garmentPatterns).filter((id) => id !== "solid")) {
+    const svg = renderGarment({ itemType: "top", garmentStyle: "sweater", colors, pattern });
+    const [, id] = svg.match(/<pattern id="([^"]+)"/);
+    assert.ok(!seen.has(id));
+    seen.add(id);
+    assert.ok(svg.includes(`fill="url(#${id})"`));
+    assert.match(svg, /fill="#FAF5E3"[\s\S]+fill="#00515B"[\s\S]+fill="#AC3434"/);
+    const { data } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.equal(data[3], 0);
+  }
+});
+
+test("category changes and legacy items use compatible defaults", () => {
+  assert.equal(resolveGarmentStyle("bottom", "sweater").id, "pants");
+  assert.equal(resolveGarmentStyle("unknown", "constructor").id, "t-shirt");
+  assert.match(renderGarment({ itemType: "shoe", colors }), /<pattern .*width="100"/);
+  const svg = renderGarment({ itemType: "top", garmentStyle: "<script>", colors: [{ hex: '" onload="alert(1)' }], pattern: "constructor" });
+  assert.doesNotMatch(svg, /script|onload|<pattern/);
+});
+
+test("wardrobe writes round-trip garment choices, primary color and existing palette metadata", async (t) => {
+  const originalBase = process.env.AIRTABLE_BASE_ID;
+  const originalToken = process.env.AIRTABLE_TOKEN;
+  process.env.AIRTABLE_BASE_ID = "test";
+  process.env.AIRTABLE_TOKEN = "test";
+  t.after(() => {
+    if (originalBase === undefined) delete process.env.AIRTABLE_BASE_ID;
+    else process.env.AIRTABLE_BASE_ID = originalBase;
+    if (originalToken === undefined) delete process.env.AIRTABLE_TOKEN;
+    else process.env.AIRTABLE_TOKEN = originalToken;
+  });
+  const paletteColor = { id: "old-color", name: "Ivory", ...colors[0], paletteCode: "CCL", paletteColorId: "recColor" };
+  const legacy = { id: "recLegacy", fields: { RecordType: "item", ItemId: "old", WardrobeId: "own", ItemType: "top", ColorsJson: JSON.stringify([paletteColor, colors[1]]) } };
+  const wardrobe = { id: "recWardrobe", fields: { RecordType: "wardrobe", WardrobeId: "own", WardrobeName: "My wardrobe" } };
+  const records = [wardrobe, legacy];
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    const target = new URL(url);
+    if (target.pathname.includes("/meta/")) return Response.json({ tables: [] });
+    if (options.method === "POST") {
+      const record = { id: "recNew", ...JSON.parse(options.body) };
+      records.push(record);
+      return Response.json(record);
+    }
+    if (options.method === "PATCH") {
+      const record = records.find((entry) => target.pathname.endsWith("/" + entry.id));
+      Object.assign(record.fields, JSON.parse(options.body).fields);
+      return Response.json(record);
+    }
+    const formula = target.searchParams.get("filterByFormula");
+    assert.ok(formula.includes('{OwnerCustomerId}="admin"'));
+    const id = formula.match(/\{ItemId\}="([^"]+)"/)?.[1];
+    if (id) return Response.json({ records: records.filter((record) => record.fields.ItemId === id && formula.includes('{WardrobeId}="own"')) });
+    if (formula.includes('{RecordType}="wardrobe"')) return Response.json({ records: formula.includes('{WardrobeId}="own"') ? [wardrobe] : [] });
+    return Response.json({ records });
+  });
+  const get = () => wardrobeResponse(new Request("https://example.test"), "admin").then((r) => r.json());
+  const save = (body) => wardrobeResponse(new Request("https://example.test", { method: "POST", body: JSON.stringify(body) }), "admin");
+  const initial = (await get()).wardrobes[0].items[0];
+  assert.equal(initial.garmentStyle, "t-shirt");
+  assert.equal(initial.pattern, "color-block");
+  const body = { wardrobeId: "own", description: "Striped sweater", itemType: "top", garmentStyle: "sweater", pattern: "horizontal-stripes", colors: [{ name: "Teal", ...colors[1] }, paletteColor] };
+  const created = await save({ ...body, action: "createItem" });
+  assert.equal(created.status, 200);
+  const { item } = await created.json();
+  assert.equal(item.garmentStyle, "sweater");
+  assert.equal(item.colors[0].hex, "#00515B");
+  assert.equal(item.colors[1].paletteColorId, "recColor");
+  assert.equal((await save({ ...body, action: "updateItem", itemId: item.id, wardrobeId: "another" })).status, 404);
+  const updated = await save({ ...body, action: "updateItem", itemId: item.id, itemType: "outer_layer", colors: [paletteColor] });
+  assert.equal(updated.status, 200);
+  const reloaded = (await get()).wardrobes[0].items.find((entry) => entry.id === item.id);
+  assert.equal(reloaded.garmentStyle, "blazer");
+  assert.equal(reloaded.pattern, "horizontal-stripes");
+  assert.equal(reloaded.colors[0].paletteColorId, "recColor");
+  assert.doesNotMatch(renderGarment(reloaded), /<pattern/);
+});
