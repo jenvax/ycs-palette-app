@@ -4,13 +4,14 @@ import { requireWardrobeBeta, wardrobePrivateHeaders } from "../app/services/war
 import { filterWardrobeItems, normalizeWardrobeHex, orderWardrobeColors } from "../shopify-theme/assets/ycs-wardrobe-colors.js";
 import { outfitLayout } from "../shopify-theme/assets/ycs-outfit-composition.js";
 
-test("beta policy denies account and product tags without the existing admin role", () => {
+test("wardrobe access requires a verified customer and one exact eligible tag", () => {
   assert.throws(() => requireWardrobeBeta(null), { status: 401 });
   assert.throws(() => requireWardrobeBeta({ tags: ["YCS_ADMIN"] }), { status: 401 });
-  for (const tags of [[], ["CCL"], ["YCSMEMBER"], ["TRADE"], ["YCSMEMBER_CERTIFICATION"], ["WARDROBE_BUILDER"], ["FAKE,YCS_ADMIN"], ["YCS_ADMINISTRATOR"]]) {
+  for (const tags of [[], ["CCL"], ["YCSMEMBER"], ["TRADE"], ["YCSMEMBER_CERTIFICATION"], ["WARDROBE_BUILDER_TRIAL"], ["FAKE,YCS_ADMIN"], ["YCS_ADMINISTRATOR"]]) {
     assert.throws(() => requireWardrobeBeta({ id: "1", tags, isAdmin: true }), { status: 403 });
   }
   assert.equal(requireWardrobeBeta({ id: "2", tags: ["ycs_admin"] }).id, "2");
+  assert.equal(requireWardrobeBeta({ id: "3", tags: [" wardrobe_builder "] }).id, "3");
   assert.match(wardrobePrivateHeaders["Cache-Control"], /private, no-store/);
 });
 

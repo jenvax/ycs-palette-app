@@ -1,10 +1,9 @@
-import { hasDirectoryAdminAccess } from "./color-analyst-directory.server.js";
+const wardrobeTags = new Set(["YCS_ADMIN", "WARDROBE_BUILDER"]);
 
-// Beta policy: only a verified Shopify customer with the existing admin role.
-// Purchase and bundle entitlements are deliberately not evaluated here.
+// These tags grant wardrobe access only, not professional or directory access.
 export function requireWardrobeBeta(actor) {
   if (!actor?.id) throw Object.assign(new Error("Authentication required"), { status: 401 });
-  if (!hasDirectoryAdminAccess(actor.tags)) {
+  if (!actor.tags?.some((tag) => wardrobeTags.has(String(tag).trim().toUpperCase()))) {
     throw Object.assign(new Error("Not found"), { status: 403 });
   }
   return actor;

@@ -433,7 +433,7 @@ function verifyAppProxySignature(url, sharedSecret) {
   }
 }
 
-async function getSignedDirectoryActor(request, url, signInMessage = "Please sign in to manage your directory listing") {
+async function getSignedCustomerActor(request, url, signInMessage) {
   let proxyContext;
   try {
     proxyContext = await authenticate.public.appProxy(request);
@@ -453,6 +453,11 @@ async function getSignedDirectoryActor(request, url, signInMessage = "Please sig
   } else {
     tags = await getCustomerDirectoryTags(id);
   }
+  return { id, tags };
+}
+
+async function getSignedDirectoryActor(request, url) {
+  const { id, tags } = await getSignedCustomerActor(request, url, "Please sign in to manage your directory listing");
   if (!hasDirectoryAccess(tags)) throw Object.assign(new Error("An active YCS membership is required"), { status: 403 });
   return { id, tags, isAdmin: hasDirectoryAdminAccess(tags) };
 }
@@ -463,7 +468,7 @@ async function requireSignedDirectoryCustomer(request, url) {
 
 async function handleWardrobes(request, url) {
   try {
-    const actor = requireWardrobeBeta(await getSignedDirectoryActor(request, url));
+    const actor = requireWardrobeBeta(await getSignedCustomerActor(request, url, "Please sign in to use Wardrobe Builder"));
     return await wardrobeResponse(request, actor.id);
   } catch (error) {
     if (error instanceof Response) {
@@ -1469,7 +1474,7 @@ export async function loader({ request }) {
   const action = String(url.searchParams.get("action") || "").trim();
   if (action === "wardrobePalette") {
     try {
-      const actor = requireWardrobeBeta(await getSignedDirectoryActor(request, url));
+      const actor = requireWardrobeBeta(await getSignedCustomerActor(request, url, "Please sign in to use Wardrobe Builder"));
       if (!PALETTE_TAGS.has(paletteCode) ||
           !actor.tags.some((tag) => String(tag).trim().toUpperCase() === paletteCode)) {
         return Response.json({ error: "This palette is not available to your account." }, { status: 403, headers: wardrobePrivateHeaders });

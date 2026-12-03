@@ -1,6 +1,6 @@
 {%- for tag in member.tags -%}
   {%- assign role = tag | strip | upcase -%}
-  {%- if role == 'YCS_ADMIN' -%}
+  {%- if role == 'YCS_ADMIN' or role == 'WARDROBE_BUILDER' -%}
     true
     {%- break -%}
   {%- endif -%}

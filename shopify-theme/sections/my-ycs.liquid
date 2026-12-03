@@ -62,6 +62,15 @@
     </header>
 
     {% assign ycs_has_consumer_cards = false %}
+    {% capture wardrobe_beta %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
+    {% if wardrobe_beta == 'true' %}
+      {% assign ycs_has_consumer_cards = true %}
+    {% endif %}
+    {% assign ycs_dashboard_admin = false %}
+    {% if ycs_member_tags contains ',YCS_ADMIN,' %}
+      {% assign ycs_dashboard_admin = true %}
+      {% assign ycs_has_consumer_cards = true %}
+    {% endif %}
     {% if ycs_diy_access %}
       {% assign ycs_has_consumer_cards = true %}
     {% endif %}
@@ -72,8 +81,19 @@
       {% assign ycs_has_consumer_cards = true %}
     {% endif %}
 
+    {% capture ycs_draping_dashboard_card %}
+      <article class="ycs-member-card ycs-member-card--personal">
+        <div class="ycs-member-card__accent ycs-member-card__accent--create"></div>
+        <div class="ycs-member-card__body">
+          <h2>Photo Draping Studio</h2>
+          <p class="ycs-member-card__subtitle">See yourself alongside the colors in your purchased digital palettes. Compare shades to discover your favorites.</p>
+          <a href="/pages/draping-studio?view=draping-studio&amp;mode=personal" class="ycs-member-hub__button">Open Draping Studio</a>
+        </div>
+      </article>
+    {% endcapture %}
+
     {% if ycs_has_consumer_cards %}
-      <div class="ycs-member-hub__grid ycs-member-hub__grid--consumer">
+      <div class="ycs-member-hub__grid ycs-member-hub__grid--consumer{% if ycs_dashboard_admin %} ycs-member-hub__grid--admin{% endif %}">
       {% if ycs_diy_access %}
         <article class="ycs-member-card ycs-member-card--diy">
           <div class="ycs-member-card__accent ycs-member-card__accent--diy"></div>
@@ -85,7 +105,7 @@
         </article>
       {% endif %}
 
-      {% if ycs_has_owned_palettes %}
+      {% if ycs_has_owned_palettes or ycs_dashboard_admin %}
         <article class="ycs-member-card ycs-member-card--personal">
           <div class="ycs-member-card__accent ycs-member-card__accent--create"></div>
           <div class="ycs-member-card__body">
@@ -96,7 +116,21 @@
         </article>
       {% endif %}
 
-      {% if ycs_has_owned_palettes and ycs_has_draping_studio == false %}
+      {% if wardrobe_beta == 'true' %}
+        <article class="ycs-member-card ycs-member-card--professional">
+          <div class="ycs-member-card__accent ycs-member-card__accent--analyze"></div>
+          <div class="ycs-member-card__body">
+            <h2>Wardrobe Builder</h2>
+            <p class="ycs-member-card__subtitle">Organize wardrobe pieces by palette color and put together outfits.</p>
+            <a href="/pages/my-wardrobes" class="ycs-member-hub__button">Open Wardrobe Builder</a>
+          </div>
+        </article>
+      {% endif %}
+      {% if ycs_dashboard_admin %}
+        {{ ycs_draping_dashboard_card }}
+      {% endif %}
+
+      {% if ycs_has_owned_palettes and ycs_has_draping_studio == false and ycs_dashboard_admin == false %}
         <article class="ycs-member-card ycs-member-card--personal">
           <div class="ycs-member-card__accent ycs-member-card__accent--create"></div>
           <div class="ycs-member-card__body">
@@ -117,14 +151,7 @@
           </div>
         </article>
 
-        <article class="ycs-member-card ycs-member-card--personal">
-          <div class="ycs-member-card__accent ycs-member-card__accent--create"></div>
-          <div class="ycs-member-card__body">
-            <h2>Photo Draping Studio</h2>
-            <p class="ycs-member-card__subtitle">See yourself alongside the colors in your purchased digital palettes. Compare shades to discover your favorites.</p>
-            <a href="/pages/draping-studio?view=draping-studio&amp;mode=personal" class="ycs-member-hub__button">Open Draping Studio</a>
-          </div>
-        </article>
+        {{ ycs_draping_dashboard_card }}
       {% endif %}
       </div>
     {% endif %}
@@ -212,16 +239,6 @@
             {% endif %}
           </div>
         </article>
-        {% if ycs_member_tags contains ',YCS_ADMIN,' %}
-          <article class="ycs-member-card ycs-member-card--professional">
-            <div class="ycs-member-card__accent ycs-member-card__accent--analyze"></div>
-            <div class="ycs-member-card__body">
-              <h2>Wardrobe Builder</h2>
-              <p class="ycs-member-card__subtitle">Organize wardrobe pieces by palette color and put together outfits.</p>
-              <a href="/pages/my-wardrobes" class="ycs-member-hub__button">Open Wardrobe Builder</a>
-            </div>
-          </article>
-        {% endif %}
       </div>
       {% if ycs_professional_access %}
         {% render 'my-ycs-report-branding' %}
@@ -368,6 +385,10 @@
 
   .ycs-member-hub__grid--consumer {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ycs-member-hub__grid--admin > .ycs-member-card--diy {
+    order: 1;
   }
 
   .ycs-member-hub__professional--separated {
