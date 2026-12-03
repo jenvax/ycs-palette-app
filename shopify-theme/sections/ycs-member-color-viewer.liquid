@@ -424,7 +424,7 @@
     const isStyleMasters = page.dataset.isStyleMasters === 'true';
     const paletteAccessString = (page.dataset.paletteAccess || '').toUpperCase();
     const APP_BASE_URL = (page.dataset.appBaseUrl || '').replace(/\/$/, '');
-    const wardrobeApiBase = APP_BASE_URL ? APP_BASE_URL + '/api/wardrobes' : '';
+    const wardrobeApiBase = '/apps/palette-data?action=wardrobes';
 
 const hasPaidDrapingAccess =
   paletteAccessString.includes(',DRAPINGSTUDIOSTARTER,') ||
@@ -534,8 +534,7 @@ const hasPaidDrapingAccess =
 
     async function loadWardrobesForColor() {
       if (!wardrobeApiBase || !CUSTOMER_ID) return [];
-      const query = new URLSearchParams({ customerId: CUSTOMER_ID });
-      const response = await fetch(wardrobeApiBase + '?' + query.toString(), { credentials: 'omit' });
+      const response = await fetch(wardrobeApiBase);
       const json = await response.json();
       if (!response.ok) throw new Error(json.error || 'Could not load wardrobes');
       wardrobeState.wardrobes = json.wardrobes || [];
@@ -667,9 +666,8 @@ const hasPaidDrapingAccess =
       if (newWardrobeName) {
         const createResponse = await fetch(wardrobeApiBase, {
           method: 'POST',
-          credentials: 'omit',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ customerId: CUSTOMER_ID, action: 'createWardrobe', name: newWardrobeName })
+          body: JSON.stringify({ action: 'createWardrobe', name: newWardrobeName })
         });
         const createJson = await createResponse.json();
         if (!createResponse.ok) throw new Error(createJson.error || 'Could not create wardrobe');
@@ -680,10 +678,8 @@ const hasPaidDrapingAccess =
 
       const response = await fetch(wardrobeApiBase, {
         method: 'POST',
-        credentials: 'omit',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerId: CUSTOMER_ID,
           action: 'createItem',
           wardrobeId,
           description,

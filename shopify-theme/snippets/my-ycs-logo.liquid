@@ -8,7 +8,7 @@
   {% assign ycs_menu_section = 'my-ycs' %}
 {% elsif page.template_suffix == 'ycs-learning-lesson' or ycs_menu_path contains '/learn' %}
   {% assign ycs_menu_section = 'learn' %}
-{% elsif ycs_menu_path contains '/tools' or ycs_menu_path contains '/photo-prep' or ycs_menu_path contains '/my-photos' or ycs_menu_path contains '/draping-studio' %}
+{% elsif ycs_menu_path contains '/tools' or ycs_menu_path contains '/photo-prep' or ycs_menu_path contains '/my-photos' or ycs_menu_path contains '/draping-studio' or ycs_menu_path == '/pages/my-wardrobes' %}
   {% assign ycs_menu_section = 'tools' %}
 {% elsif ycs_menu_path == '/pages/my-palettes' %}
   {% assign ycs_menu_section = 'owned-palettes' %}

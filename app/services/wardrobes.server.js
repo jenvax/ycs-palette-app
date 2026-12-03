@@ -1,6 +1,5 @@
 /* global process */
 
-const ADMIN_TAG = "YCS_ADMIN";
 const WARDROBE_TABLE = "WardrobeItems";
 const DISPLAY_ORDER_FIELD = "DisplayOrder";
 const ITEM_TYPES = new Set([
@@ -21,30 +20,12 @@ class AirtableRequestError extends Error {
   }
 }
 
-function getCorsHeaders(origin) {
-  const allowedOrigins = [
-    "https://yourcolorstyle.com",
-    "https://www.yourcolorstyle.com"
-  ];
-
-  return {
-    "Access-Control-Allow-Origin": allowedOrigins.includes(origin) ? origin : "https://yourcolorstyle.com",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-    "Vary": "Origin"
-  };
-}
 
 function cleanString(value) {
   const stringValue = String(value || "").trim();
   return stringValue || null;
 }
 
-function normalizeCustomerId(value) {
-  return String(value || "")
-    .replace("gid://shopify/Customer/", "")
-    .trim();
-}
 
 function normalizeHex(value) {
   const raw = String(value || "").trim().replace(/^#/, "");
@@ -224,150 +205,6 @@ async function withWardrobeTableSetup(callback) {
   }
 }
 
-async function getShopifyAccessToken({ shop, apiKey, apiSecret }) {
-  const body = new URLSearchParams({
-    grant_type: "client_credentials",
-    client_id: apiKey,
-    client_secret: apiSecret
-  });
-
-  const response = await fetch(`https://${shop}/admin/oauth/access_token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body
-  });
-  const responseText = await response.text();
-  let data = {};
-  try {
-    data = responseText ? JSON.parse(responseText) : {};
-  } catch (_error) {
-    data = {};
-  }
-
-  if (!response.ok || !data.access_token) {
-    const error = new Error("Failed to generate Shopify access token");
-    error.status = response.status || 500;
-    throw error;
-  }
-
-  return data.access_token;
-}
-
-async function fetchCustomerTagsWithToken({ shop, accessToken, customerId }) {
-  const response = await fetch(`https://${shop}/admin/api/2026-04/graphql.json`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Shopify-Access-Token": accessToken
-    },
-    body: JSON.stringify({
-      query: `
-        query getCustomerTags($id: ID!) {
-          customer(id: $id) {
-            tags
-          }
-        }
-      `,
-      variables: { id: `gid://shopify/Customer/${customerId}` }
-    })
-  });
-  const json = await response.json().catch(() => ({}));
-
-  if (!response.ok || json.errors) {
-    const message = json.errors?.[0]?.message || json.error || "Shopify customer lookup failed";
-    const error = new Error(message);
-    error.status = response.status || 500;
-    throw error;
-  }
-
-  return Array.isArray(json.data?.customer?.tags)
-    ? json.data.customer.tags.map((tag) => String(tag).trim().toUpperCase())
-    : [];
-}
-
-async function fetchCustomerTags(customerId) {
-  const safeCustomerId = normalizeCustomerId(customerId);
-  if (!safeCustomerId) return [];
-
-  const shop = String(process.env.SHOPIFY_SYNC_SHOP || process.env.SHOPIFY_SHOP || "")
-    .replace(/^https?:\/\//, "")
-    .replace(/\/.*$/, "");
-  const staticAccessToken = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN;
-
-  if (!shop) {
-    const error = new Error("Missing Shopify shop configuration");
-    error.status = 500;
-    throw error;
-  }
-
-  if (staticAccessToken) {
-    try {
-      return await fetchCustomerTagsWithToken({
-        shop,
-        accessToken: staticAccessToken,
-        customerId: safeCustomerId
-      });
-    } catch (error) {
-      console.error("Static Shopify customer lookup failed, trying generated app token:", error);
-    }
-  }
-
-  const apiSecret = process.env.SHOPIFY_API_SECRET || process.env.SHOPIFY_API_TOKEN;
-
-  if (!process.env.SHOPIFY_API_KEY || !apiSecret) {
-    const error = new Error("Missing Shopify API credentials");
-    error.status = 500;
-    throw error;
-  }
-
-  const generatedAccessToken = await getShopifyAccessToken({
-    shop,
-    apiKey: process.env.SHOPIFY_API_KEY,
-    apiSecret
-  });
-
-  return fetchCustomerTagsWithToken({
-    shop,
-    accessToken: generatedAccessToken,
-    customerId: safeCustomerId
-  });
-}
-
-async function fetchCustomerDirectoryTags(customerId) {
-  const records = await fetchAllAirtableRecords({
-    tableName: "CustomerDirectory",
-    formula: `{CustomerId}="${escapeFormulaValue(customerId)}"`
-  });
-
-  const fields = records[0]?.fields || {};
-  return String(fields.ShopifyTags || fields.Tags || "")
-    .split(",")
-    .map((tag) => tag.trim().toUpperCase())
-    .filter(Boolean);
-}
-
-async function authorizeAdmin(customerId) {
-  const ownerCustomerId = normalizeCustomerId(customerId);
-  if (!ownerCustomerId) {
-    return { ok: false, status: 401, error: "You must be signed in to use Wardrobe Builder" };
-  }
-
-  let tags = [];
-  try {
-    tags = await fetchCustomerTags(ownerCustomerId);
-  } catch (error) {
-    console.error("Shopify wardrobe authorization failed, trying CustomerDirectory:", error);
-    tags = await fetchCustomerDirectoryTags(ownerCustomerId);
-  }
-
-  if (!tags.includes(ADMIN_TAG)) {
-    return { ok: false, status: 403, error: "YCS_ADMIN access required" };
-  }
-
-  return { ok: true, ownerCustomerId };
-}
 
 function cleanColors(colors) {
   if (!Array.isArray(colors)) return [];
@@ -504,54 +341,19 @@ async function readWardrobe(ownerCustomerId, wardrobeId) {
   return wardrobeFromRecord(wardrobeRecord, items);
 }
 
-export async function loader({ request }) {
-  const origin = request.headers.get("Origin") || "";
-  const corsHeaders = getCorsHeaders(origin);
-
-  if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders });
-  }
-
+export async function wardrobeResponse(request, ownerCustomerId) {
+  const responseHeaders = { "Cache-Control": "no-store" };
   try {
-    const url = new URL(request.url);
-    const auth = await authorizeAdmin(url.searchParams.get("customerId"));
-
-    if (!auth.ok) {
-      return Response.json({ error: auth.error }, { status: auth.status, headers: corsHeaders });
+    if (request.method === "GET") {
+      return Response.json(await listWardrobes(ownerCustomerId), { headers: responseHeaders });
     }
 
-    return Response.json(await listWardrobes(auth.ownerCustomerId), { headers: corsHeaders });
-  } catch (error) {
-    console.error("wardrobes loader failed:", error);
-    return Response.json(
-      { error: error.message || "Failed to load wardrobes" },
-      { status: error.status || 500, headers: corsHeaders }
-    );
-  }
-}
-
-export async function action({ request }) {
-  const origin = request.headers.get("Origin") || "";
-  const corsHeaders = getCorsHeaders(origin);
-
-  if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders });
-  }
-
-  try {
     const body = await request.json();
-    const auth = await authorizeAdmin(body.customerId);
-
-    if (!auth.ok) {
-      return Response.json({ error: auth.error }, { status: auth.status, headers: corsHeaders });
-    }
-
-    const ownerCustomerId = auth.ownerCustomerId;
     const actionName = String(body.action || "").trim();
 
     if (actionName === "createWardrobe") {
       const name = cleanString(body.name);
-      if (!name) return Response.json({ error: "Wardrobe name is required" }, { status: 400, headers: corsHeaders });
+      if (!name) return Response.json({ error: "Wardrobe name is required" }, { status: 400, headers: responseHeaders });
 
       const now = new Date().toISOString();
       const wardrobeId = makeId("wardrobe");
@@ -567,14 +369,14 @@ export async function action({ request }) {
         }
       }));
 
-      return Response.json({ wardrobe: wardrobeFromRecord(record, []) }, { headers: corsHeaders });
+      return Response.json({ wardrobe: wardrobeFromRecord(record, []) }, { headers: responseHeaders });
     }
 
     if (actionName === "renameWardrobe") {
       const wardrobeId = cleanString(body.wardrobeId);
       const name = cleanString(body.name);
-      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: corsHeaders });
-      if (!name) return Response.json({ error: "Wardrobe name is required" }, { status: 400, headers: corsHeaders });
+      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: responseHeaders });
+      if (!name) return Response.json({ error: "Wardrobe name is required" }, { status: 400, headers: responseHeaders });
 
       const wardrobe = await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       await airtableRequest({
@@ -586,12 +388,12 @@ export async function action({ request }) {
         }
       });
 
-      return Response.json({ wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: corsHeaders });
+      return Response.json({ wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: responseHeaders });
     }
 
     if (actionName === "deleteWardrobe") {
       const wardrobeId = cleanString(body.wardrobeId);
-      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: corsHeaders });
+      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: responseHeaders });
 
       const records = await getOwnerRecords(ownerCustomerId);
       const recordsToDelete = records.filter((record) => {
@@ -601,7 +403,7 @@ export async function action({ request }) {
 
       await Promise.all(recordsToDelete.map((record) => airtableRequest({ method: "DELETE", recordId: record.id })));
 
-      return Response.json({ success: true }, { headers: corsHeaders });
+      return Response.json({ success: true }, { headers: responseHeaders });
     }
 
     if (actionName === "createItem") {
@@ -610,10 +412,10 @@ export async function action({ request }) {
       const itemType = cleanString(body.itemType);
       const colors = cleanColors(body.colors);
 
-      if (!wardrobeId) return Response.json({ error: "Choose a wardrobe" }, { status: 400, headers: corsHeaders });
-      if (!description) return Response.json({ error: "Description is required" }, { status: 400, headers: corsHeaders });
-      if (!ITEM_TYPES.has(itemType)) return Response.json({ error: "Choose an item type" }, { status: 400, headers: corsHeaders });
-      if (!colors.length) return Response.json({ error: "Select at least one color" }, { status: 400, headers: corsHeaders });
+      if (!wardrobeId) return Response.json({ error: "Choose a wardrobe" }, { status: 400, headers: responseHeaders });
+      if (!description) return Response.json({ error: "Description is required" }, { status: 400, headers: responseHeaders });
+      if (!ITEM_TYPES.has(itemType)) return Response.json({ error: "Choose an item type" }, { status: 400, headers: responseHeaders });
+      if (!colors.length) return Response.json({ error: "Select at least one color" }, { status: 400, headers: responseHeaders });
 
       const wardrobe = await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       const now = new Date().toISOString();
@@ -644,7 +446,7 @@ export async function action({ request }) {
 
       return Response.json(
         { item: itemFromRecord(itemRecord), wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) },
-        { headers: corsHeaders }
+        { headers: responseHeaders }
       );
     }
 
@@ -655,11 +457,11 @@ export async function action({ request }) {
       const itemType = cleanString(body.itemType);
       const colors = cleanColors(body.colors);
 
-      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: corsHeaders });
-      if (!itemId) return Response.json({ error: "Missing itemId" }, { status: 400, headers: corsHeaders });
-      if (!description) return Response.json({ error: "Description is required" }, { status: 400, headers: corsHeaders });
-      if (!ITEM_TYPES.has(itemType)) return Response.json({ error: "Choose an item type" }, { status: 400, headers: corsHeaders });
-      if (!colors.length) return Response.json({ error: "Select at least one color" }, { status: 400, headers: corsHeaders });
+      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: responseHeaders });
+      if (!itemId) return Response.json({ error: "Missing itemId" }, { status: 400, headers: responseHeaders });
+      if (!description) return Response.json({ error: "Description is required" }, { status: 400, headers: responseHeaders });
+      if (!ITEM_TYPES.has(itemType)) return Response.json({ error: "Choose an item type" }, { status: 400, headers: responseHeaders });
+      if (!colors.length) return Response.json({ error: "Select at least one color" }, { status: 400, headers: responseHeaders });
 
       await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       const item = await requireOwnedItem(ownerCustomerId, itemId);
@@ -675,15 +477,15 @@ export async function action({ request }) {
         }
       });
 
-      return Response.json({ wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: corsHeaders });
+      return Response.json({ wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: responseHeaders });
     }
 
     if (actionName === "reorderItems") {
       const wardrobeId = cleanString(body.wardrobeId);
       const orderedItems = Array.isArray(body.items) ? body.items : [];
 
-      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: corsHeaders });
-      if (!orderedItems.length) return Response.json({ error: "Missing wardrobe item order" }, { status: 400, headers: corsHeaders });
+      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: responseHeaders });
+      if (!orderedItems.length) return Response.json({ error: "Missing wardrobe item order" }, { status: 400, headers: responseHeaders });
 
       const wardrobe = await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       const itemIds = new Set();
@@ -696,7 +498,7 @@ export async function action({ request }) {
       });
 
       if (cleanedItems.some((entry) => !entry)) {
-        return Response.json({ error: "Invalid wardrobe item order" }, { status: 400, headers: corsHeaders });
+        return Response.json({ error: "Invalid wardrobe item order" }, { status: 400, headers: responseHeaders });
       }
 
       await ensureWardrobeDisplayOrderField();
@@ -708,7 +510,7 @@ export async function action({ request }) {
       const recordByItemId = new Map(wardrobeItemRecords.map((record) => [String(record.fields?.ItemId || record.id), record]));
 
       if (cleanedItems.some((entry) => !recordByItemId.has(entry.itemId))) {
-        return Response.json({ error: "Wardrobe item not found" }, { status: 404, headers: corsHeaders });
+        return Response.json({ error: "Wardrobe item not found" }, { status: 404, headers: responseHeaders });
       }
 
       const now = new Date().toISOString();
@@ -727,28 +529,28 @@ export async function action({ request }) {
         fields: { UpdatedAt: now }
       });
 
-      return Response.json({ wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: corsHeaders });
+      return Response.json({ wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: responseHeaders });
     }
 
     if (actionName === "removeFromWardrobe") {
       const wardrobeId = cleanString(body.wardrobeId);
       const itemId = cleanString(body.itemId);
-      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: corsHeaders });
-      if (!itemId) return Response.json({ error: "Missing itemId" }, { status: 400, headers: corsHeaders });
+      if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: responseHeaders });
+      if (!itemId) return Response.json({ error: "Missing itemId" }, { status: 400, headers: responseHeaders });
 
       await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       const item = await requireOwnedItem(ownerCustomerId, itemId);
       await airtableRequest({ method: "DELETE", recordId: item.id });
 
-      return Response.json({ success: true, wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: corsHeaders });
+      return Response.json({ success: true, wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: responseHeaders });
     }
 
-    return Response.json({ error: "Unknown wardrobe action" }, { status: 400, headers: corsHeaders });
+    return Response.json({ error: "Unknown wardrobe action" }, { status: 400, headers: responseHeaders });
   } catch (error) {
     console.error("wardrobes action failed:", error);
     return Response.json(
       { error: error.message || "Failed to update wardrobes" },
-      { status: error.status || 500, headers: corsHeaders }
+      { status: error.status || 500, headers: responseHeaders }
     );
   }
 }

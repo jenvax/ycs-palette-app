@@ -21,6 +21,7 @@ import {
 } from "../services/color-analyst-directory.server.js";
 import { authenticate } from "../shopify.server";
 import crypto from "node:crypto";
+import { wardrobeResponse } from "../services/wardrobes.server.js";
 
 function normalizeField(value) {
   if (Array.isArray(value)) return value[0] || "";
@@ -431,7 +432,7 @@ function verifyAppProxySignature(url, sharedSecret) {
   }
 }
 
-async function getSignedDirectoryActor(request, url) {
+async function getSignedDirectoryActor(request, url, signInMessage = "Please sign in to manage your directory listing") {
   let proxyContext;
   try {
     proxyContext = await authenticate.public.appProxy(request);
@@ -439,7 +440,7 @@ async function getSignedDirectoryActor(request, url) {
     if (!verifyAppProxySignature(url, process.env.SHOPIFY_API_SECRET)) throw authError;
   }
   const id = normalizeCustomerId(url.searchParams.get("logged_in_customer_id"));
-  if (!id) throw Object.assign(new Error("Please sign in to manage your directory listing"), { status: 401 });
+  if (!id) throw Object.assign(new Error(signInMessage), { status: 401 });
   let tags = [];
   if (proxyContext?.admin) {
     const response = await proxyContext.admin.graphql(
@@ -457,6 +458,19 @@ async function getSignedDirectoryActor(request, url) {
 
 async function requireSignedDirectoryCustomer(request, url) {
   return (await getSignedDirectoryActor(request, url)).id;
+}
+
+async function handleWardrobes(request, url) {
+  try {
+    const actor = await getSignedDirectoryActor(request, url, "Please sign in to use Wardrobe Builder");
+    if (!actor.isAdmin) return Response.json({ error: "YCS_ADMIN access required" }, { status: 403 });
+    return await wardrobeResponse(request, actor.id);
+  } catch (error) {
+    if (error instanceof Response) {
+      return Response.json({ error: "Unable to authorize Wardrobe Builder access" }, { status: error.status >= 400 ? error.status : 401 });
+    }
+    return Response.json({ error: error.status === 401 ? error.message : "Unable to authorize Wardrobe Builder access" }, { status: error.status || 500 });
+  }
 }
 
 async function resolveDirectoryOwner(request, url, requestedCustomerId, signedActor) {
@@ -1447,6 +1461,7 @@ function clientPaletteAccessHtml(access, token, branding = {}) {
 
 export async function loader({ request }) {
   const url = new URL(request.url);
+  if (url.searchParams.get("action") === "wardrobes") return handleWardrobes(request, url);
   const rawPaletteCode = String(url.searchParams.get("palette") || "").trim();
   const paletteCode = isCustomPaletteCode(rawPaletteCode)
     ? rawPaletteCode
@@ -2271,6 +2286,7 @@ async function fetchMemberDrapingHistoryMap({ baseId, token }) {
 export async function action({ request }) {
   const url = new URL(request.url);
   const actionName = String(url.searchParams.get("action") || "").trim();
+  if (actionName === "wardrobes") return handleWardrobes(request, url);
 
   const AIRTABLE_TOKEN = process.env.AIRTABLE_TOKEN;
   const AIRTABLE_BASE_ID = process.env.AIRTABLE_BASE_ID;

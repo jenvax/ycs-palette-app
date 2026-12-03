@@ -17,24 +17,21 @@
     <a href="{{ routes.account_login_url }}" class="ycs-wardrobes__button">Sign In</a>
   </div>
 {% elsif is_admin %}
+  {% render 'my-ycs-logo' %}
   <div
     class="ycs-wardrobes"
     id="ycs-wardrobes"
-    data-customer-id="{{ customer.id }}"
-    data-app-base-url="https://ycs-palette-app.vercel.app"
   >
     <nav class="ycs-wardrobes__nav" aria-label="Wardrobe navigation">
-      <a href="/pages/my-palettes" class="ycs-wardrobes__nav-link">My Palettes</a>
+      <a href="/pages/tools" class="ycs-wardrobes__nav-link">Back to Tools</a>
+      <a href="/pages/ycs-color-palettes" class="ycs-wardrobes__nav-link">YCS Color Palettes</a>
       {% for palette_code in wardrobe_palette_codes %}
-        {% assign palette_token = ',' | append: palette_code | append: ',' %}
-        {% if palette_access_string contains palette_token %}
           <a
-            href="/pages/palette?palette={{ palette_code }}&returnUrl=/pages/my-wardrobes"
+            href="/pages/member-palette?palette={{ palette_code }}&amp;returnUrl=%2Fpages%2Fmy-wardrobes"
             class="ycs-wardrobes__nav-link ycs-wardrobes__nav-link--palette"
           >
             {{ palette_code }}
           </a>
-        {% endif %}
       {% endfor %}
     </nav>
 
@@ -725,8 +722,7 @@
     const root = document.getElementById('ycs-wardrobes');
     if (!root) return;
 
-    const customerId = root.dataset.customerId || '';
-    const apiBase = (root.dataset.appBaseUrl || '').replace(/\/$/, '') + '/api/wardrobes';
+    const apiBase = '/apps/palette-data?action=wardrobes';
     const controlsEl = root.querySelector('[data-ycs-wardrobe-controls]');
     const selectEl = root.querySelector('[data-ycs-wardrobe-select]');
     const bodyEl = root.querySelector('[data-ycs-wardrobe-body]');
@@ -924,8 +920,7 @@
       const response = await fetch(apiBase, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'omit',
-        body: JSON.stringify({ customerId, ...payload })
+        body: JSON.stringify(payload)
       });
       const json = await response.json();
       if (!response.ok) throw new Error(json.error || 'Wardrobe request failed');
@@ -935,8 +930,7 @@
     async function loadWardrobes() {
       setStatus('Loading wardrobes...', false);
       try {
-        const query = new URLSearchParams({ customerId });
-        const response = await fetch(apiBase + '?' + query.toString(), { credentials: 'omit' });
+        const response = await fetch(apiBase);
         const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Could not load wardrobes');
         state.wardrobes = json.wardrobes || [];
