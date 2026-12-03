@@ -12,7 +12,7 @@ export function outfitSlot(item) {
 function measure(item, slot) {
   const style = resolveGarmentStyle(item.itemType, item.garmentStyle);
   const baseScale = slot === "bottom" && pantsStyles.has(style.id) ? 1.05 * 1.10 : scales[slot];
-  const scale = baseScale * (slot === "bottom" ? 1.089 : 1) * ({
+  const scale = baseScale * (slot === "bottom" ? 1.03455 : 1) * ({
     "cropped-sweater": .9, shorts: .88, "a-line-skirt": .9, skirt: .91,
     "pleated-midi-skirt": .94, "wrap-midi-skirt": .94, "flared-maxi-skirt": 1.10,
     "trench-coat": 1.16, coat: 1.23, duster: 1.20, "maxi-dress": 1.14, jumpsuit: 1.16,
