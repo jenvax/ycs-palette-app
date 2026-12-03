@@ -1,3 +1,5 @@
+import { removePhotoBackground } from "../services/background-removal.server.js";
+
 function getCorsHeaders(origin) {
   const allowedOrigins = [
     "https://yourcolorstyle.com",
@@ -46,84 +48,25 @@ export async function action({ request }) {
     );
   }
 
+  let body;
   try {
-    const { imageBase64, customerId } = await request.json();
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "Invalid upload request." }, { status: 400, headers: corsHeaders });
+  }
 
-    const normalizedCustomerId = String(customerId || "").trim();
+  if (!String(body?.customerId || "").trim()) {
+    return Response.json({ error: "Missing customerId" }, { status: 400, headers: corsHeaders });
+  }
 
-    if (!imageBase64 || !normalizedCustomerId) {
-      return Response.json(
-        { error: "Missing imageBase64 or customerId" },
-        {
-          status: 400,
-          headers: corsHeaders
-        }
-      );
-    }
-
-    if (!process.env.REMOVE_BG_API_KEY) {
-      return Response.json(
-        { error: "Missing server configuration" },
-        {
-          status: 500,
-          headers: corsHeaders
-        }
-      );
-    }
-
-    const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, "");
-    const imageBuffer = Buffer.from(base64Data, "base64");
-
-    const formData = new FormData();
-    const blob = new Blob([imageBuffer], { type: "image/png" });
-
-    formData.append("image_file", blob, "upload.png");
-    formData.append("size", "auto");
-
-    const response = await fetch("https://api.remove.bg/v1.0/removebg", {
-      method: "POST",
-      headers: {
-        "X-Api-Key": process.env.REMOVE_BG_API_KEY
-      },
-      body: formData
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-
-      return Response.json(
-        {
-          error: "Background removal failed",
-          details: errorText
-        },
-        {
-          status: response.status,
-          headers: corsHeaders
-        }
-      );
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    const resultBase64 = Buffer.from(arrayBuffer).toString("base64");
-    const dataUrl = `data:image/png;base64,${resultBase64}`;
-
-    return Response.json(
-      { image: dataUrl },
-      {
-        status: 200,
-        headers: corsHeaders
-      }
-    );
+  try {
+    const image = await removePhotoBackground(body?.imageBase64);
+    return Response.json({ image }, { headers: corsHeaders });
   } catch (error) {
+    if (!error.status) console.error("Background removal request failed:", error.name);
     return Response.json(
-      {
-        error: "Server error",
-        details: error.message
-      },
-      {
-        status: 500,
-        headers: corsHeaders
-      }
+      { error: error.status ? error.message : "Background removal is temporarily unavailable. Please try again." },
+      { status: error.status || 502, headers: corsHeaders }
     );
   }
 }
