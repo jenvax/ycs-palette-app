@@ -61,13 +61,14 @@ test("the storefront bundle pairs the same artwork with a mirrored and turned sh
   assert.equal(pair.split(front).length - 1, 2);
 });
 
-test("full-length bottoms use taller fitted bounds without stretching shorts or skirts", () => {
+test("full-length bottoms extend below the crotch without stretching the rise", () => {
   for (const id of ["pants", "tailored-trousers", "jeans", "wide-leg-jeans", "skinny-jeans", "leggings"]) {
     const style = runtime.resolveGarmentStyle("bottom", id);
-    assert.ok(style.bounds.height >= 98);
-    assert.match(runtime.renderGarment({ itemType: "bottom", garmentStyle: id }, { fitted: true }), /<g transform="scale\(1 1\./);
+    assert.ok(style.bounds.height >= 115);
+    assert.match(style.outline, /50 4[234](?=\D|$)/);
+    assert.doesNotMatch(runtime.renderGarment({ itemType: "bottom", garmentStyle: id }, { fitted: true }), /<g transform="scale/);
   }
-  for (const id of ["shorts", "skirt"]) assert.equal(runtime.resolveGarmentStyle("bottom", id).length, 1);
+  for (const id of ["shorts", "skirt"]) assert.equal(runtime.resolveGarmentStyle("bottom", id).viewBox, "0 0 100 100");
   for (const id of ["duster", "open-cardigan", "shearling-jacket", "fuzzy-jacket"]) {
     assert.equal(runtime.resolveGarmentStyle("outer_layer", id).id, id);
   }

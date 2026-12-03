@@ -1,15 +1,11 @@
 import { flats, garmentBounds, masters, textileTile } from "./ycs-garment-artwork.js";
 
 const solidOnly = new Set(["ankle-boots", "tall-boots", "pumps", "sandals", "belt"]);
-const fullLength = {
-  pants: 1.48, "tailored-trousers": 1.47, jeans: 1.43,
-  "wide-leg-jeans": 1.47, "skinny-jeans": 1.40, leggings: 1.34
-};
 const depthPanels = {
   "v-neck-sweater": "M33 44Q37 62 35 78L32 78Q34 60 33 44Z",
   blazer: "M41 32L37 38L50 58L43 54L34 39L37 34Z M59 32L63 38L50 58L57 54L66 39L63 34Z",
   coat: "M36 35L50 56V94L45 94L46 56Z",
-  "wide-leg-jeans": "M50 44L46 90H41Q44 58 50 44Z M50 44Q57 64 58 91L53 90Z",
+  "wide-leg-jeans": "M50 44.8L46 127.6H41Q44 70 50 44.8Z M50 44.8Q57 80.8 58 129.4L53 127.6Z",
   "wrap-dress": "M62 45L49 56L39 88L44 89L54 58L64 49Z",
   "leather-jacket": "M30 32L42 34L38 42L52 53L48 55L34 45L38 36L29 35Z M61 31L67 39L49 82L46 82L62 40L56 33Z",
   "denim-jacket": "M29 38L44 39V43L29 42Z M56 39L71 38V42L56 43Z",
@@ -25,10 +21,9 @@ export const garmentLibrary = Object.freeze(Object.fromEntries(flats.map(
       viewBox: "0 0 100 100", outline, details, layers: { shade: depthPanels[id] }
     };
     const [x, y, right, bottom] = garmentBounds[id];
-    const length = fullLength[id] || 1;
-    const bounds = Object.freeze({ x, y: y * length, width: right - x, height: (bottom - y) * length });
-    const viewBox = length === 1 ? art.viewBox : `0 0 100 ${100 * length}`;
-    return [id, Object.freeze({ ...art, viewBox, length, id, name, category, bounds, patternTile: textileTile,
+    const bounds = Object.freeze({ x, y, width: right - x, height: bottom - y });
+    const viewBox = bottom > 100 ? `0 0 100 ${bottom + 1}` : art.viewBox;
+    return [id, Object.freeze({ ...art, viewBox, id, name, category, bounds, patternTile: textileTile,
       patterned: !solidOnly.has(id) })];
   }
 )));
@@ -66,7 +61,7 @@ export function resolveGarmentStyle(category, style) {
     : garmentLibrary[Object.hasOwn(defaults, category) ? defaults[category] : "t-shirt"];
 }
 
-function patternTile(pattern, colors) {
+function patternTile(pattern, colors, height) {
   const [base, accent] = colors;
   const rect = (x, y, width, height, fill) => `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${fill}"/>`;
   const circle = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
@@ -78,7 +73,7 @@ function patternTile(pattern, colors) {
       : rect(index * band, 0, band, size, color)).join("")];
   }
   if (pattern === "color-block") {
-    return [100, colors.map((color, index) => rect(0, index * 100 / colors.length, 100, 100 / colors.length, color)).join("")];
+    return [height, colors.map((color, index) => rect(0, index * height / colors.length, height, height / colors.length, color)).join("")];
   }
   if (pattern === "checks") {
     return [20, rect(0, 0, 20, 20, base) + rect(0, 0, 10, 10, accent) +
@@ -113,7 +108,8 @@ export function renderGarmentArtwork({ colors = [], pattern, patternScale }, sty
   let defs = "";
   if (effectivePattern !== "solid") {
     const id = `ycs-garment-fill-${++renderId}`;
-    const [size, tile] = style.patternTile?.(effectivePattern, fills) || patternTile(effectivePattern, fills);
+    const height = Math.max(100, (style.bounds?.y || 0) + (style.bounds?.height || 0));
+    const [size, tile] = style.patternTile?.(effectivePattern, fills) || patternTile(effectivePattern, fills, height);
     const scale = style.layers && hasPatternScale(effectivePattern)
       ? garmentPatternScales[resolvePatternScale(patternScale)] : 1;
     const backing = style.layers ? `<rect width="${size}" height="${size}" fill="${fill}"/>` : "";
@@ -134,8 +130,7 @@ export function renderGarmentArtwork({ colors = [], pattern, patternScale }, sty
     const seams = (d, width, opacity) => (mixed ? line(d, darkFabric ? "#231b21" : "#fff4e9", .66, width + .57) : "") + line(d, ink, opacity, width);
     const tone = (d, color, opacity) => d ? `<path d="${d}" fill="${color}" fill-opacity="${opacity}"/>` : "";
     const paths = `<path d="${style.outline}" fill="${fill}" fill-rule="evenodd"/>${tone(style.layers.shade, darkFabric ? "#ebe1df" : "#2c2027", .055)}${seams(style.layers.accents, .72, .64)}${seams(style.details, .57, .52)}${line(style.outline, "#2a2329", .63, .88)}`;
-    const body = style.length > 1 ? `<g transform="scale(1 ${style.length})">${paths}</g>` : paths;
-    return `<svg class="ycs-garment" viewBox="${style.viewBox}" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">${defs}${body}</svg>`;
+    return `<svg class="ycs-garment" viewBox="${style.viewBox}" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">${defs}${paths}</svg>`;
   }
   return `<svg class="ycs-garment" viewBox="${style.viewBox}" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">${defs}<path d="${style.outline}" fill="${fill}" fill-rule="evenodd" stroke="#4A4252" stroke-opacity=".65" stroke-width="1.25" stroke-linejoin="round"/><path d="${style.details}" fill="none" stroke="#42394A" stroke-opacity=".48" stroke-width=".85" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
