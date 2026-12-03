@@ -32,7 +32,7 @@
       </label>
     </header>
 
-    <p class="ycs-wardrobes__status" data-ycs-wardrobe-status role="status" hidden></p>
+    <p class="ycs-wardrobes__status" data-ycs-wardrobe-status role="status">Loading wardrobes...</p>
     <div class="ycs-wardrobes__body" data-ycs-wardrobe-body></div>
 
     <dialog class="ycs-wardrobes-modal" data-ycs-wardrobe-modal aria-labelledby="ycs-wardrobe-modal-title">
@@ -47,6 +47,14 @@
       </div>
     </dialog>
   </div>
+  <script data-wardrobe-bootstrap>
+    (() => {
+      const root = document.getElementById('ycs-wardrobes');
+      if (!root) return;
+      root.wardrobeInitial = fetch('/apps/palette-data?action=wardrobes')
+        .then((response) => ({ response }), (error) => ({ error }));
+    })();
+  </script>
 {% endif %}
 
 {% if wardrobe_beta == 'true' %}
@@ -838,7 +846,7 @@
     outfitSlot, renderOutfitComposition, filterWardrobeItems, normalizeWardrobeHex as normalizeHex, orderWardrobeColors
   } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
 
-  document.addEventListener('DOMContentLoaded', function () {
+  (function () {
     const root = document.getElementById('ycs-wardrobes');
     if (!root) return;
 
@@ -1225,10 +1233,12 @@
       return json;
     }
 
-    async function loadWardrobes() {
+    async function loadWardrobes(initial) {
       setStatus('Loading wardrobes...', false);
       try {
-        const response = await fetch(apiBase);
+        const request = initial ? await initial : { response: await fetch(apiBase) };
+        if (request.error) throw request.error;
+        const response = request.response;
         const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Could not load wardrobes');
         state.wardrobes = json.wardrobes || [];
@@ -2003,8 +2013,10 @@
     window.addEventListener('resize', updateRowArrows);
     bodyEl.addEventListener('scroll', updateRowArrows, true);
 
-    loadWardrobes();
-  });
+    const initial = root.wardrobeInitial;
+    delete root.wardrobeInitial;
+    loadWardrobes(initial);
+  })();
 </script>
 {% endif %}
 

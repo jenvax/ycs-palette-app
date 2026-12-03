@@ -11,6 +11,7 @@ const section = await readFile(new URL("sections/my-wardrobes.liquid", theme), "
 const css = [...section.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]).join("\n");
 const shellCss = await readFile(new URL("assets/my-ycs.css", theme), "utf8");
 const markup = section.split("{% render 'my-ycs-logo' %}")[1].split("{% endif %}")[0]
+  .replace(/<script data-wardrobe-bootstrap>[\s\S]*?<\/script>/, "")
   .replace("{{ palette_access_string | escape }}", ",YCS_ADMIN,CCL,")
   .replace("{{ request.path }}", "./");
 const appScript = section.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
@@ -75,7 +76,8 @@ async function fetch(url, options = {}) {
 }
 `;
 const compiled = await build({
-  stdin: { contents: fixture + appScript, resolveDir: fileURLToPath(new URL("assets/", theme)) },
+  stdin: { contents: fixture + section.match(/<script data-wardrobe-bootstrap>([\s\S]*?)<\/script>/)[1] + appScript,
+    resolveDir: fileURLToPath(new URL("assets/", theme)) },
   format: "iife", bundle: true, write: false
 });
 const program = compiled.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");

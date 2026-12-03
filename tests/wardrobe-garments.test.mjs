@@ -7,9 +7,9 @@ import * as runtime from "../shopify-theme/assets/ycs-wardrobe-runtime.js";
 
 const colors = [{ hex: "#FAF5E3" }, { hex: "#00515B" }, { hex: "#AC3434" }];
 
-test("all 46 garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
-  assert.equal(Object.keys(garmentLibrary).length, 46);
-  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 46);
+test("all 50 garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
+  assert.equal(Object.keys(garmentLibrary).length, 50);
+  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 50);
   for (const style of Object.values(garmentLibrary)) {
     const svg = renderGarment({ itemType: style.category, garmentStyle: style.id, colors: colors.slice(0, 1) });
     const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -59,6 +59,18 @@ test("the storefront bundle pairs the same artwork with a mirrored and turned sh
   const pair = runtime.renderOutfitComposition([boot], runtime.renderGarment);
   assert.match(pair, /shoe--turned/);
   assert.equal(pair.split(front).length - 1, 2);
+});
+
+test("full-length bottoms use taller fitted bounds without stretching shorts or skirts", () => {
+  for (const id of ["pants", "tailored-trousers", "jeans", "wide-leg-jeans", "skinny-jeans", "leggings"]) {
+    const style = runtime.resolveGarmentStyle("bottom", id);
+    assert.ok(style.bounds.height >= 98);
+    assert.match(runtime.renderGarment({ itemType: "bottom", garmentStyle: id }, { fitted: true }), /<g transform="scale\(1 1\./);
+  }
+  for (const id of ["shorts", "skirt"]) assert.equal(runtime.resolveGarmentStyle("bottom", id).length, 1);
+  for (const id of ["duster", "open-cardigan", "shearling-jacket", "fuzzy-jacket"]) {
+    assert.equal(runtime.resolveGarmentStyle("outer_layer", id).id, id);
+  }
 });
 
 test("wardrobe writes round-trip garment choices, primary color and existing palette metadata", async (t) => {
