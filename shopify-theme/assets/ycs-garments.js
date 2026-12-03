@@ -2,8 +2,8 @@ import { flats, garmentBounds, masters, textileTile } from "./ycs-garment-artwor
 
 const solidOnly = new Set(["ankle-boots", "tall-boots", "pumps", "sandals", "belt"]);
 const fullLength = {
-  pants: 1.25, "tailored-trousers": 1.24, jeans: 1.20,
-  "wide-leg-jeans": 1.23, "skinny-jeans": 1.18, leggings: 1.14
+  pants: 1.48, "tailored-trousers": 1.47, jeans: 1.43,
+  "wide-leg-jeans": 1.47, "skinny-jeans": 1.40, leggings: 1.34
 };
 const depthPanels = {
   "v-neck-sweater": "M33 44Q37 62 35 78L32 78Q34 60 33 44Z",
