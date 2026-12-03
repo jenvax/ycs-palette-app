@@ -17,7 +17,10 @@ function measure(item, slot) {
   }[style.id] || 1);
   const w = style.bounds.width * scale;
   const h = style.bounds.height * scale;
-  if (slot === "shoe") return { item, slot, w: w * 1.58 + 8, h: h * 1.22 + 10, shoeW: w, shoeH: h };
+  if (slot === "shoe") {
+    const angled = style.id === "ankle-boots";
+    return { item, slot, angled, w: w * 1.58 + 8, h: h * (angled ? 1.50 : 1.22) + 10, shoeW: w, shoeH: h };
+  }
   return { item, slot, w, h };
 }
 
@@ -98,9 +101,9 @@ export function renderOutfitComposition(items, renderGarment, compact = false) {
   const pos = (x, y, w, h, canvasW, canvasH) =>
     `left:${pct(x, canvasW)};top:${pct(y, canvasH)};width:${pct(w, canvasW)};height:${pct(h, canvasH)}`;
   const fit = { fitted: true };
-  const renderPiece = ({ item, slot, x, y, w, h, shoeW, shoeH }) => {
+  const renderPiece = ({ item, slot, x, y, w, h, shoeW, shoeH, angled }) => {
     const artwork = slot === "shoe"
-      ? `<div class="ycs-outfit-composition__pair"><span style="${pos(4, 4, shoeW, shoeH, w, h)}">${renderGarment(item, fit)}</span><span style="${pos(w - shoeW - 4, h - shoeH - 4, shoeW, shoeH, w, h)}">${renderGarment(item, fit)}</span></div>`
+      ? `<div class="ycs-outfit-composition__pair${angled ? ' ycs-outfit-composition__pair--angled' : ''}"><span style="${pos(angled ? w - shoeW - 4 : 4, 4, shoeW, shoeH, w, h)}">${renderGarment(item, { ...fit, alternate: angled })}</span><span style="${pos(angled ? 4 : w - shoeW - 4, h - shoeH - 4, shoeW, shoeH, w, h)}">${renderGarment(item, fit)}</span></div>`
       : renderGarment(item, fit);
     return `<div class="ycs-outfit-composition__piece ycs-outfit-composition__piece--${slot}" style="${pos(x - minX, y - minY, w, h, width, height)}">${artwork}</div>`;
   };

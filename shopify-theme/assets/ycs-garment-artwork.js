@@ -32,14 +32,26 @@ export const masters = Object.freeze({
   },
   shoe: {
     viewBox: "0 0 100 100",
-    outline: "M24 23 C30 23 38 19 45 20 Q50 21 50 25 C48 37 49 45 54 51 C60 59 70 60 80 62 C87 63 91 67 90 72 C90 76 84 77 76 78 C63 79 52 75 44 73 Q38 71 35 74 L34 81 Q27 82 18 81 L17 70 C15 64 17 57 20 49 C22 42 22 36 20 29 Q18 24 24 23Z",
+    outline: "M18 66 C16 61 17 54 20 45 L21 27 Q18 23 20 15 Q22 10 24 14 L25 24 Q28 23 31 26 Q38 29 49 26 Q53 23 56 24 C58 41 65 52 77 59 C83 62 91 62 94 68 L95 74 Q84 78 66 77 Q53 77 43 72 Q38 70 36 71 L35 80 Q25 81 18 80 L17 72 Z",
     layers: {
-      accents: "M20 29 Q35 25 49 25 M17 69 C28 67 36 67 45 70 C60 75 79 77 89 72",
-      shade: "M36 71 Q40 70 45 71 C61 76 79 78 89 73 C86 77 80 77 75 78 C62 78 53 75 44 73 Q39 72 36 73Z"
+      accents: "M30 27 L30 51 Q30 57 36 57 L43 57 Q48 56 48 51 L48 27 M18 66 Q32 65 42 68 Q52 74 66 74 Q82 75 94 71",
+      shade: "M31 28 L33 29 L33 51 Q34 56 38 56 H36 Q31 56 31 51Z"
     },
-    details: "M27 31 C29 43 24 52 24 58 C35 55 44 55 53 60 M44 28 Q42 36 44 43 Q45 51 51 55 M42 31 H46 M19 77 Q26 78 34 77 M64 72 Q78 74 86 71"
+    details: "M22 16 L22 23 M39 59 L39 66 M19 71 Q28 70 35 71 M52 29 Q54 43 61 51 M54 72 Q61 75 70 75"
   }
 });
+
+// Oblique companion: the same Chelsea construction, with the toe turned toward the viewer.
+export const ankleBootAlternate = {
+  viewBox: "0 0 100 100",
+  bounds: { x: 12, y: 10, width: 78, height: 75 },
+  outline: "M66 25 Q67 18 70 14 Q73 11 75 15 L75 25 Q81 27 81 33 C79 43 81 52 85 60 Q88 66 86 72 L83 79 Q74 83 63 81 L62 73 C54 75 49 80 40 81 Q28 85 18 81 Q12 78 14 72 Q16 67 29 62 C43 57 48 49 48 32 Q48 27 52 25 Q59 24 66 25Z",
+  layers: {
+    accents: "M63 26 Q67 29 73 27 L72 52 Q71 58 65 59 Q59 59 59 54 L60 27 M15 74 Q24 80 39 77 Q52 73 61 69 Q74 65 85 68",
+    shade: "M61 28 Q66 30 72 28 L71 51 Q71 56 66 58 Q60 58 60 53Z"
+  },
+  details: "M71 16 L71 23 M65 60 L65 68 M63 74 Q73 72 84 72 M54 28 C51 45 51 50 43 56 M19 73 Q26 69 34 68"
+};
 
 // Each flat has a silhouette and tailoring lines in the same 100-unit viewBox.
 // Visible path bounds (left, top, right, bottom), rounded out with contour padding.
@@ -53,7 +65,7 @@ export const garmentBounds = Object.freeze({
   "tailored-trousers":[24,5,76,97], leggings:[24,6,76,96], shorts:[17,22,83,75],
   "pencil-skirt":[23,18,77,88], "a-line-skirt":[13,21,87,83], skirt:[14,10,86,95],
   "sheath-dress":[25,7,75,96], "wrap-dress":[11,6,89,95], "shirt-dress":[12,5,88,96], dress:[14,7,86,96],
-  "maxi-dress":[20,4,80,98], "ankle-boots":[15,18,92,83], "tall-boots":[17,7,91,95], shoe:[6,37,95,82],
+  "maxi-dress":[20,4,80,98], "ankle-boots":[15,10,97,83], "tall-boots":[17,7,91,95], shoe:[6,37,95,82],
   "ballet-flats":[8,47,95,83], loafers:[10,46,95,84], pumps:[8,36,96,89], sandals:[9,39,96,89],
   "tote-bag":[10,12,90,92], handbag:[13,13,88,89], "crossbody-bag":[19,10,84,89], clutch:[10,32,90,79],
   scarf:[13,12,81,92], belt:[9,24,93,80]

@@ -3,6 +3,7 @@ import test from "node:test";
 import sharp from "sharp";
 import { garmentLibrary, garmentPatterns, renderGarment, resolveGarmentStyle } from "../shopify-theme/assets/ycs-garments.js";
 import { wardrobeResponse } from "../app/services/wardrobes.server.js";
+import * as runtime from "../shopify-theme/assets/ycs-wardrobe-runtime.js";
 
 const colors = [{ hex: "#FAF5E3" }, { hex: "#00515B" }, { hex: "#AC3434" }];
 
@@ -44,10 +45,22 @@ test("category changes and legacy items use compatible defaults", () => {
     assert.equal(resolveGarmentStyle(category, undefined).id, id);
   }
   assert.equal(resolveGarmentStyle("shoe", "ankle-boots").name, "Ankle Boots");
-  assert.match(renderGarment({ itemType: "shoe", garmentStyle: "ankle-boots" }, { fitted: true }), /viewBox="15 18 77 65"/);
+  assert.match(renderGarment({ itemType: "shoe", garmentStyle: "ankle-boots" }, { fitted: true }), /viewBox="15 10 82 73"/);
   assert.match(renderGarment({ itemType: "shoe", colors }), /<pattern .*width="100"/);
   const svg = renderGarment({ itemType: "top", garmentStyle: "<script>", colors: [{ hex: '" onload="alert(1)' }], pattern: "constructor" });
   assert.doesNotMatch(svg, /script|onload|<pattern/);
+});
+
+test("the storefront bundle uses two distinct views of the same Chelsea boot", () => {
+  const boot = { itemType: "shoe", garmentStyle: "ankle-boots", colors };
+  const front = runtime.renderGarment(boot, { fitted: true });
+  const back = runtime.renderGarment(boot, { fitted: true, alternate: true });
+  assert.equal(front, renderGarment(boot, { fitted: true }));
+  assert.notEqual(front, back);
+  for (const image of [front, back]) assert.match(image, /fill="#FAF5E3"/);
+  const pair = runtime.renderOutfitComposition([boot], runtime.renderGarment);
+  assert.match(pair, /pair--angled/);
+  assert.ok(pair.includes(front) && pair.includes(back));
 });
 
 test("wardrobe writes round-trip garment choices, primary color and existing palette metadata", async (t) => {

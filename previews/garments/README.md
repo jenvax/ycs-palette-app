@@ -28,7 +28,7 @@ From the repo root, run `node previews/garments/build-library.mjs /tmp/ycs-wardr
 - Existing wardrobe and saved outfit IDs stay intact. The old `jacket` style resolves to `denim-jacket`. `pants`, `shoe`, `handbag`, `skirt`, `dress` and `coat` keep their IDs and resolve to their illustrated equivalents. Unspecified styles keep the previous category defaults.
 - No Airtable schema migration is needed. Pattern scale is optional in existing appearance JSON; missing or invalid values resolve to medium. Color block and solid do not use a scale. Solid-only shoes and belts use the primary color when rendering without deleting other saved colors.
 - Purchased palette access and custom-color entry use the existing paths. The review simulates those paths and does not exercise a signed production session.
-- Before publishing, include `ycs-garment-artwork.js` alongside the renderer, composition module and section in the Shopify theme upload. These changes are development-only until approved.
+- Run `node scripts/build-wardrobe-runtime.mjs` after changing wardrobe JavaScript. Upload the generated `ycs-wardrobe-runtime.js` and section together. Shopify serves the bundle at one versioned URL, avoiding stale relative imports; the backend still uses the unbundled source.
 
 ## Administrator Beta Release
 

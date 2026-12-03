@@ -1,4 +1,4 @@
-import { flats, garmentBounds, masters, textileTile } from "./ycs-garment-artwork.js";
+import { ankleBootAlternate, flats, garmentBounds, masters, textileTile } from "./ycs-garment-artwork.js";
 
 const solidOnly = new Set(["ankle-boots", "tall-boots", "pumps", "sandals", "belt"]);
 const depthPanels = {
@@ -89,8 +89,9 @@ function patternTile(pattern, colors) {
 
 let renderId = 0;
 
-export function renderGarment(item, { fitted = false } = {}) {
-  const style = resolveGarmentStyle(item.itemType, item.garmentStyle);
+export function renderGarment(item, { fitted = false, alternate = false } = {}) {
+  const base = resolveGarmentStyle(item.itemType, item.garmentStyle);
+  const style = alternate && base.id === "ankle-boots" ? { ...base, ...ankleBootAlternate } : base;
   if (!fitted) return renderGarmentArtwork(item, style);
   const { x, y, width, height } = style.bounds;
   return renderGarmentArtwork(item, { ...style, viewBox: `${x} ${y} ${width} ${height}` });
