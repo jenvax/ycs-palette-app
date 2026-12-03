@@ -2,7 +2,7 @@ import { flats, garmentBounds, masters, textileTile } from "./ycs-garment-artwor
 
 const solidOnly = new Set(["ankle-boots", "tall-boots", "pumps", "sandals", "belt"]);
 const depthPanels = {
-  "v-neck-sweater": "M31 47Q34 58 35 82L30 82Q34 58 31 47Z M69 47Q67 63 71 82L66 83Q64 63 69 47Z",
+  "v-neck-sweater": "M33 44Q37 62 35 78L32 78Q34 60 33 44Z",
   blazer: "M41 32L37 38L50 58L43 54L34 39L37 34Z M59 32L63 38L50 58L57 54L66 39L63 34Z",
   coat: "M36 35L50 56V94L45 94L46 56Z",
   "wide-leg-jeans": "M50 44L46 90H41Q44 58 50 44Z M50 44Q57 64 58 91L53 90Z",
