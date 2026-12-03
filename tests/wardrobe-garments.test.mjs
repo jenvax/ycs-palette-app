@@ -72,7 +72,10 @@ test("full-length bottoms extend below the crotch without stretching the rise", 
   for (const id of ["duster", "open-cardigan", "shearling-jacket", "fuzzy-jacket"]) {
     assert.equal(runtime.resolveGarmentStyle("outer_layer", id).id, id);
   }
-  assert.equal(runtime.resolveGarmentStyle("dress_jumpsuit", "jumpsuit").name, "Wide-Leg Jumpsuit");
+  const jumpsuit = runtime.resolveGarmentStyle("dress_jumpsuit", "jumpsuit");
+  assert.equal(jumpsuit.name, "Wide-Leg Jumpsuit");
+  assert.match(jumpsuit.outline, /51 149L50 60L49 149/);
+  assert.ok(jumpsuit.bounds.y + jumpsuit.bounds.height > 149);
 });
 
 test("wardrobe writes round-trip garment choices, primary color and existing palette metadata", async (t) => {
