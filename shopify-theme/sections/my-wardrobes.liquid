@@ -22,7 +22,6 @@
       <div>
         <h1 data-wardrobe-heading tabindex="-1">My Wardrobes</h1>
         <p class="ycs-wardrobes__intro" data-wardrobe-piece-count hidden></p>
-        <div class="ycs-wardrobes__header-colors" data-wardrobe-header-colors hidden></div>
         <p class="ycs-wardrobes__intro" data-wardrobe-intro>Organize your clothes, explore color combinations, and create outfits using your personal colors.</p>
       </div>
       <button type="button" class="ycs-wardrobes__button" data-wardrobe-create data-ycs-wardrobe-action="create-wardrobe" hidden>+ Create Wardrobe</button>
@@ -30,6 +29,7 @@
         <span>Switch Wardrobe</span>
         <select data-ycs-wardrobe-select></select>
       </label>
+      <div class="ycs-wardrobes__header-colors" data-wardrobe-header-colors hidden></div>
     </header>
 
     <p class="ycs-wardrobes__status" data-ycs-wardrobe-status role="status">Loading wardrobes...</p>
@@ -123,10 +123,10 @@
   }
 
   .ycs-wardrobes__header {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
+    gap: 0 16px;
     margin-bottom: 12px;
   }
 
@@ -657,6 +657,8 @@
   }
 
   @media (max-width: 720px) {
+    .ycs-wardrobes__header { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+
     .ycs-wardrobes__header,
     .ycs-wardrobes__controls {
       display: grid;
@@ -711,7 +713,7 @@
 <style>
   #ycs-wardrobes [hidden], #ycs-wardrobes dialog:not([open]) { display: none !important; }
   #ycs-wardrobes dialog[open] { margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; border: 0; background: transparent; }
-  #ycs-wardrobes .ycs-wardrobes__switcher { display: grid; gap: 4px; width: min(180px, 100%); flex-shrink: 0; font-size: 11px; font-weight: 600; }
+  #ycs-wardrobes .ycs-wardrobes__switcher { display: grid; gap: 4px; width: 180px; max-width: 100%; align-self: start; font-size: 11px; font-weight: 600; }
   #ycs-wardrobes .ycs-wardrobes__switcher select { width: 100%; min-height: 40px; border: 1px solid #ddd3c8; border-radius: 8px; background-color: #fff; color: #2f2a25; font-size: 13px; font-weight: 600; }
   #ycs-wardrobes .ycs-wardrobes__header-colors .ycs-wardrobe-colors { margin: 0; }
   #ycs-wardrobes .ycs-wardrobes-row { margin-bottom: 16px; }
@@ -770,7 +772,7 @@
   #ycs-wardrobes [data-ycs-item-form] .ycs-wardrobes-form__actions { position: sticky; bottom: -18px; z-index: 2; margin: 0 -18px -18px; padding: 10px 18px; border-top: 1px solid #e7e3f0; background: #fff; }
   #ycs-wardrobes [data-wardrobe-modal-status] { position: sticky; bottom: 62px; z-index: 3; padding: 8px; background: #fff5f7; color: #8e2948; }
   #ycs-wardrobes [data-ycs-wardrobe-modal-body]:has([data-save-outfit-form]) + [data-wardrobe-modal-status] { position: static; }
-  #ycs-wardrobes .ycs-wardrobes__header-colors { margin-top: 8px; }
+  #ycs-wardrobes .ycs-wardrobes__header-colors { grid-column: 1 / -1; margin-top: 8px; }
   #ycs-wardrobes .ycs-wardrobes__header-colors strong { display: block; font-size: 12px; margin-bottom: 5px; }
   #ycs-wardrobes .ycs-wardrobes__header-colors span { width: 19px; height: 19px; }
   #ycs-wardrobes .ycs-color-filters { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
