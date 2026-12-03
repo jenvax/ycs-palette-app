@@ -42,6 +42,7 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
     record("i4", "other", "theirs", "item", { ItemId: "their-item" })
   ];
   let failWrite = false;
+  const reads = [];
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
     const target = new URL(url);
     if (failWrite && ["POST", "PATCH"].includes(options.method)) return Response.json({ error: { message: "Unavailable" } }, { status: 503 });
@@ -61,6 +62,7 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
       return Response.json(entry);
     }
     const formula = target.searchParams.get("filterByFormula") || "";
+    reads.push(formula);
     const terms = [...formula.matchAll(/\{(\w+)\}="([^"]+)"/g)];
     return Response.json({ records: records.filter((entry) => terms.every(([, field, value]) => entry.fields[field] === value)) });
   });
@@ -78,7 +80,9 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
     assert.equal((await send("createOutfit", { name: "Wrong", itemIds: [id] })).status, 400);
   }
   assert.equal((await send("createOutfit", { name: "Wrong", itemIds: ["top"] }, "other")).status, 404);
+  reads.length = 0;
   const original = (await (await send("createOutfit", { name: "Friday", notes: "Work", itemIds: ["top", "bottom", "top"] })).json()).outfit;
+  assert.deepEqual(reads, ['AND({OwnerCustomerId}="admin",{WardrobeId}="winter")']);
   assert.deepEqual(original.itemIds, ["top", "bottom"]);
   assert.equal((await get()).outfits[0].id, original.id);
   assert.equal((await send("updateOutfit", { wardrobeId: "summer", outfitId: original.id, name: "Wrong", itemIds: ["summer-item"] })).status, 404);

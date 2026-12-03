@@ -1882,6 +1882,7 @@
           : `<label>Outfit Name<input name="outfitName" required maxlength="100" value="${escapeHtml(name)}" placeholder="e.g. Casual Friday"></label>
             ${action === 'createOutfit' || action === 'updateOutfit'
               ? `<label>Notes (optional)<textarea name="notes" maxlength="1000" rows="3">${escapeHtml(outfit?.notes || '')}</textarea></label>` : ''}`}
+        <p role="status" data-outfit-save-status class="ycs-wardrobes__status" hidden></p>
         <div class="ycs-wardrobes-form__actions">
           <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
           <button type="submit" class="ycs-wardrobes__button${deleting ? ' ycs-wardrobes__button--danger' : ''}">${titles[action]}</button>
@@ -1895,7 +1896,17 @@
       const request = state.outfitForm;
       const wardrobe = activeWardrobe();
       if (submit.disabled || !request || wardrobe?.id !== request.wardrobeId) return;
+      const label = submit.textContent;
+      const cancel = form.querySelector('[data-ycs-wardrobe-close]');
+      const progress = form.querySelector('[data-outfit-save-status]');
+      const close = modalEl.querySelector('.ycs-wardrobes-modal__head [data-ycs-wardrobe-close]');
+      const saving = request.action === 'deleteOutfit' ? 'Deleting...' : 'Saving...';
       submit.disabled = true;
+      cancel.disabled = true;
+      close.disabled = true;
+      submit.textContent = saving;
+      progress.hidden = false;
+      progress.textContent = request.action === 'deleteOutfit' ? 'Deleting outfit...' : 'Saving outfit...';
       modalMessage('');
       try {
         const result = await apiPost({ ...request, name: form.elements.outfitName?.value, notes: form.elements.notes?.value });
@@ -1918,6 +1929,12 @@
         modalMessage(error.message || 'Could not save outfit. Try again.');
       } finally {
         submit.disabled = false;
+        cancel.disabled = false;
+        close.disabled = false;
+        submit.textContent = label;
+        progress.textContent = '';
+        progress.hidden = true;
+        if (modalEl.open && form.isConnected) submit.focus();
       }
     }
 

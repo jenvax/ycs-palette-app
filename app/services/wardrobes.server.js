@@ -393,8 +393,12 @@ const outfitActions = new Set(["createOutfit", "updateOutfit", "renameOutfit", "
 
 async function saveOutfit(ownerCustomerId, action, body) {
   const wardrobeId = cleanString(body.wardrobeId);
-  await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
-  const records = (await getOwnerRecords(ownerCustomerId)).filter((record) => record.fields?.WardrobeId === wardrobeId);
+  const records = await withWardrobeTableSetup(() => fetchAllAirtableRecords({
+    formula: `AND({OwnerCustomerId}="${escapeFormulaValue(ownerCustomerId)}",{WardrobeId}="${escapeFormulaValue(wardrobeId)}")`
+  }));
+  if (!records.some((record) => record.fields?.RecordType === "wardrobe")) {
+    throw Object.assign(new Error("Wardrobe not found"), { status: 404 });
+  }
   const existing = records.find((record) => record.fields?.RecordType === "outfit" && record.fields.ItemId === body.outfitId);
   if (action !== "createOutfit" && !existing) {
     throw Object.assign(new Error("Outfit not found"), { status: 404 });
