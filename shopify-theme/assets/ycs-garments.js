@@ -50,13 +50,17 @@ export function hasPatternScale(pattern) {
   return Object.hasOwn(garmentPatterns, pattern) && pattern !== "solid" && pattern !== "color-block";
 }
 
+function matchesCategory(style, category) {
+  return style.category === category || (style.id === "button-down" && category === "outer_layer");
+}
+
 export function stylesForCategory(category) {
-  return Object.values(garmentLibrary).filter((style) => style.category === category);
+  return Object.values(garmentLibrary).filter((style) => matchesCategory(style, category));
 }
 
 export function resolveGarmentStyle(category, style) {
   const key = Object.hasOwn(legacyAliases, style) ? legacyAliases[style] : style;
-  return (Object.hasOwn(garmentLibrary, key) && garmentLibrary[key].category === category)
+  return (Object.hasOwn(garmentLibrary, key) && matchesCategory(garmentLibrary[key], category))
     ? garmentLibrary[key]
     : garmentLibrary[Object.hasOwn(defaults, category) ? defaults[category] : "t-shirt"];
 }

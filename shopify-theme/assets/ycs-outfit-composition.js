@@ -12,7 +12,7 @@ export function outfitSlot(item) {
 function measure(item, slot) {
   const style = resolveGarmentStyle(item.itemType, item.garmentStyle);
   const baseScale = slot === "bottom" && pantsStyles.has(style.id) ? 1.05 : scales[slot];
-  const scale = baseScale * ({
+  const scale = baseScale * (slot === "bottom" ? .9 : 1) * ({
     "cropped-sweater": .9, shorts: .88, "a-line-skirt": .9, skirt: .91,
     "pleated-midi-skirt": .94, "wrap-midi-skirt": .94, "flared-maxi-skirt": 1.10,
     "trench-coat": 1.16, coat: 1.23, duster: 1.20, "maxi-dress": 1.14, jumpsuit: 1.16,
@@ -25,10 +25,14 @@ function measure(item, slot) {
     const turnedW = w * cosine + h * .5;
     const turnedH = w * .5 + h * cosine;
     return { item, slot, w: Math.max(w, turnedW + w * .42) + 8,
-      h: Math.max(turnedH, h * 1.48) + 8, shoeW: w, shoeH: h,
+      h: Math.max(turnedH, h * 1.66) + 8, shoeW: w, shoeH: h,
       turnedX: 4 + w * .42 + (turnedW - w) / 2, turnedY: 4 + (turnedH - h) / 2 };
   }
-  return { item, slot, w, h };
+  const angle = { outer_layer: -3, top: 2, bag: -3 }[slot] || 0;
+  const radians = Math.abs(angle) * Math.PI / 180;
+  return { item, slot, angle, artW: w, artH: h,
+    w: w * Math.cos(radians) + h * Math.sin(radians),
+    h: w * Math.sin(radians) + h * Math.cos(radians) };
 }
 
 const right = (p) => p.x + p.w;
@@ -62,10 +66,11 @@ export function outfitLayout(items) {
   const tuck = (p, x, y, gap) => { const piece = near(p, x, y, placed, gap); placed.push(piece); return piece; };
   if (dress) {
     const main = add(dress, 0, 0);
-    if (outer) tuck(outer, -outer.w - 4, 12);
+    const layer = outer ? tuck(outer, -outer.w - 4, 12) : null;
     if (top) tuck(top, right(main) + 8, 1);
     if (bottom) tuck(bottom, right(main) + 15, top ? top.h + 8 : 33);
-    if (bag) tuck(bag, right(main) + 8, main.h * .25);
+    if (bag) tuck(bag, layer ? layer.x + (layer.w - bag.w) / 2 : right(main) + 8,
+      layer ? base(layer) + 6 : main.h * .25);
     if (shoe) tuck(shoe, right(main) + 5, main.h * .75);
   } else if (top || bottom || outer) {
     const layer = outer ? add(outer, 0, 12) : null;
@@ -73,16 +78,19 @@ export function outfitLayout(items) {
     let lower;
     if (bottom) {
       const x = upper ? upper.x + (upper.w - bottom.w) * .60 + 8 : layer ? right(layer) + 5 : 0;
-      lower = add(bottom, x, upper ? base(upper) - 2 : layer ? 26 : 0);
+      lower = add(bottom, x, upper ? base(upper) + 3 : layer ? 26 : 0);
     }
     const focal = lower || upper || layer;
+    if (bag) tuck(bag, layer ? layer.x + (layer.w - bag.w) / 2 : right(focal) + 7,
+      layer ? base(layer) + 6 : focal.y + focal.h * .30);
     if (shoe) {
       const beside = lower && (outer || lower.h > 80);
-      const shoeY = layer ? Math.max(base(layer) + 6, base(focal) - shoe.h * 1.45) : base(focal) - shoe.h * .85;
-      tuck(shoe, beside ? focal.x - shoe.w - 2 : focal.x + (focal.w - shoe.w) * .55,
+      const leftEnd = bag && layer ? base(placed.find((p) => p.slot === "bag")) : layer ? base(layer) : 0;
+      const shoeY = layer ? Math.max(leftEnd + 5, base(focal) - shoe.h * 1.25) : base(focal) - shoe.h * .85;
+      const shoeX = layer ? layer.x + (layer.w - shoe.w) / 2 : focal.x - shoe.w - 4;
+      tuck(shoe, beside ? shoeX : focal.x + (focal.w - shoe.w) * .55,
         beside ? shoeY : base(focal) + 4);
     }
-    if (bag) tuck(bag, right(focal) + 7, focal.y + focal.h * .30);
   } else {
     if (bag) add(bag, 0, 0);
     if (shoe) tuck(shoe, bag ? bag.w + 4 : 0, bag ? 12 : 0);
@@ -99,7 +107,7 @@ export function outfitLayout(items) {
 export function renderOutfitComposition(items, renderGarment, compact = false) {
   const layout = outfitLayout(items);
   if (!layout.length) return '<div class="ycs-outfit-composition ycs-outfit-composition--empty" aria-hidden="true"></div>';
-  const padding = 9;
+  const padding = 12;
   const minX = Math.min(...layout.map(({ x }) => x)) - padding;
   const minY = Math.min(...layout.map(({ y }) => y)) - padding;
   const width = Math.max(...layout.map(right)) - minX + padding;
@@ -108,10 +116,12 @@ export function renderOutfitComposition(items, renderGarment, compact = false) {
   const pos = (x, y, w, h, canvasW, canvasH) =>
     `left:${pct(x, canvasW)};top:${pct(y, canvasH)};width:${pct(w, canvasW)};height:${pct(h, canvasH)}`;
   const fit = { fitted: true };
-  const renderPiece = ({ item, slot, x, y, w, h, shoeW, shoeH, turnedX, turnedY }) => {
+  const renderPiece = ({ item, slot, x, y, w, h, shoeW, shoeH, turnedX, turnedY, angle, artW, artH }) => {
     const artwork = slot === "shoe"
       ? `<div class="ycs-outfit-composition__pair"><span class="ycs-outfit-composition__shoe--turned" style="${pos(turnedX, turnedY, shoeW, shoeH, w, h)}">${renderGarment(item, fit)}</span><span style="${pos(4, h - shoeH - 4, shoeW, shoeH, w, h)}">${renderGarment(item, fit)}</span></div>`
-      : renderGarment(item, fit);
+      : angle
+        ? `<div style="position:absolute;${pos((w - artW) / 2, (h - artH) / 2, artW, artH, w, h)};transform:rotate(${angle}deg)">${renderGarment(item, fit)}</div>`
+        : renderGarment(item, fit);
     return `<div class="ycs-outfit-composition__piece ycs-outfit-composition__piece--${slot}" style="${pos(x - minX, y - minY, w, h, width, height)}">${artwork}</div>`;
   };
   return `<div class="ycs-outfit-composition${compact ? " ycs-outfit-composition--compact" : ""}${layout.length === 1 ? " ycs-outfit-composition--single" : ""}" aria-hidden="true"><div class="ycs-outfit-composition__board" style="--board-ratio:${(width / height).toFixed(6)}">${layout.map(renderPiece).join("")}</div></div>`;

@@ -7,9 +7,11 @@ import * as runtime from "../shopify-theme/assets/ycs-wardrobe-runtime.js";
 
 const colors = [{ hex: "#FAF5E3" }, { hex: "#00515B" }, { hex: "#AC3434" }];
 
-test("all 55 garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
-  assert.equal(Object.keys(garmentLibrary).length, 55);
-  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 55);
+test("all 57 garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
+  assert.equal(Object.keys(garmentLibrary).length, 57);
+  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 57);
+  assert.equal(resolveGarmentStyle("top", "oversized-sweater").id, "oversized-sweater");
+  assert.ok(runtime.stylesForCategory("top").some(({ id }) => id === "oversized-sweater"));
   for (const style of Object.values(garmentLibrary)) {
     const svg = renderGarment({ itemType: style.category, garmentStyle: style.id, colors: colors.slice(0, 1) });
     const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -17,6 +19,13 @@ test("all 55 garment templates have distinct silhouettes, transparent edges and 
     assert.ok(data.some((value, index) => index % info.channels === 3 && value === 255), style.id);
     assert.match(svg, /fill="#FAF5E3"/);
     assert.match(svg, /stroke-opacity="0\.63"/);
+  }
+});
+
+test("the Button-Down Shirt is selectable in both Tops and Outer Layers", () => {
+  for (const category of ["top", "outer_layer"]) {
+    assert.ok(runtime.stylesForCategory(category).some(({ id }) => id === "button-down"));
+    assert.equal(resolveGarmentStyle(category, "button-down").id, "button-down");
   }
 });
 
@@ -69,7 +78,7 @@ test("full-length bottoms extend below the crotch without stretching the rise", 
     assert.doesNotMatch(runtime.renderGarment({ itemType: "bottom", garmentStyle: id }, { fitted: true }), /<g transform="scale/);
   }
   for (const id of ["shorts", "skirt"]) assert.equal(runtime.resolveGarmentStyle("bottom", id).viewBox, "0 0 100 100");
-  for (const id of ["duster", "open-cardigan", "shearling-jacket", "fuzzy-jacket"]) {
+  for (const id of ["duster", "open-cardigan", "shearling-jacket", "fuzzy-jacket", "peacoat"]) {
     assert.equal(runtime.resolveGarmentStyle("outer_layer", id).id, id);
   }
   const jumpsuit = runtime.resolveGarmentStyle("dress_jumpsuit", "jumpsuit");
