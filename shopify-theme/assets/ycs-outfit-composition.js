@@ -12,6 +12,7 @@ function measure(item, slot) {
   const style = resolveGarmentStyle(item.itemType, item.garmentStyle);
   const scale = scales[slot] * ({
     "cropped-sweater": .9, shorts: .88, "a-line-skirt": .9, skirt: .91,
+    "pleated-midi-skirt": .94, "wrap-midi-skirt": .94, "flared-maxi-skirt": 1.10,
     "trench-coat": 1.16, coat: 1.23, duster: 1.20, "maxi-dress": 1.14,
     "tote-bag": 1.16, clutch: .74, "crossbody-bag": .90
   }[style.id] || 1);
