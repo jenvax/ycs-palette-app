@@ -637,9 +637,16 @@
 
   .ycs-wardrobes-color-add {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 120px auto;
+    grid-template-columns: 96px minmax(0, 1fr) 110px auto;
     gap: 8px;
     align-items: end;
+  }
+
+  .ycs-wardrobes-form .ycs-wardrobes-color-add input[type="color"] {
+    display: block;
+    height: 42px;
+    padding: 4px;
+    cursor: pointer;
   }
 
   .ycs-wardrobes-form__actions {
@@ -1407,7 +1414,7 @@
             <p data-palette-status role="status"></p><div class="ycs-wardrobe-palette-grid" data-palette-grid></div>
           </div>` : `<div><strong>Build your wardrobe with your personal colors</strong><p>A Digital Color Palette makes it easy to select your flattering colors directly when adding wardrobe items.</p><a href="/products/digital-color-palettes">Explore Digital Color Palettes</a></div>`}
           <div class="ycs-wardrobes-color-add" data-custom-panel ${ownedPalettes.length ? 'hidden' : ''}>
-            <label>Pick a color<input type="color" name="newColorPicker" value="#1b2a44"></label>
+            <label>Color picker<input type="color" name="newColorPicker" value="#1b2a44"></label>
             <label>Color name (optional)
               <input name="newColorName" placeholder="Navy">
             </label>
