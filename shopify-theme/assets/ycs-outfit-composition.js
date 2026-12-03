@@ -1,7 +1,8 @@
 import { resolveGarmentStyle } from "./ycs-garments.js";
 
 const slotOrder = ["outer_layer", "dress_jumpsuit", "top", "bottom", "shoe", "bag", "scarf", "belt"];
-const scales = { outer_layer: 1.24, dress_jumpsuit: 1.54, top: .94, bottom: 1.28, shoe: .53, bag: .57, scarf: .48, belt: .50 };
+const scales = { outer_layer: 1.24, dress_jumpsuit: 1.54, top: 1.13, bottom: 1.28, shoe: .53, bag: .57, scarf: .48, belt: .50 };
+const pantsStyles = new Set(["pants", "tailored-trousers", "jeans", "wide-leg-jeans", "skinny-jeans", "leggings"]);
 
 export function outfitSlot(item) {
   if (item.itemType !== "bag") return item.itemType;
@@ -10,7 +11,8 @@ export function outfitSlot(item) {
 
 function measure(item, slot) {
   const style = resolveGarmentStyle(item.itemType, item.garmentStyle);
-  const scale = scales[slot] * ({
+  const baseScale = slot === "bottom" && pantsStyles.has(style.id) ? 1.05 : scales[slot];
+  const scale = baseScale * ({
     "cropped-sweater": .9, shorts: .88, "a-line-skirt": .9, skirt: .91,
     "pleated-midi-skirt": .94, "wrap-midi-skirt": .94, "flared-maxi-skirt": 1.10,
     "trench-coat": 1.16, coat: 1.23, duster: 1.20, "maxi-dress": 1.14, jumpsuit: 1.16,
