@@ -453,7 +453,7 @@ async function getSignedDirectoryActor(request, url, signInMessage = "Please sig
     tags = await getCustomerDirectoryTags(id);
   }
   if (!hasDirectoryAccess(tags)) throw Object.assign(new Error("An active YCS membership is required"), { status: 403 });
-  return { id, isAdmin: hasDirectoryAdminAccess(tags) };
+  return { id, tags, isAdmin: hasDirectoryAdminAccess(tags) };
 }
 
 async function requireSignedDirectoryCustomer(request, url) {
@@ -1467,6 +1467,17 @@ export async function loader({ request }) {
     ? rawPaletteCode
     : rawPaletteCode.toUpperCase();
   const action = String(url.searchParams.get("action") || "").trim();
+  if (action === "wardrobePalette") {
+    try {
+      const actor = await getSignedDirectoryActor(request, url, "Please sign in to use Wardrobe Builder");
+      if (!actor.isAdmin || !PALETTE_TAGS.has(paletteCode) ||
+          !actor.tags.some((tag) => String(tag).trim().toUpperCase() === paletteCode)) {
+        return Response.json({ error: "This palette is not available to your account." }, { status: 403 });
+      }
+    } catch (error) {
+      return Response.json({ error: "Unable to authorize palette access." }, { status: 403 });
+    }
+  }
   const loggedInCustomerId = String(url.searchParams.get("logged_in_customer_id") || "").trim();
 
   const AIRTABLE_TOKEN = process.env.AIRTABLE_TOKEN;
@@ -2206,6 +2217,7 @@ for (const customerPhotoRecord of customerPhotoRecords) {
           name: normalizeField(f["ColorName"]),
           hex: normalizeField(f["Hex"]),
           sortOrder: Number(normalizeField(f["SortOrder"])) || 999,
+          ...(action === "wardrobePalette" ? { colorId: record.id } : {}),
           category: category || categories[0] || "Other",
           categories: categories,
           paletteCodes: normalizeField(f["PaletteCodes_Final_Manual"]),
@@ -2236,7 +2248,7 @@ for (const customerPhotoRecord of customerPhotoRecords) {
       palette: paletteCode,
       colors,
       marker: "FAVORITES_LIVE",
-    });
+    }, action === "wardrobePalette" ? { headers: { "Cache-Control": "no-store" } } : undefined);
   } catch (error) {
     console.error(error);
     return Response.json(

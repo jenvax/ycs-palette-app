@@ -125,16 +125,6 @@
       </article>
 
       {% unless ycs_free_member %}{{ ycs_consumer_tool_cards }}{% endunless %}
-      {% if ycs_member_tags contains ',YCS_ADMIN,' %}
-        <article class="ycs-analyze-card ycs-analyze-card--professional">
-          <div class="ycs-analyze-card__accent ycs-analyze-card__accent--clients"></div>
-          <div class="ycs-analyze-card__body">
-            <h2>Wardrobe Builder</h2>
-            <p>Organize wardrobe pieces by palette color and put together outfits.</p>
-            <a href="/pages/my-wardrobes" class="ycs-analyze-hub__button">Open Wardrobe Builder</a>
-          </div>
-        </article>
-      {% endif %}
     </div>
   {% endif %}
 </section>

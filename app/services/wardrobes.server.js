@@ -215,17 +215,20 @@ function cleanColors(colors) {
       const hexCode = normalizeHex(color.hexCode || color.hex);
       const colorName = cleanString(color.colorName || color.name) || hexCode;
       const paletteCode = cleanString(color.paletteCode) || "";
+      const paletteColorId = cleanString(color.paletteColorId);
       if (!hexCode || !colorName) return null;
       const key = `${hexCode}:${colorName}`;
       if (seen.has(key)) return null;
       seen.add(key);
       return {
-        id: makeId("wcolor"),
+        id: cleanString(color.id) || makeId("wcolor"),
         name: colorName,
         colorName,
         hex: hexCode,
         hexCode,
         paletteCode,
+        sourceType: paletteCode ? "palette" : "custom",
+        ...(paletteCode && paletteColorId ? { paletteColorId } : {}),
         displayOrder: index
       };
     })
@@ -315,9 +318,9 @@ async function requireOwnedWardrobe(ownerCustomerId, wardrobeId) {
   return wardrobe;
 }
 
-async function requireOwnedItem(ownerCustomerId, itemId) {
+async function requireOwnedItem(ownerCustomerId, wardrobeId, itemId) {
   const records = await withWardrobeTableSetup(() => fetchAllAirtableRecords({
-    formula: `AND({RecordType}="item",{OwnerCustomerId}="${escapeFormulaValue(ownerCustomerId)}",{ItemId}="${escapeFormulaValue(itemId)}")`
+    formula: `AND({RecordType}="item",{OwnerCustomerId}="${escapeFormulaValue(ownerCustomerId)}",{WardrobeId}="${escapeFormulaValue(wardrobeId)}",{ItemId}="${escapeFormulaValue(itemId)}")`
   }));
 
   if (!records[0]) {
@@ -464,7 +467,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       if (!colors.length) return Response.json({ error: "Select at least one color" }, { status: 400, headers: responseHeaders });
 
       await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
-      const item = await requireOwnedItem(ownerCustomerId, itemId);
+      const item = await requireOwnedItem(ownerCustomerId, wardrobeId, itemId);
       const now = new Date().toISOString();
       await airtableRequest({
         method: "PATCH",
@@ -539,7 +542,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       if (!itemId) return Response.json({ error: "Missing itemId" }, { status: 400, headers: responseHeaders });
 
       await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
-      const item = await requireOwnedItem(ownerCustomerId, itemId);
+      const item = await requireOwnedItem(ownerCustomerId, wardrobeId, itemId);
       await airtableRequest({ method: "DELETE", recordId: item.id });
 
       return Response.json({ success: true, wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: responseHeaders });
