@@ -279,7 +279,23 @@ function itemFromRecord(record) {
   };
 }
 
-function wardrobeFromRecord(record, items) {
+function outfitFromRecord(record, validIds) {
+  const fields = record.fields || {};
+  let details;
+  try { details = JSON.parse(fields.ColorsJson || "{}"); } catch { details = {}; }
+  return {
+    id: String(fields.ItemId || record.id),
+    name: fields.Description || "Outfit",
+    notes: typeof details?.notes === "string" ? details.notes : "",
+    itemIds: Array.isArray(details?.itemIds)
+      ? [...new Set(details.itemIds)].filter((id) => validIds.has(id))
+      : [],
+    createdAt: fields.CreatedAt || record.createdTime || "",
+    updatedAt: fields.UpdatedAt || record.createdTime || ""
+  };
+}
+
+function wardrobeFromRecord(record, items, outfitRecords = []) {
   const fields = record.fields || {};
   const wardrobeId = String(fields.WardrobeId || record.id);
   const wardrobeItems = items
@@ -291,11 +307,17 @@ function wardrobeFromRecord(record, items) {
       return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
     });
 
+  const validIds = new Set(wardrobeItems.map((item) => item.id));
+  const outfits = outfitRecords
+    .filter((entry) => entry.fields?.WardrobeId === wardrobeId)
+    .map((entry) => outfitFromRecord(entry, validIds))
+    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   return {
     id: wardrobeId,
     airtableRecordId: record.id,
     name: String(fields.WardrobeName || "Wardrobe"),
     items: wardrobeItems,
+    outfits,
     itemCount: wardrobeItems.length,
     createdAt: String(fields.CreatedAt || record.createdTime || ""),
     updatedAt: String(fields.UpdatedAt || record.createdTime || "")
@@ -313,8 +335,9 @@ async function listWardrobes(ownerCustomerId) {
   const wardrobeRecords = records.filter((record) => record.fields?.RecordType === "wardrobe");
   const itemRecords = records.filter((record) => record.fields?.RecordType === "item");
   const items = itemRecords.map(itemFromRecord);
+  const outfits = records.filter((record) => record.fields?.RecordType === "outfit");
   const wardrobes = wardrobeRecords
-    .map((record) => wardrobeFromRecord(record, items))
+    .map((record) => wardrobeFromRecord(record, items, outfits))
     .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
 
   return { wardrobes };
@@ -360,7 +383,49 @@ async function readWardrobe(ownerCustomerId, wardrobeId) {
     .filter((record) => record.fields?.RecordType === "item")
     .map(itemFromRecord);
 
-  return wardrobeFromRecord(wardrobeRecord, items);
+  return wardrobeFromRecord(wardrobeRecord, items, records.filter((record) => record.fields?.RecordType === "outfit"));
+}
+
+const outfitActions = new Set(["createOutfit", "updateOutfit", "renameOutfit", "duplicateOutfit", "deleteOutfit"]);
+
+async function saveOutfit(ownerCustomerId, action, body) {
+  const wardrobeId = cleanString(body.wardrobeId);
+  await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
+  const records = (await getOwnerRecords(ownerCustomerId)).filter((record) => record.fields?.WardrobeId === wardrobeId);
+  const existing = records.find((record) => record.fields?.RecordType === "outfit" && record.fields.ItemId === body.outfitId);
+  if (action !== "createOutfit" && !existing) {
+    throw Object.assign(new Error("Outfit not found"), { status: 404 });
+  }
+  if (action === "deleteOutfit") {
+    await airtableRequest({ method: "DELETE", recordId: existing.id });
+    return { success: true };
+  }
+
+  const name = cleanString(body.name);
+  const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+  if (!name || name.length > 100 || notes.length > 1000) {
+    throw Object.assign(new Error("Enter an outfit name up to 100 characters and notes up to 1,000 characters."), { status: 400 });
+  }
+  const validIds = new Set(records.filter((record) => record.fields?.RecordType === "item").map((record) => record.fields.ItemId));
+  const now = new Date().toISOString();
+  const fields = { Description: name, UpdatedAt: now };
+  if (action !== "renameOutfit") {
+    const source = action === "duplicateOutfit" ? outfitFromRecord(existing, validIds) : null;
+    const itemIds = source ? source.itemIds : body.itemIds;
+    if (!Array.isArray(itemIds) || (!source && !itemIds.length) || itemIds.some((id) => !validIds.has(id))) {
+      throw Object.assign(new Error("Choose items from this wardrobe before saving."), { status: 400 });
+    }
+    // The existing JSON column stores an outfit's references on outfit records only.
+    fields.ColorsJson = JSON.stringify({ itemIds: [...new Set(itemIds)], notes: source ? source.notes : notes });
+  }
+  const creating = action === "createOutfit" || action === "duplicateOutfit";
+  if (creating) {
+    Object.assign(fields, { RecordType: "outfit", OwnerCustomerId: ownerCustomerId, WardrobeId: wardrobeId,
+      ItemId: makeId("outfit"), CreatedAt: now });
+  }
+  const record = await airtableRequest({ method: creating ? "POST" : "PATCH",
+    recordId: creating ? undefined : existing.id, fields });
+  return { outfit: outfitFromRecord(record, validIds) };
 }
 
 export async function wardrobeResponse(request, ownerCustomerId) {
@@ -372,6 +437,9 @@ export async function wardrobeResponse(request, ownerCustomerId) {
 
     const body = await request.json();
     const actionName = String(body.action || "").trim();
+    if (outfitActions.has(actionName)) {
+      return Response.json(await saveOutfit(ownerCustomerId, actionName, body), { headers: responseHeaders });
+    }
 
     if (actionName === "createWardrobe") {
       const name = cleanString(body.name);
@@ -417,13 +485,15 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const wardrobeId = cleanString(body.wardrobeId);
       if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: responseHeaders });
 
+      const wardrobe = await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       const records = await getOwnerRecords(ownerCustomerId);
       const recordsToDelete = records.filter((record) => {
         const fields = record.fields || {};
-        return fields.WardrobeId === wardrobeId && ["wardrobe", "item"].includes(fields.RecordType);
+        return fields.WardrobeId === wardrobeId && ["outfit", "item"].includes(fields.RecordType);
       });
 
       await Promise.all(recordsToDelete.map((record) => airtableRequest({ method: "DELETE", recordId: record.id })));
+      await airtableRequest({ method: "DELETE", recordId: wardrobe.id });
 
       return Response.json({ success: true }, { headers: responseHeaders });
     }
