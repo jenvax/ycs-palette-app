@@ -6,15 +6,16 @@ import { wardrobeResponse } from "../app/services/wardrobes.server.js";
 
 const colors = [{ hex: "#FAF5E3" }, { hex: "#00515B" }, { hex: "#AC3434" }];
 
-test("all 17 garment templates render with transparent edges and visible ivory", async () => {
-  assert.equal(Object.keys(garmentLibrary).length, 17);
+test("all 46 garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
+  assert.equal(Object.keys(garmentLibrary).length, 46);
+  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 46);
   for (const style of Object.values(garmentLibrary)) {
     const svg = renderGarment({ itemType: style.category, garmentStyle: style.id, colors: colors.slice(0, 1) });
     const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     assert.equal(data[3], 0, style.id);
     assert.ok(data.some((value, index) => index % info.channels === 3 && value === 255), style.id);
     assert.match(svg, /fill="#FAF5E3"/);
-    assert.match(svg, /stroke-opacity="\.65"/);
+    assert.match(svg, /stroke-opacity="0\.63"/);
   }
 });
 
@@ -28,7 +29,7 @@ test("patterns render independently and stripes include colors in selection orde
     assert.ok(!seen.has(id));
     seen.add(id);
     assert.ok(svg.includes(`fill="url(#${id})"`));
-    assert.match(svg, /fill="#FAF5E3"[\s\S]+fill="#00515B"[\s\S]+fill="#AC3434"/);
+    assert.match(svg, /fill="#FAF5E3"[\s\S]+(?:fill|stroke)="#00515B"[\s\S]+(?:fill|stroke)="#AC3434"/);
     const { data } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     assert.equal(data[3], 0);
   }
@@ -37,6 +38,8 @@ test("patterns render independently and stripes include colors in selection orde
 test("category changes and legacy items use compatible defaults", () => {
   assert.equal(resolveGarmentStyle("bottom", "sweater").id, "pants");
   assert.equal(resolveGarmentStyle("unknown", "constructor").id, "t-shirt");
+  assert.equal(resolveGarmentStyle("outer_layer", "jacket").id, "denim-jacket");
+  assert.equal(resolveGarmentStyle("shoe", "shoe").id, "shoe");
   assert.match(renderGarment({ itemType: "shoe", colors }), /<pattern .*width="100"/);
   const svg = renderGarment({ itemType: "top", garmentStyle: "<script>", colors: [{ hex: '" onload="alert(1)' }], pattern: "constructor" });
   assert.doesNotMatch(svg, /script|onload|<pattern/);
@@ -82,11 +85,14 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
   const initial = (await get()).wardrobes[0].items[0];
   assert.equal(initial.garmentStyle, "t-shirt");
   assert.equal(initial.pattern, "color-block");
-  const body = { wardrobeId: "own", description: "Striped sweater", itemType: "top", garmentStyle: "sweater", pattern: "horizontal-stripes", colors: [{ name: "Teal", ...colors[1] }, paletteColor] };
+  assert.equal(initial.patternScale, "medium");
+  const body = { wardrobeId: "own", description: "Striped sweater", itemType: "top", garmentStyle: "sweater", pattern: "horizontal-stripes", patternScale: "large", colors: [{ name: "Teal", ...colors[1] }, paletteColor] };
   const created = await save({ ...body, action: "createItem" });
   assert.equal(created.status, 200);
   const { item } = await created.json();
   assert.equal(item.garmentStyle, "sweater");
+  assert.equal(item.patternScale, "large");
+  assert.match(renderGarment(item), /patternTransform="scale\(1.5\)"/);
   assert.equal(item.colors[0].hex, "#00515B");
   assert.equal(item.colors[1].paletteColorId, "recColor");
   assert.equal((await save({ ...body, action: "updateItem", itemId: item.id, wardrobeId: "another" })).status, 404);
@@ -95,6 +101,7 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
   const reloaded = (await get()).wardrobes[0].items.find((entry) => entry.id === item.id);
   assert.equal(reloaded.garmentStyle, "blazer");
   assert.equal(reloaded.pattern, "horizontal-stripes");
+  assert.equal(reloaded.patternScale, "large");
   assert.equal(reloaded.colors[0].paletteColorId, "recColor");
   assert.doesNotMatch(renderGarment(reloaded), /<pattern/);
 });

@@ -1,6 +1,7 @@
 /* global process */
 
-import { garmentPatterns, resolveGarmentStyle } from "../../shopify-theme/assets/ycs-garments.js";
+import { garmentPatterns, resolveGarmentStyle, resolvePatternScale } from "../../shopify-theme/assets/ycs-garments.js";
+import { wardrobePrivateHeaders } from "./wardrobe-beta.server.js";
 
 const WARDROBE_TABLE = "WardrobeItems";
 const DISPLAY_ORDER_FIELD = "DisplayOrder";
@@ -254,6 +255,7 @@ function serializeAppearance(body, itemType, colors, previous = {}) {
   return JSON.stringify({
     colors,
     garmentStyle,
+    patternScale: resolvePatternScale(body.patternScale ?? previous.patternScale),
     pattern: Object.hasOwn(garmentPatterns, pattern) ? pattern : colors.length > 1 ? "color-block" : "solid"
   });
 }
@@ -270,6 +272,7 @@ function itemFromRecord(record) {
     itemType,
     colors: appearance.colors,
     garmentStyle: resolveGarmentStyle(itemType, appearance.garmentStyle).id,
+    patternScale: resolvePatternScale(appearance.patternScale),
     pattern: Object.hasOwn(garmentPatterns, appearance.pattern) ? appearance.pattern
       : appearance.colors.length > 1 ? "color-block" : "solid",
     displayOrder: Number.isFinite(displayOrder) ? displayOrder : null,
@@ -429,7 +432,7 @@ async function saveOutfit(ownerCustomerId, action, body) {
 }
 
 export async function wardrobeResponse(request, ownerCustomerId) {
-  const responseHeaders = { "Cache-Control": "no-store" };
+  const responseHeaders = wardrobePrivateHeaders;
   try {
     if (request.method === "GET") {
       return Response.json(await listWardrobes(ownerCustomerId), { headers: responseHeaders });

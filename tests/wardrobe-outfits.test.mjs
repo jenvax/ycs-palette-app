@@ -20,7 +20,7 @@ test("every supported outfit combination has nonoverlapping slots and distinct S
     }
     const html = renderGarment(items[0]) + renderOutfitComposition(items, renderGarment);
     const ids = [...html.matchAll(/<pattern id="([^"]+)"/g)].map((match) => match[1]);
-    assert.equal(ids.length, items.length + 1);
+    assert.equal(ids.length, items.length + 1 + Number(items.some(({ itemType }) => itemType === "shoe")));
     assert.equal(new Set(ids).size, ids.length);
   }
   assert.match(renderOutfitComposition([], renderGarment), /--empty/);
@@ -75,6 +75,12 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
     method: "POST", body: JSON.stringify({ action, wardrobeId: "winter", ...body })
   }), owner);
   const get = async () => (await (await wardrobeResponse(new Request("https://example.test"), "admin")).json()).wardrobes.find((w) => w.id === "winter");
+  const created = (await (await send("createWardrobe", { name: "Weekend", ownerCustomerId: "other" })).json()).wardrobe;
+  assert.ok(created.id);
+  assert.equal((await send("renameWardrobe", { wardrobeId: created.id, name: "Travel" }, "other")).status, 404);
+  const rename = await send("renameWardrobe", { wardrobeId: created.id, name: "Travel" });
+  assert.equal(rename.headers.get("cache-control"), "private, no-store");
+  assert.equal((await rename.json()).wardrobe.name, "Travel");
   for (const id of ["summer-item", "their-item"]) {
     assert.equal((await send("createOutfit", { name: "Wrong", itemIds: [id] })).status, 400);
   }
@@ -102,4 +108,5 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
   assert.equal((await send("deleteWardrobe")).status, 200);
   assert.ok(!records.some((entry) => entry.fields.WardrobeId === "winter"));
   assert.ok(records.some((entry) => entry.fields.WardrobeId === "summer"));
+  assert.ok(records.some((entry) => entry.fields.WardrobeId === created.id && entry.fields.OwnerCustomerId === "admin"));
 });

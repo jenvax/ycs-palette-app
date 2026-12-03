@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { requireWardrobeBeta, wardrobePrivateHeaders } from "../app/services/wardrobe-beta.server.js";
+import { filterWardrobeItems, normalizeWardrobeHex, orderWardrobeColors } from "../shopify-theme/assets/ycs-wardrobe-colors.js";
+import { outfitLayout } from "../shopify-theme/assets/ycs-outfit-composition.js";
+
+test("beta policy denies account and product tags without the existing admin role", () => {
+  assert.throws(() => requireWardrobeBeta(null), { status: 401 });
+  assert.throws(() => requireWardrobeBeta({ tags: ["YCS_ADMIN"] }), { status: 401 });
+  for (const tags of [[], ["CCL"], ["YCSMEMBER"], ["TRADE"], ["YCSMEMBER_CERTIFICATION"], ["WARDROBE_BUILDER"], ["FAKE,YCS_ADMIN"], ["YCS_ADMINISTRATOR"]]) {
+    assert.throws(() => requireWardrobeBeta({ id: "1", tags, isAdmin: true }), { status: 403 });
+  }
+  assert.equal(requireWardrobeBeta({ id: "2", tags: ["ycs_admin"] }).id, "2");
+  assert.match(wardrobePrivateHeaders["Cache-Control"], /private, no-store/);
+});
+
+test("wardrobe color filtering uses exact normalized OR matching across all colors", () => {
+  const items = [{ colors: [{ hex: "#FFFFFF" }, { hexCode: " aa781e " }] },
+    { colors: [{ hex: "#AA781D" }] }, { colors: [{ hex: "005258" }] }];
+  const keys = new Set(["#AA781E", "#005258"]);
+  assert.deepEqual(filterWardrobeItems(items, keys), [items[0], items[2]]);
+  assert.equal(filterWardrobeItems(items, new Set()), items);
+  assert.deepEqual(filterWardrobeItems(items, new Set(["#000000"])), []);
+  assert.equal(normalizeWardrobeHex("aa781e"), "#AA781E");
+  assert.equal(normalizeWardrobeHex("bad"), "");
+  assert.equal(orderWardrobeColors([{ hex: "#AA781E" }, { hex: "#FFFFFF" }])[0].hex, "#FFFFFF");
+});
+
+test("outfit layouts place handbags, belts and scarves together without slot collisions", () => {
+  const pieces = ["top", "bottom", "dress_jumpsuit", "outer_layer", "shoe", "bag", "scarf", "belt"]
+    .map((slot) => ({ itemType: ["belt", "scarf"].includes(slot) ? "bag" : slot, garmentStyle: slot }));
+  for (let mask = 1; mask < 2 ** pieces.length; mask++) {
+    const items = pieces.filter((_, i) => mask & (1 << i));
+    const layout = outfitLayout(items);
+    const occupied = layout.flatMap(({ row, column, span }) => Array.from({ length: span }, (_, i) => `${row + i}:${column}`));
+    assert.equal(layout.length, items.length);
+    assert.equal(new Set(occupied).size, occupied.length, JSON.stringify(items));
+    assert.deepEqual(layout, outfitLayout(items));
+  }
+});

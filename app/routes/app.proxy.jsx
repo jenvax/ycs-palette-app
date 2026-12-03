@@ -22,6 +22,7 @@ import {
 import { authenticate } from "../shopify.server";
 import crypto from "node:crypto";
 import { wardrobeResponse } from "../services/wardrobes.server.js";
+import { requireWardrobeBeta, wardrobePrivateHeaders } from "../services/wardrobe-beta.server.js";
 
 function normalizeField(value) {
   if (Array.isArray(value)) return value[0] || "";
@@ -462,14 +463,13 @@ async function requireSignedDirectoryCustomer(request, url) {
 
 async function handleWardrobes(request, url) {
   try {
-    const actor = await getSignedDirectoryActor(request, url, "Please sign in to use Wardrobe Builder");
-    if (!actor.isAdmin) return Response.json({ error: "YCS_ADMIN access required" }, { status: 403 });
+    const actor = requireWardrobeBeta(await getSignedDirectoryActor(request, url));
     return await wardrobeResponse(request, actor.id);
   } catch (error) {
     if (error instanceof Response) {
-      return Response.json({ error: "Unable to authorize Wardrobe Builder access" }, { status: error.status >= 400 ? error.status : 401 });
+      return Response.json({ error: "Not available" }, { status: error.status >= 400 ? error.status : 401, headers: wardrobePrivateHeaders });
     }
-    return Response.json({ error: error.status === 401 ? error.message : "Unable to authorize Wardrobe Builder access" }, { status: error.status || 500 });
+    return Response.json({ error: "Not available" }, { status: error.status || 500, headers: wardrobePrivateHeaders });
   }
 }
 
@@ -1469,13 +1469,13 @@ export async function loader({ request }) {
   const action = String(url.searchParams.get("action") || "").trim();
   if (action === "wardrobePalette") {
     try {
-      const actor = await getSignedDirectoryActor(request, url, "Please sign in to use Wardrobe Builder");
-      if (!actor.isAdmin || !PALETTE_TAGS.has(paletteCode) ||
+      const actor = requireWardrobeBeta(await getSignedDirectoryActor(request, url));
+      if (!PALETTE_TAGS.has(paletteCode) ||
           !actor.tags.some((tag) => String(tag).trim().toUpperCase() === paletteCode)) {
-        return Response.json({ error: "This palette is not available to your account." }, { status: 403 });
+        return Response.json({ error: "This palette is not available to your account." }, { status: 403, headers: wardrobePrivateHeaders });
       }
     } catch (error) {
-      return Response.json({ error: "Unable to authorize palette access." }, { status: 403 });
+      return Response.json({ error: "Unable to authorize palette access." }, { status: 403, headers: wardrobePrivateHeaders });
     }
   }
   const loggedInCustomerId = String(url.searchParams.get("logged_in_customer_id") || "").trim();
@@ -2248,7 +2248,7 @@ for (const customerPhotoRecord of customerPhotoRecords) {
       palette: paletteCode,
       colors,
       marker: "FAVORITES_LIVE",
-    }, action === "wardrobePalette" ? { headers: { "Cache-Control": "no-store" } } : undefined);
+    }, action === "wardrobePalette" ? { headers: wardrobePrivateHeaders } : undefined);
   } catch (error) {
     console.error(error);
     return Response.json(

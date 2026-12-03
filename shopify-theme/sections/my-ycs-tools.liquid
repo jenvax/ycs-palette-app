@@ -75,6 +75,17 @@
 
     <div class="ycs-analyze-hub__grid">
       {% if ycs_free_member %}{{ ycs_consumer_tool_cards }}{% endif %}
+      {% capture wardrobe_beta %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
+      {% if wardrobe_beta == 'true' %}
+        <article class="ycs-analyze-card ycs-analyze-card--personal">
+          <div class="ycs-analyze-card__accent ycs-analyze-card__accent--draping"></div>
+          <div class="ycs-analyze-card__body">
+            <h2>Wardrobe Builder</h2>
+            <p>Organize your wardrobe by color and save outfits you love.</p>
+            <a href="/pages/my-wardrobes" class="ycs-analyze-hub__button">Open Wardrobe Builder</a>
+          </div>
+        </article>
+      {% endif %}
 
       <article class="ycs-analyze-card ycs-analyze-card--professional">
         <div class="ycs-analyze-card__accent ycs-analyze-card__accent--clients"></div>
