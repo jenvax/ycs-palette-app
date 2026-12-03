@@ -32,9 +32,28 @@ test("outfit layouts place handbags, belts and scarves together without slot col
   for (let mask = 1; mask < 2 ** pieces.length; mask++) {
     const items = pieces.filter((_, i) => mask & (1 << i));
     const layout = outfitLayout(items);
-    const occupied = layout.flatMap(({ row, column, span }) => Array.from({ length: span }, (_, i) => `${row + i}:${column}`));
     assert.equal(layout.length, items.length);
-    assert.equal(new Set(occupied).size, occupied.length, JSON.stringify(items));
+    for (const [index, a] of layout.entries()) {
+      for (const b of layout.slice(index + 1)) {
+        const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        assert.ok(overlapX <= 2.01 || overlapY <= 2.01, JSON.stringify(items));
+      }
+    }
     assert.deepEqual(layout, outfitLayout(items));
   }
+});
+
+test("styling board preserves garment aspect ratios and longer trouser and coat proportions", () => {
+  const layout = outfitLayout([
+    { itemType: "top", garmentStyle: "v-neck-sweater" },
+    { itemType: "bottom", garmentStyle: "pants" },
+    { itemType: "outer_layer", garmentStyle: "coat" },
+    { itemType: "shoe", garmentStyle: "ankle-boots" }
+  ]);
+  const bySlot = Object.fromEntries(layout.map((piece) => [piece.slot, piece]));
+  assert.ok(bySlot.bottom.h > bySlot.top.h * 1.5);
+  assert.ok(bySlot.outer_layer.h > bySlot.top.h * 1.5);
+  assert.ok(bySlot.shoe.shoeH < bySlot.bottom.h * .4);
+  assert.ok(bySlot.shoe.w < bySlot.shoe.shoeW * 2);
 });

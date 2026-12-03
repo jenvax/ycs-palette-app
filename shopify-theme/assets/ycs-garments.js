@@ -1,4 +1,4 @@
-import { flats, masters, textileTile } from "./ycs-garment-artwork.js";
+import { flats, garmentBounds, masters, textileTile } from "./ycs-garment-artwork.js";
 
 const solidOnly = new Set(["ankle-boots", "tall-boots", "pumps", "sandals", "belt"]);
 const depthPanels = {
@@ -7,6 +7,11 @@ const depthPanels = {
   coat: "M36 35L50 56V94L45 94L46 56Z",
   "wide-leg-jeans": "M50 44L46 90H41Q44 58 50 44Z M50 44Q57 64 58 91L53 90Z",
   "wrap-dress": "M62 45L49 56L39 88L44 89L54 58L64 49Z",
+  "leather-jacket": "M30 32L42 34L38 42L52 53L48 55L34 45L38 36L29 35Z M61 31L67 39L49 82L46 82L62 40L56 33Z",
+  "denim-jacket": "M29 38L44 39V43L29 42Z M56 39L71 38V42L56 43Z",
+  loafers: "M48 57L59 55L66 67L55 69Z",
+  shoe: "M10 73Q43 77 92 73Q90 78 82 79H18Q13 78 10 75Z",
+  "tall-boots": "M25 17Q27 43 25 59L22 69Q31 65 34 59Q37 39 34 16Z",
   "tote-bag": "M18 49L17 83L23 84L23 50Z M82 49L83 83L77 84L77 50Z"
 };
 export const garmentLibrary = Object.freeze(Object.fromEntries(flats.map(
@@ -15,7 +20,9 @@ export const garmentLibrary = Object.freeze(Object.fromEntries(flats.map(
     const art = !outline || outline === "master" ? master : {
       viewBox: "0 0 100 100", outline, details, layers: { shade: depthPanels[id] }
     };
-    return [id, Object.freeze({ ...art, id, name, category, patternTile: textileTile,
+    const [x, y, right, bottom] = garmentBounds[id];
+    const bounds = Object.freeze({ x, y, width: right - x, height: bottom - y });
+    return [id, Object.freeze({ ...art, id, name, category, bounds, patternTile: textileTile,
       patterned: !solidOnly.has(id) })];
   }
 )));
@@ -82,8 +89,11 @@ function patternTile(pattern, colors) {
 
 let renderId = 0;
 
-export function renderGarment(item) {
-  return renderGarmentArtwork(item, resolveGarmentStyle(item.itemType, item.garmentStyle));
+export function renderGarment(item, { fitted = false } = {}) {
+  const style = resolveGarmentStyle(item.itemType, item.garmentStyle);
+  if (!fitted) return renderGarmentArtwork(item, style);
+  const { x, y, width, height } = style.bounds;
+  return renderGarmentArtwork(item, { ...style, viewBox: `${x} ${y} ${width} ${height}` });
 }
 
 // Artwork definitions must be application-owned, never wardrobe record data.

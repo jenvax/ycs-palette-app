@@ -40,6 +40,11 @@ test("category changes and legacy items use compatible defaults", () => {
   assert.equal(resolveGarmentStyle("unknown", "constructor").id, "t-shirt");
   assert.equal(resolveGarmentStyle("outer_layer", "jacket").id, "denim-jacket");
   assert.equal(resolveGarmentStyle("shoe", "shoe").id, "shoe");
+  for (const [category, id] of Object.entries({ top: "t-shirt", bottom: "pants", dress_jumpsuit: "dress", outer_layer: "blazer", shoe: "shoe", bag: "handbag" })) {
+    assert.equal(resolveGarmentStyle(category, undefined).id, id);
+  }
+  assert.equal(resolveGarmentStyle("shoe", "ankle-boots").name, "Ankle Boots");
+  assert.match(renderGarment({ itemType: "shoe", garmentStyle: "ankle-boots" }, { fitted: true }), /viewBox="15 18 77 65"/);
   assert.match(renderGarment({ itemType: "shoe", colors }), /<pattern .*width="100"/);
   const svg = renderGarment({ itemType: "top", garmentStyle: "<script>", colors: [{ hex: '" onload="alert(1)' }], pattern: "constructor" });
   assert.doesNotMatch(svg, /script|onload|<pattern/);

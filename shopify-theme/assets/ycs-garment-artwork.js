@@ -37,11 +37,28 @@ export const masters = Object.freeze({
       accents: "M20 29 Q35 25 49 25 M17 69 C28 67 36 67 45 70 C60 75 79 77 89 72",
       shade: "M36 71 Q40 70 45 71 C61 76 79 78 89 73 C86 77 80 77 75 78 C62 78 53 75 44 73 Q39 72 36 73Z"
     },
-    details: "M28 31 C29 43 24 52 24 58 C35 55 44 55 53 60 M43 29 L44 43 Q45 51 51 55 M42 31 H46 M19 77 Q26 78 34 77"
+    details: "M27 31 C29 43 24 52 24 58 C35 55 44 55 53 60 M44 28 Q42 36 44 43 Q45 51 51 55 M42 31 H46 M19 77 Q26 78 34 77 M64 72 Q78 74 86 71"
   }
 });
 
 // Each flat has a silhouette and tailoring lines in the same 100-unit viewBox.
+// Visible path bounds (left, top, right, bottom), rounded out with contour padding.
+export const garmentBounds = Object.freeze({
+  "t-shirt":[7,16,94,87], "v-neck-t-shirt":[5,18,96,89], "tank-top":[21,14,79,90], camisole:[21,11,79,88],
+  sweater:[3,14,97,89], "v-neck-sweater":[2,15,98,91], "turtleneck-sweater":[4,8,96,90],
+  "cropped-sweater":[4,17,96,81], "button-down":[5,11,95,89], blouse:[7,14,93,89], sweatshirt:[3,13,97,86],
+  cardigan:[4,12,96,90], blazer:[6,9,94,93], "denim-jacket":[4,14,96,82], "leather-jacket":[3,11,97,87],
+  "trench-coat":[4,6,96,96], coat:[3,4,97,98], "puffer-jacket":[4,8,96,88],
+  jeans:[24,7,76,97], "skinny-jeans":[25,6,75,96], "wide-leg-jeans":[12,6,88,97], pants:[14,3,84,98],
+  "tailored-trousers":[24,5,76,97], leggings:[24,6,76,96], shorts:[17,22,83,75],
+  "pencil-skirt":[23,18,77,88], "a-line-skirt":[13,21,87,83], skirt:[14,10,86,95],
+  "sheath-dress":[25,7,75,96], "wrap-dress":[11,6,89,95], "shirt-dress":[12,5,88,96], dress:[14,7,86,96],
+  "maxi-dress":[20,4,80,98], "ankle-boots":[15,18,92,83], "tall-boots":[17,7,91,95], shoe:[6,37,95,82],
+  "ballet-flats":[8,47,95,83], loafers:[10,46,95,84], pumps:[8,36,96,89], sandals:[9,39,96,89],
+  "tote-bag":[10,12,90,92], handbag:[13,13,88,89], "crossbody-bag":[19,10,84,89], clutch:[10,32,90,79],
+  scarf:[13,12,81,92], belt:[9,24,93,80]
+});
+
 export const flats = [
   ["top","t-shirt","Crew Neck T-Shirt","M40 18Q30 19 23 24Q14 30 9 44L24 53L32 44Q35 61 30 84Q50 87 71 83Q66 64 69 43L76 53L92 44Q86 29 76 23Q68 19 60 18C58 32 43 32 40 18Z","M36 19Q41 36 51 35Q61 35 64 19M12 41L25 49M76 49L89 41M31 80Q51 83 70 79"],
   ["top","v-neck-t-shirt","V-Neck T-Shirt","M34 20L50 42L66 20Q82 21 94 40L79 52L70 41Q67 63 73 85Q49 90 27 84Q34 64 30 42L21 52L7 42Q20 21 34 20Z","M30 21L50 47L70 21M10 39L22 49M78 49L91 38M28 80Q47 86 72 81"],

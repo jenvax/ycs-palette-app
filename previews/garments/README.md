@@ -1,6 +1,6 @@
 # YCS Garment Illustration Standards
 
-The approved crew neck sweater, wide-leg trousers, and ankle boots anchor the 46-style integrated library. The local review contains a 29-piece capsule, six saved looks, and the actual wardrobe template with local mock data. It makes no account requests and is not part of the Shopify theme or production navigation.
+The approved crew neck sweater, wide-leg trousers, and ankle boots anchor the 46-style integrated library. The local review contains a 31-piece capsule, six saved looks, and the actual wardrobe template with local mock data. It makes no account requests and is not part of the Shopify theme or production navigation.
 
 ## Review
 
@@ -21,7 +21,7 @@ From the repo root, run `node previews/garments/build-library.mjs /tmp/ycs-wardr
 
 - Evaluate artwork in the real item card: 132 px wide on desktop, 112 px at the narrow breakpoint, and a 104 px garment row. Keep the artwork readable at card scale without changing the name, swatches, or menu positions.
 - Keep relative scale believable in the outfit. Give long trousers more vertical space than the sweater, and boots less. Increase the center column and reclaim unused height before considering overlaps. A slightly staggered boot pair can reinforce the flat-lay composition without obscuring the toe or heel.
-- Outfit boards use the same deterministic component for live selection and saved previews, with a shorter footwear row and paired shoes. The Accessories category supports a handbag, scarf, and belt together while other categories keep one piece each.
+- Outfit boards use the same deterministic component for live selection and saved previews. Padded path bounds preserve the visible artwork's proportions while garment category and cut determine relative scale. Shoes sit in staggered pairs with slight opposing rotations. The Accessories category supports a handbag, scarf, and belt together while other categories keep one piece each.
 
 ## Integration and Compatibility
 

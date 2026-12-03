@@ -77,7 +77,7 @@ const program = compiled.outputFiles[0].text.replace(/<\/script/gi, "<\\/script"
 const colors = (...names) => names.map((name) => palette.find((color) => color.name === name));
 const catalogColors = colors("Camel", "Teal", "Burgundy", "Navy", "Olive", "Coral", "Chocolate");
 const groups = { top: "Tops", outer_layer: "Outer Layers", bottom: "Bottoms", dress_jumpsuit: "Dresses", shoe: "Shoes", bag: "Accessories" };
-const reviewGarment = (item) => renderGarment(item).replaceAll("ycs-garment-fill-", "review-garment-fill-");
+const reviewGarment = (item, options) => renderGarment(item, options).replaceAll("ycs-garment-fill-", "review-garment-fill-");
 const figure = (item, caption) => `<figure>${reviewGarment(item)}<figcaption>${caption}</figcaption></figure>`;
 const catalog = Object.entries(groups).map(([itemType, name]) =>
   `<section><h3>${name}</h3><div class="specimens">${stylesForCategory(itemType).map((style, index) =>

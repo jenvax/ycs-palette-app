@@ -770,47 +770,48 @@
   #ycs-wardrobes .ycs-color-filters button[aria-pressed="true"] { border-color:#6546ce; background:#f0ebff; }
   #ycs-wardrobes .ycs-color-filters button span { display:block; width:22px; height:22px; margin:auto; border-radius:50%; border:1px solid #20182d35; background:var(--filter-color); }
   #ycs-wardrobes .ycs-filter-status { min-height:1.4em; margin:3px 0 0; }
-  #ycs-wardrobes .ycs-wardrobe-card__garment > svg { padding: 12px 5px 0; }
+  #ycs-wardrobes .ycs-wardrobe-card__garment > svg { grid-row: 1; padding: 0 4px; }
   #ycs-wardrobes .ycs-wardrobe-card__name { min-width:0; }
   #ycs-wardrobes .ycs-wardrobe-card .ycs-wardrobe-colors { min-width:0; }
   #ycs-wardrobes [data-ycs-row-scroller] { scrollbar-width:thin; }
-  #ycs-wardrobes .ycs-saved-outfit .ycs-outfit-composition { height:190px; }
   #ycs-wardrobes .ycs-wardrobe-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--my-ycs-border, #e7e3f0); margin: 16px 0; }
   #ycs-wardrobes .ycs-wardrobe-tabs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--my-ycs-text, #505868); font-weight: 600; text-decoration: none; border-bottom: 2px solid transparent; }
   #ycs-wardrobes .ycs-wardrobe-tabs a[aria-current] { color: var(--my-ycs-violet, #5c31bd); border-bottom-color: currentColor; }
   #ycs-wardrobes .ycs-wardrobes__workspace { grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 24px; }
   #ycs-wardrobes .ycs-wardrobes-row { margin-bottom: 26px; }
+  #ycs-wardrobes .ycs-wardrobes-row__head { padding-inline-end: 74px; }
   #ycs-wardrobes .ycs-wardrobes-row__scroll-shell { grid-template-columns: minmax(0, 1fr); position: relative; }
   #ycs-wardrobes .ycs-wardrobes-row__scroller { padding: 2px 0 6px; }
-  #ycs-wardrobes .ycs-wardrobes-row__scroll-button { position: absolute; z-index: 4; top: 48px; width: 32px; height: 32px; }
-  #ycs-wardrobes [data-ycs-scroll-row="-1"] { left: 0; }
+  #ycs-wardrobes .ycs-wardrobes-row__scroll-button { position: absolute; z-index: 4; top: -40px; width: 34px; height: 34px; }
+  #ycs-wardrobes [data-ycs-scroll-row="-1"] { left: auto; right: 40px; }
   #ycs-wardrobes [data-ycs-scroll-row="1"] { right: 0; }
   #ycs-wardrobes .ycs-wardrobe-category-add { margin-inline-start: 4px; }
   #ycs-wardrobes .ycs-wardrobe-card { cursor: default; }
-  #ycs-wardrobes .ycs-wardrobe-card__garment { grid-template-rows: 104px 2.5em 23px; padding: 6px; cursor: pointer; }
+  #ycs-wardrobes .ycs-wardrobe-card__garment { grid-template-rows: 74px 2.4em 12px; padding: 23px 5px 5px; cursor: pointer; }
   #ycs-wardrobes .ycs-wardrobe-card__name { font-weight: 600; line-height: 1.2; }
   #ycs-wardrobes .ycs-wardrobe-card .ycs-wardrobe-colors { margin: 0; flex-wrap: nowrap; overflow-x: auto; }
   #ycs-wardrobes .ycs-wardrobe-card .ycs-wardrobe-colors span { flex: none; width: 11px; height: 11px; }
-  #ycs-wardrobes .ycs-wardrobe-card__handle { background: none; width: 22px; height: 32px; }
-  #ycs-wardrobes .ycs-wardrobe-card__menu summary { width: 32px; height: 32px; background: none; }
+  #ycs-wardrobes .ycs-wardrobe-card__handle { top: 1px; background: none; width: 22px; height: 24px; }
+  #ycs-wardrobes .ycs-wardrobe-card__menu summary { width: 28px; height: 24px; background: none; }
+  #ycs-wardrobes .ycs-garment-check { top: 3px; left: 27px; }
   #ycs-wardrobes .ycs-outfit-panel { position: static; gap: 10px; padding: 14px; background: #fff; border-color: var(--my-ycs-border, #e7e3f0); }
-  #ycs-wardrobes .ycs-outfit-composition { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: repeat(var(--outfit-rows, 1), minmax(0, 1fr)); align-items: center; height: clamp(170px, calc(var(--outfit-rows, 1) * 105px), 315px); padding: 6px; overflow: hidden; border-radius: 8px; background: #f7f6f9; }
-  #ycs-wardrobes .ycs-outfit-composition--compact { height: 150px; }
-  #ycs-wardrobes .ycs-outfit-composition--empty { height: 72px; }
-  #ycs-wardrobes .ycs-outfit-composition__piece { display: grid; place-items: center; align-self: stretch; min-width: 0; min-height: 0; }
-  #ycs-wardrobes .ycs-outfit-composition__piece svg { width: min(var(--garment-size), 100%); max-height: 100%; }
-  #ycs-wardrobes .ycs-outfit-composition:not(.ycs-outfit-composition--empty) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: var(--outfit-tracks); }
-  #ycs-wardrobes .ycs-outfit-composition.ycs-outfit-composition--centered { grid-template-columns: minmax(0, .28fr) minmax(0, 1fr) minmax(0, .28fr); }
-  #ycs-wardrobes .ycs-outfit-composition:not(.ycs-outfit-composition--compact, .ycs-outfit-composition--empty) { height: clamp(170px, calc(var(--outfit-rows) * 120px), 360px); }
-  #ycs-wardrobes .ycs-outfit-composition__piece--top > svg { transform: translateY(5%); }
-  #ycs-wardrobes .ycs-outfit-composition__piece--scarf > svg { transform: rotate(-7deg) scale(.92); }
-  #ycs-wardrobes .ycs-outfit-composition__piece--belt > svg { transform: rotate(6deg) scale(.94); }
-  #ycs-wardrobes .ycs-outfit-composition__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); align-items: center; width: min(100%, 155px); height: 100%; min-height: 0; }
-  #ycs-wardrobes .ycs-outfit-composition__pair svg:nth-child(2) { transform: translateY(6%); }
+  #ycs-wardrobes .ycs-outfit-composition { --board-limit: 390px; display: grid; place-items: center; min-width: 0; border-radius: 8px; background: #f6f5f2; }
+  #ycs-wardrobes .ycs-outfit-composition--compact { --board-limit: 180px; height: 180px; }
+  #ycs-wardrobes .ycs-outfit-composition--single:not(.ycs-outfit-composition--compact) { --board-limit: 240px; }
+  #ycs-wardrobes .ycs-outfit-composition--empty { min-height: 72px; }
+  #ycs-wardrobes .ycs-outfit-composition__board { position: relative; width: min(100%, calc(var(--board-limit) * var(--board-ratio))); aspect-ratio: var(--board-ratio); }
+  #ycs-wardrobes .ycs-outfit-composition__piece, #ycs-wardrobes .ycs-outfit-composition__pair span { position: absolute; }
+  #ycs-wardrobes .ycs-outfit-composition__piece svg { display: block; width: 100%; height: 100%; }
+  #ycs-wardrobes .ycs-outfit-composition__piece--scarf > svg { transform: rotate(-6deg) scale(.91); }
+  #ycs-wardrobes .ycs-outfit-composition__piece--belt > svg { transform: rotate(5deg) scale(.92); }
+  #ycs-wardrobes .ycs-outfit-composition__pair { position: relative; width: 100%; height: 100%; }
+  #ycs-wardrobes .ycs-outfit-composition__pair span:first-child { transform: rotate(-7deg); }
+  #ycs-wardrobes .ycs-outfit-composition__pair span:last-child { transform: rotate(7deg); }
   #ycs-wardrobes .ycs-outfit-colors .ycs-wardrobe-colors { margin: 5px 0 0; }
-  #ycs-wardrobes .ycs-outfit-pieces { list-style: none; margin: 0; padding: 0; }
+  #ycs-wardrobes .ycs-outfit-pieces { list-style: none; margin: 0; padding: 0; font-size: 13px; }
   #ycs-wardrobes .ycs-outfit-pieces li { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  #ycs-wardrobes .ycs-outfit-pieces button { min-width: 38px; min-height: 38px; }
+  #ycs-wardrobes .ycs-outfit-pieces button { min-width: 36px; min-height: 28px; padding-block: 2px; }
+  @media (pointer: coarse) { #ycs-wardrobes .ycs-outfit-pieces button { min-width: 44px; min-height: 36px; } }
   #ycs-wardrobes .ycs-outfit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
   #ycs-wardrobes .ycs-outfit-actions .ycs-wardrobes__button:first-child { background: var(--my-ycs-violet, #5c31bd); border-color: transparent; }
   #ycs-wardrobes .ycs-outfit-actions button:disabled { opacity: .5; cursor: default; }
@@ -987,7 +988,7 @@
             <div><button type="button" data-edit-item>Edit Item</button><button type="button" data-delete-item>Delete Item</button></div>
           </details>
           <button type="button" class="ycs-wardrobe-card__garment" data-ycs-add-to-outfit aria-label="${name}" aria-pressed="${selected}">
-            ${renderGarment(item)}
+            ${renderGarment(item, { fitted: true })}
             ${selected ? '<span class="ycs-garment-check" aria-hidden="true">✓</span>' : ''}
             <span class="ycs-wardrobe-card__name">${name}</span>
             ${itemColorSummary(item)}
@@ -1053,13 +1054,13 @@
           ${saved ? `<strong>${escapeHtml(saved.name)}</strong><span>${outfitIsDirty() ? 'Unsaved changes' : 'Saved outfit'}</span>` : ''}
           ${items.length ? renderOutfitComposition(items, renderGarment) : '<p class="ycs-outfit-panel__empty">Select pieces from your wardrobe to see how they look together.</p>'}
           ${outfitColorMarkup(items)}
-          ${items.length ? `<strong>${items.length} ${items.length === 1 ? 'piece' : 'pieces'}</strong><ul class="ycs-outfit-pieces">${items.map((item) =>
-            `<li><span>${escapeHtml(item.description)}</span><button type="button" class="ycs-outfit-panel__clear" data-remove-outfit="${outfitSlot(item)}" aria-label="Remove ${escapeHtml(item.description)} from outfit">×</button></li>`).join('')}</ul>` : ''}
           <div class="ycs-outfit-actions">
             <button type="button" class="ycs-wardrobes__button" data-outfit-action="${saved ? 'updateOutfit' : 'createOutfit'}" ${items.length ? '' : 'disabled'}>${saved ? 'Save Changes' : 'Save Outfit'}</button>
             ${saved ? `<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-outfit-action="createOutfit" ${items.length ? '' : 'disabled'}>Save as New Outfit</button>
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-exit-outfit>Exit Editing</button>` : ''}
           </div>
+          ${items.length ? `<strong>${items.length} ${items.length === 1 ? 'piece' : 'pieces'}</strong><ul class="ycs-outfit-pieces">${items.map((item) =>
+            `<li><span>${escapeHtml(item.description)}</span><button type="button" class="ycs-outfit-panel__clear" data-remove-outfit="${outfitSlot(item)}" aria-label="Remove ${escapeHtml(item.description)} from outfit">×</button></li>`).join('')}</ul>` : ''}
         </aside>`;
     }
 

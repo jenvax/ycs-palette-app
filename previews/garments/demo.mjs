@@ -11,6 +11,7 @@ const piece = (id, garmentStyle, description, names, pattern = "solid", patternS
 });
 const items = [
   piece("sweater", "sweater", "Ivory and teal knit", ["Ivory","Teal"], "horizontal-stripes"),
+  piece("v-knit", "v-neck-sweater", "Coral V-neck knit", ["Coral"]),
   piece("tee", "v-neck-t-shirt", "Coral V-neck tee", ["Coral"]),
   piece("shirt", "button-down", "Fine striped shirt", ["White","Navy"], "vertical-stripes", "small"),
   piece("blouse", "blouse", "Abstract silk blouse", ["Ivory","Burgundy","Blush"], "abstract-print", "small"),
@@ -25,6 +26,7 @@ const items = [
   piece("blazer", "blazer", "Olive checked blazer", ["Olive","Chocolate","Camel"], "checks", "small"),
   piece("coat", "coat", "Long chocolate coat", ["Chocolate"]),
   piece("denim", "denim-jacket", "Dark denim jacket", ["Denim"]),
+  piece("leather", "leather-jacket", "Chocolate leather jacket", ["Chocolate"]),
   piece("trench", "trench-coat", "Camel trench", ["Camel"]),
   piece("cardigan", "cardigan", "Blush cardigan", ["Blush"]),
   piece("wrap", "wrap-dress", "Teal wrap dress", ["Teal"]),
@@ -41,12 +43,12 @@ const items = [
   piece("belt", "belt", "Chocolate belt", ["Chocolate"])
 ];
 const outfits = [
-  ["Coastal Tailoring", "sweater", "trouser", "boots"],
-  ["Market Morning", "tee", "skirt", "sneakers"],
+  ["Coastal Tailoring", "v-knit", "trouser", "leather", "boots"],
+  ["Market Morning", "tee", "jeans", "sneakers"],
   ["Gallery Opening", "wrap", "pumps", "bag"],
-  ["Studio Meeting", "shirt", "tailored", "blazer", "flats", "tote"],
-  ["Cold Weather Walk", "sweater", "jeans", "coat", "tall", "scarf", "belt", "bag"],
-  ["Summer Dinner", "maxi", "flats", "tote"]
+  ["Studio Meeting", "blouse", "skirt", "cardigan", "flats"],
+  ["Cold Weather Walk", "sweater", "jeans", "coat", "tall", "scarf"],
+  ["Summer Dinner", "shirt", "tailored", "bag", "belt"]
 ].map(([name, ...itemIds], index) => ({ id: `look-${index + 1}`, name, itemIds, notes: "" }));
 
 export const demoWardrobe = { id: "demo", name: "The City Capsule", items, outfits };
