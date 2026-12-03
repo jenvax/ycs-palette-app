@@ -54,7 +54,7 @@ test("styling board preserves garment aspect ratios and longer trouser and coat 
     { itemType: "bag" }
   ]);
   const bySlot = Object.fromEntries(layout.map((piece) => [piece.slot, piece]));
-  assert.ok(bySlot.bottom.artH > bySlot.top.artH * 1.35);
+  assert.ok(bySlot.bottom.artH > bySlot.top.artH * 1.5);
   assert.ok(bySlot.outer_layer.h > bySlot.top.h * 1.5);
   assert.ok(bySlot.shoe.shoeH < bySlot.bottom.h * .4);
   assert.ok(bySlot.shoe.w < bySlot.shoe.shoeW * 2);
