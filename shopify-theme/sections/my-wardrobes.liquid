@@ -27,6 +27,7 @@
         <h1 data-wardrobe-heading tabindex="-1">Wardrobe Builder</h1>
         <p class="ycs-wardrobes__intro" data-wardrobe-piece-count hidden></p>
         <p class="ycs-wardrobes__intro" data-wardrobe-intro>Build a wardrobe that works beautifully together.</p>
+        <p class="ycs-wardrobes__intro" data-guide-intro hidden><em>Learn how to combine your colors, build a versatile wardrobe and create more outfits with the clothes you already own.</em></p>
       </div>
       <button type="button" class="ycs-wardrobes__button" data-wardrobe-create data-ycs-wardrobe-action="create-wardrobe" hidden>+ Create Wardrobe</button>
       <label class="ycs-wardrobes__switcher" data-ycs-wardrobe-controls hidden>
@@ -1209,13 +1210,29 @@
 
     function renderGuide() {
       const modules = [
-        ['Start with your wardrobe colors', 'Choose two or three neutrals you already wear often. Add a few favorite colors that pair with those neutrals. Start with what you own before looking for gaps.'],
-        ['Build around pieces you love', 'Pick a favorite piece and try it with two different bottoms or layers. Notice which shoes and accessories work with both combinations. Assign versatile items to more than one wardrobe.'],
-        ['Create outfits for real life', 'Build combinations for the occasions you dress for most often. Save the ones you like, then try changing one piece or color for a different look.'],
-        ['Shop with your wish list', 'Mark a piece as a wish list item and use it in outfit experiments. Look for pieces that work with several combinations you already own.']
+        ['Build a Wardrobe for the Life You Live', 'Understand what you actually need from your wardrobe before making decisions about clothing and color.',
+          'Think through a typical week. Which activities take up most of your time, and when is getting dressed hardest? Add three pieces you actually reach for.', 'items', 'Open My Items'],
+        ['Create Your Wardrobe Color Palette', 'Develop a cohesive collection of colors that you enjoy wearing and that work well together.',
+          'Review your item swatches. Pick two neutrals you wear often and two colors you love with them. Filter by each color to see where it already shows up.', 'items', 'Review My Items'],
+        ['Color Combinations for Clothes', 'Learn how to confidently combine colors rather than relying on the same predictable combinations.',
+          'Start with one favorite color. Build one outfit with a neutral and another with a second color. Compare the swatches and save the pairing you would wear.', 'wardrobes', 'Open My Wardrobes'],
+        ['Create Outfits Using Outfit Formulas', 'Learn repeatable outfit structures that make getting dressed easier without making every outfit look the same.',
+          'Try a top, bottom, and finishing layer. Save the combination, then swap one piece to make a second version for a different occasion.', 'wardrobes', 'Build an Outfit'],
+        ['Working With Prints and Patterns', 'Learn how to incorporate patterned clothing into a cohesive wardrobe.',
+          'Choose one printed piece and identify a color in it. Pair it with a solid piece that repeats that color, then try a neutral instead.', 'wardrobes', 'Open My Wardrobes'],
+        ['How to Build a Capsule Wardrobe', 'Create a versatile collection of interchangeable clothing without following restrictive rules.',
+          'Pick a small group of pieces for one real need. Try each top with two bottoms and keep the combinations you would actually wear. There is no target size.', 'wardrobes', 'Open My Wardrobes'],
+        ['Create a Wardrobe for Every Part of Your Life', 'Learn how to create focused wardrobe collections for different needs without starting from scratch every time.',
+          'Create a wardrobe for a specific need, such as work or travel. Use Wardrobe Assignments to add pieces you already saved to the new collection.', 'wardrobes', 'Open My Wardrobes'],
+        ['Identify Wardrobe Gaps and Shop Intentionally', 'Make better purchasing decisions based on what your wardrobe actually needs.',
+          'Notice what is missing from an outfit you would like to wear. Add a wish list item and test it with pieces you own before you shop.', 'items', 'Open My Items'],
+        ['Make the Most of Your Wardrobe', 'Turn wardrobe planning into an enjoyable, ongoing habit.',
+          'Revisit a saved outfit you enjoyed wearing. Adapt it for a different season or activity by changing one layer, shoe, or accessory.', 'outfits', 'Open My Outfits']
       ];
-      return `<section aria-label="Wardrobe Guide modules">${modules.map(([title, copy], index) =>
-        `<details class="ycs-guide-module"${index === 0 ? ' open' : ''}><summary>${title}</summary><p>${copy}</p></details>`
+      return `<section aria-label="Wardrobe Guide modules">${modules.map(([title, copy, exercise, section, label], index) =>
+        `<details class="ycs-guide-module"${index === 0 ? ' open' : ''}><summary>Module ${index + 1}: ${title}</summary>
+          <p>${copy}</p><p><strong>Try it:</strong> ${exercise}</p>
+          <p><a href="${collectionLink(section)}" data-wardrobe-collection>${label}</a></p></details>`
       ).join('')}</section>`;
     }
 
@@ -1334,7 +1351,7 @@
     function render() {
       const wardrobe = activeWardrobe();
       const section = new URLSearchParams(location.search).get('collection');
-      const titles = { items: 'My Items', wardrobes: 'My Wardrobes', outfits: 'My Outfits', guide: 'Wardrobe Guide' };
+      const titles = { items: 'My Items', wardrobes: 'My Wardrobes', outfits: 'My Outfits', guide: 'How to Build a Color-Coordinated Wardrobe' };
 
       root.querySelector('[data-wardrobe-heading]').textContent = wardrobe ? wardrobe.name
         : Object.hasOwn(titles, section) ? titles[section] : 'Wardrobe Builder';
@@ -1361,6 +1378,7 @@
         else link.removeAttribute('aria-current');
       });
       root.querySelector('[data-wardrobe-intro]').hidden = Boolean(wardrobe) || Object.hasOwn(titles, section);
+      root.querySelector('[data-guide-intro]').hidden = Boolean(wardrobe) || section !== 'guide';
       root.querySelector('[data-wardrobe-create]').hidden = Boolean(wardrobe) || section !== 'wardrobes' || !state.wardrobes.length;
       controlsEl.hidden = !wardrobe;
       if (!wardrobe) {
