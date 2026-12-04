@@ -162,15 +162,23 @@ export function createWardrobeGuide({ admin, body, escape, wardrobeUrl, render, 
   function markup() {
     const params = new URLSearchParams(location.search);
     const { module, edit, lesson } = fields(params);
-    if (!catalog && !pending && !error) queueMicrotask(() => load(admin));
-    if (catalog && admin && params.has("manage")) return management();
+    if (!catalog && !pending && !error) queueMicrotask(() => load());
+    if (admin && params.has("manage")) {
+      if (catalog) return management();
+      return `<section class="ycs-guide-admin">
+        ${link({}, "&larr; Back to All Modules")}
+        <h2 data-guide-module-heading tabindex="-1">Manage Guide</h2>
+        ${error ? `<p role="alert">${escape(error)} <button type="button" data-guide-retry>Retry</button></p>`
+          : '<p role="status">Loading the guide editor...</p>'}
+      </section>`;
+    }
     if (catalog && admin && edit && (module || lesson)) {
       return editor(lesson ? catalog.find(({ id }) => id === lesson.moduleId) : module, lesson);
     }
     if (module) return reader(module, params);
     const modules = catalog || guideModules;
     return `${admin ? `<p>${link({ manage: "1" }, "Manage Guide")}</p>` : ""}
-      ${error ? `<p role="alert">${escape(error)} <button type="button" data-guide-seed>Retry</button></p>` : !catalog ? '<p role="status">Loading lessons...</p>' : ""}
+      ${error ? `<p role="alert">${escape(error)} <button type="button" data-guide-retry>Retry</button></p>` : !catalog ? '<p role="status">Loading lessons...</p>' : ""}
       <section class="ycs-wardrobe-collection ycs-guide-module-grid" aria-label="Wardrobe Guide modules">
       ${modules.map((entry) => {
         const published = (entry.lessons || []).filter(({ status, kind }) => status === "published" && kind !== "introduction").length;
@@ -234,6 +242,7 @@ export function createWardrobeGuide({ admin, body, escape, wardrobeUrl, render, 
     if (event.target.closest("[data-guide-format]")) event.preventDefault();
   });
   body.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-guide-retry]")) { load(); return; }
     if (event.target.closest("[data-guide-seed]")) { load(admin); return; }
     const form = event.target.closest("[data-guide-editor]");
     const button = event.target.closest("[data-guide-format], [data-guide-source], [data-guide-preview], [data-guide-video], [data-guide-mutate]");

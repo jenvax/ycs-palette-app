@@ -1,10 +1,10 @@
 # Wardrobe Guide editor
 
 In My YCS, open Wardrobe Builder > Wardrobe Guide > Manage Guide with a
-`YCS_ADMIN` account. Opening the guide as an administrator initializes the
-nine modules and 86 lesson records. **Seed Missing Lessons** can retry or
-fill missing entries. It does not modify existing lessons or restore deleted
-ones. Module 1 begins with its introduction and ends with the practical lesson.
+`YCS_ADMIN` account. The production guide contains nine modules and 86
+initial lesson records. **Seed Missing Lessons** fills missing entries without
+modifying existing lessons or restoring deleted ones. Module 1 begins with its
+introduction and ends with the practical lesson.
 
 Expand a module to edit its title and description, select a lesson, or add a
 new lesson. Edit the module and sort order on the lesson to move or reorder it.
