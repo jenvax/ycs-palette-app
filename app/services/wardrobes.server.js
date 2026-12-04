@@ -253,11 +253,33 @@ function serializeAppearance(body, itemType, colors, previous = {}) {
   const pattern = body.pattern ?? previous.pattern;
   const garmentStyle = resolveGarmentStyle(itemType, body.garmentStyle ?? previous.garmentStyle).id;
   return JSON.stringify({
+    ...(Array.isArray(previous.wardrobeIds) ? { wardrobeIds: previous.wardrobeIds } : {}),
+    ...(previous.wardrobeOrder ? { wardrobeOrder: previous.wardrobeOrder } : {}),
+    wishlist: (body.wishlist ?? previous.wishlist) === true,
+    notes: String(body.notes ?? previous.notes ?? "").trim().slice(0, 1000),
     colors,
     garmentStyle,
     patternScale: resolvePatternScale(body.patternScale ?? previous.patternScale),
     pattern: Object.hasOwn(garmentPatterns, pattern) ? pattern : colors.length > 1 ? "color-block" : "solid"
   });
+}
+
+function itemWardrobeIds(fields) {
+  const ids = parseAppearance(fields.ColorsJson).wardrobeIds;
+  return Array.isArray(ids) ? ids : [String(fields.WardrobeId || "")].filter(Boolean);
+}
+
+async function setItemWardrobes(record, wardrobeIds) {
+  await airtableRequest({ method: "PATCH", recordId: record.id, fields: {
+    WardrobeId: wardrobeIds[0],
+    ColorsJson: JSON.stringify({ ...parseAppearance(record.fields.ColorsJson), wardrobeIds })
+  } });
+}
+
+async function removeItemAssignment(record, wardrobeId) {
+  const remaining = itemWardrobeIds(record.fields).filter((id) => id !== wardrobeId);
+  if (remaining.length) await setItemWardrobes(record, remaining);
+  else await airtableRequest({ method: "DELETE", recordId: record.id });
 }
 
 function itemFromRecord(record) {
@@ -269,6 +291,8 @@ function itemFromRecord(record) {
     id: String(fields.ItemId || record.id),
     airtableRecordId: record.id,
     description: String(fields.Description || ""),
+    wishlist: appearance.wishlist === true,
+    notes: typeof appearance.notes === "string" ? appearance.notes : "",
     itemType,
     colors: appearance.colors,
     garmentStyle: resolveGarmentStyle(itemType, appearance.garmentStyle).id,
@@ -276,7 +300,8 @@ function itemFromRecord(record) {
     pattern: Object.hasOwn(garmentPatterns, appearance.pattern) ? appearance.pattern
       : appearance.colors.length > 1 ? "color-block" : "solid",
     displayOrder: Number.isFinite(displayOrder) ? displayOrder : null,
-    wardrobeIds: [String(fields.WardrobeId || "")].filter(Boolean),
+    wardrobeOrder: appearance.wardrobeOrder,
+    wardrobeIds: itemWardrobeIds(fields),
     createdAt: String(fields.CreatedAt || record.createdTime || ""),
     updatedAt: String(fields.UpdatedAt || record.createdTime || "")
   };
@@ -303,6 +328,7 @@ function wardrobeFromRecord(record, items, outfitRecords = []) {
   const wardrobeId = String(fields.WardrobeId || record.id);
   const wardrobeItems = items
     .filter((item) => item.wardrobeIds.includes(wardrobeId))
+    .map(({ wardrobeOrder, ...item }) => ({ ...item, displayOrder: wardrobeOrder?.[wardrobeId] ?? item.displayOrder }))
     .sort((a, b) => {
       const orderA = Number.isFinite(a.displayOrder) ? a.displayOrder : Number.MAX_SAFE_INTEGER;
       const orderB = Number.isFinite(b.displayOrder) ? b.displayOrder : Number.MAX_SAFE_INTEGER;
@@ -365,16 +391,17 @@ async function requireOwnedWardrobe(ownerCustomerId, wardrobeId) {
 
 async function requireOwnedItem(ownerCustomerId, wardrobeId, itemId) {
   const records = await withWardrobeTableSetup(() => fetchAllAirtableRecords({
-    formula: `AND({RecordType}="item",{OwnerCustomerId}="${escapeFormulaValue(ownerCustomerId)}",{WardrobeId}="${escapeFormulaValue(wardrobeId)}",{ItemId}="${escapeFormulaValue(itemId)}")`
+    formula: `AND({RecordType}="item",{OwnerCustomerId}="${escapeFormulaValue(ownerCustomerId)}",{ItemId}="${escapeFormulaValue(itemId)}")`
   }));
 
-  if (!records[0]) {
+  const item = records.find(({ fields }) => String(fields.ItemId) === itemId && itemWardrobeIds(fields).includes(wardrobeId));
+  if (!item) {
     const error = new Error("Wardrobe item not found");
     error.status = 404;
     throw error;
   }
 
-  return records[0];
+  return item;
 }
 
 async function readWardrobe(ownerCustomerId, wardrobeId) {
@@ -393,9 +420,8 @@ const outfitActions = new Set(["createOutfit", "updateOutfit", "renameOutfit", "
 
 async function saveOutfit(ownerCustomerId, action, body) {
   const wardrobeId = cleanString(body.wardrobeId);
-  const records = await withWardrobeTableSetup(() => fetchAllAirtableRecords({
-    formula: `AND({OwnerCustomerId}="${escapeFormulaValue(ownerCustomerId)}",{WardrobeId}="${escapeFormulaValue(wardrobeId)}")`
-  }));
+  const ownerRecords = await getOwnerRecords(ownerCustomerId);
+  const records = ownerRecords.filter(({ fields }) => fields.WardrobeId === wardrobeId);
   if (!records.some((record) => record.fields?.RecordType === "wardrobe")) {
     throw Object.assign(new Error("Wardrobe not found"), { status: 404 });
   }
@@ -413,7 +439,9 @@ async function saveOutfit(ownerCustomerId, action, body) {
   if (!name || name.length > 100 || notes.length > 1000) {
     throw Object.assign(new Error("Enter an outfit name up to 100 characters and notes up to 1,000 characters."), { status: 400 });
   }
-  const validIds = new Set(records.filter((record) => record.fields?.RecordType === "item").map((record) => record.fields.ItemId));
+  const validIds = new Set(ownerRecords
+    .filter(({ fields }) => fields.RecordType === "item" && itemWardrobeIds(fields).includes(wardrobeId))
+    .map(({ fields }) => fields.ItemId));
   const now = new Date().toISOString();
   const fields = { Description: name, UpdatedAt: now };
   if (action !== "renameOutfit") {
@@ -496,10 +524,13 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const records = await getOwnerRecords(ownerCustomerId);
       const recordsToDelete = records.filter((record) => {
         const fields = record.fields || {};
-        return fields.WardrobeId === wardrobeId && ["outfit", "item"].includes(fields.RecordType);
+        return fields.RecordType === "item" ? itemWardrobeIds(fields).includes(wardrobeId)
+          : fields.RecordType === "outfit" && fields.WardrobeId === wardrobeId;
       });
 
-      await Promise.all(recordsToDelete.map((record) => airtableRequest({ method: "DELETE", recordId: record.id })));
+      await Promise.all(recordsToDelete.map((record) => record.fields.RecordType === "item"
+        ? removeItemAssignment(record, wardrobeId)
+        : airtableRequest({ method: "DELETE", recordId: record.id })));
       await airtableRequest({ method: "DELETE", recordId: wardrobe.id });
 
       return Response.json({ success: true }, { headers: responseHeaders });
@@ -547,6 +578,16 @@ export async function wardrobeResponse(request, ownerCustomerId) {
         { item: itemFromRecord(itemRecord), wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) },
         { headers: responseHeaders }
       );
+    }
+
+    if (actionName === "assignItem") {
+      const wardrobeId = cleanString(body.wardrobeId);
+      const targetWardrobeId = cleanString(body.targetWardrobeId);
+      const item = await requireOwnedItem(ownerCustomerId, wardrobeId, cleanString(body.itemId));
+      await requireOwnedWardrobe(ownerCustomerId, targetWardrobeId);
+      const ids = itemWardrobeIds(item.fields);
+      if (!ids.includes(targetWardrobeId)) await setItemWardrobes(item, [...ids, targetWardrobeId]);
+      return Response.json({ wardrobe: await readWardrobe(ownerCustomerId, targetWardrobeId) }, { headers: responseHeaders });
     }
 
     if (actionName === "updateItem") {
@@ -604,7 +645,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const records = await getOwnerRecords(ownerCustomerId);
       const wardrobeItemRecords = records.filter((record) => {
         const fields = record.fields || {};
-        return fields.RecordType === "item" && fields.WardrobeId === wardrobeId;
+        return fields.RecordType === "item" && itemWardrobeIds(fields).includes(wardrobeId);
       });
       const recordByItemId = new Map(wardrobeItemRecords.map((record) => [String(record.fields?.ItemId || record.id), record]));
 
@@ -613,15 +654,21 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       }
 
       const now = new Date().toISOString();
-      await Promise.all(cleanedItems.map((entry) => airtableRequest({
-        method: "PATCH",
-        recordId: recordByItemId.get(entry.itemId).id,
-        fields: {
-          ItemType: entry.itemType,
-          [DISPLAY_ORDER_FIELD]: entry.displayOrder,
-          UpdatedAt: now
-        }
-      })));
+      await Promise.all(cleanedItems.map((entry) => {
+        const record = recordByItemId.get(entry.itemId);
+        const appearance = parseAppearance(record.fields.ColorsJson);
+        return airtableRequest({
+          method: "PATCH",
+          recordId: record.id,
+          fields: {
+            ItemType: entry.itemType,
+            ColorsJson: JSON.stringify({ ...appearance, wardrobeOrder: {
+              ...appearance.wardrobeOrder, [wardrobeId]: entry.displayOrder
+            } }),
+            UpdatedAt: now
+          }
+        });
+      }));
       await airtableRequest({
         method: "PATCH",
         recordId: wardrobe.id,
@@ -639,7 +686,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
 
       await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       const item = await requireOwnedItem(ownerCustomerId, wardrobeId, itemId);
-      await airtableRequest({ method: "DELETE", recordId: item.id });
+      await removeItemAssignment(item, wardrobeId);
 
       return Response.json({ success: true, wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: responseHeaders });
     }

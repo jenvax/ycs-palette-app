@@ -719,6 +719,9 @@
 
 <style>
   #ycs-wardrobes [hidden], #ycs-wardrobes dialog:not([open]) { display: none !important; }
+  #ycs-wardrobes .ycs-wardrobe-wishlist { display: flex; align-items: center; gap: 8px; }
+  #ycs-wardrobes .ycs-wardrobe-wishlist input { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; }
+  #ycs-wardrobes .ycs-wardrobe-card__wishlist { display: block; color: #592eb3; font-size: 11px; }
   #ycs-wardrobes dialog[open] { margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; border: 0; background: transparent; }
   #ycs-wardrobes .ycs-wardrobes__switcher { display: grid; gap: 4px; width: 180px; max-width: 100%; align-self: start; font-size: 11px; font-weight: 600; }
   #ycs-wardrobes .ycs-wardrobes__switcher select { width: 100%; min-height: 40px; border: 1px solid #ddd3c8; border-radius: 8px; background-color: #fff; color: #2f2a25; font-size: 13px; font-weight: 600; }
@@ -918,12 +921,15 @@
         .replace(/'/g, '&#39;');
     }
 
+    let statusTimer;
     function setStatus(message, isError) {
+      window.clearTimeout(statusTimer);
       statusEl.hidden = !message;
       statusEl.textContent = message || '';
       statusEl.style.borderColor = isError ? '#f2c8d3' : '#cfe3d4';
       statusEl.style.background = isError ? '#fff5f7' : '#f7fff9';
       statusEl.style.color = isError ? '#bd3155' : '#3f6f4d';
+      if (message && !isError && message !== 'Loading wardrobes...') statusTimer = window.setTimeout(() => setStatus('', false), 3000);
     }
 
     function activeWardrobe() {
@@ -1001,12 +1007,12 @@
           </span>
           <details class="ycs-wardrobe-menu ycs-wardrobe-card__menu">
             <summary aria-label="Manage ${name}">⋯</summary>
-            <div><button type="button" data-edit-item>Edit Item</button><button type="button" data-delete-item>Delete Item</button></div>
+            <div><button type="button" data-edit-item>Edit Item</button>${state.wardrobes.length > 1 ? '<button type="button" data-copy-item>Wardrobe Assignments</button>' : ''}<button type="button" data-delete-item>Remove from Wardrobe</button></div>
           </details>
           <button type="button" class="ycs-wardrobe-card__garment" data-ycs-add-to-outfit aria-label="${name}" aria-pressed="${selected}">
             ${renderGarment(item, { fitted: true })}
             ${selected ? '<span class="ycs-garment-check" aria-hidden="true">✓</span>' : ''}
-            <span class="ycs-wardrobe-card__name">${name}</span>
+            <span class="ycs-wardrobe-card__name">${name}${item.wishlist ? '<small class="ycs-wardrobe-card__wishlist">Wish List</small>' : ''}</span>
             ${itemColorSummary(item)}
           </button>
         </div>`;
@@ -1267,12 +1273,15 @@
 
     async function refreshAfter(updated, message) {
       if (updated?.id && Array.isArray(updated.items) && Array.isArray(updated.outfits)) {
-        state.wardrobes = state.wardrobes.map((wardrobe) => wardrobe.id === updated.id ? updated : wardrobe)
+        const savedItems = new Map(updated.items.map((item) => [item.id, item]));
+        state.wardrobes = state.wardrobes.map((wardrobe) => wardrobe.id === updated.id ? updated : {
+          ...wardrobe, items: wardrobe.items.map((item) => savedItems.has(item.id)
+            ? { ...savedItems.get(item.id), displayOrder: item.displayOrder } : item)
+        })
           .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
         render();
       } else if (!await loadWardrobes()) return;
       setStatus(message, false);
-      window.setTimeout(() => setStatus('', false), 1800);
     }
 
     function modalMessage(message) {
@@ -1437,6 +1446,10 @@
           <label>Item Name
             <input name="description" value="${escapeHtml(item?.description || '')}" placeholder="e.g. Striped sweater" required>
           </label>
+          <label class="ycs-wardrobe-wishlist">
+            <input type="checkbox" name="wishlist"${item?.wishlist ? ' checked' : ''}> Wish List item
+          </label>
+          <label>Notes (optional)<textarea name="notes" maxlength="1000" rows="3">${escapeHtml(item?.notes || '')}</textarea></label>
           <div class="ycs-wardrobes-form__actions">
             ${isNew ? '' : '<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--danger" data-ycs-remove-from-wardrobe>Remove from Wardrobe</button>'}
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
@@ -1644,6 +1657,28 @@
       }
 
       const card = event.target.closest('[data-ycs-item-id]');
+      if (card && event.target.closest('[data-copy-item]')) {
+        const wardrobe = activeWardrobe();
+        const item = wardrobe?.items.find((entry) => entry.id === card.dataset.ycsItemId);
+        if (!item) return;
+        const assigned = state.wardrobes.filter((entry) => entry.items.some((piece) => piece.id === item.id));
+        const targets = state.wardrobes.filter((entry) => !assigned.includes(entry));
+        state.editingItem = item;
+        modalTitleEl.textContent = 'Wardrobe Assignments';
+        modalBodyEl.innerHTML = `<form class="ycs-wardrobes-form" data-copy-item-form>
+          <p><strong>Assigned to:</strong> ${assigned.map((entry) => escapeHtml(entry.name)).join(', ')}</p>
+          ${targets.length ? `<label>Add to wardrobe<select name="wardrobeId" required>
+            ${targets.map((entry) => `<option value="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</option>`).join('')}
+          </select></label>` : ''}
+          <div class="ycs-wardrobes-form__actions">
+            <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
+            ${targets.length ? '<button type="submit" class="ycs-wardrobes__button">Assign Item</button>' : ''}
+          </div>
+          <p data-copy-progress role="status"></p>
+        </form>`;
+        showModal();
+        return;
+      }
       if (card && event.target.closest('[data-delete-item]')) {
         const wardrobe = activeWardrobe();
         const item = wardrobe?.items.find((entry) => entry.id === card.dataset.ycsItemId);
@@ -1821,7 +1856,7 @@
       const consequence = affected
         ? ` This piece will also be removed from ${affected} saved ${affected === 1 ? 'outfit' : 'outfits'}. The outfits and their remaining pieces will stay saved.`
         : '';
-      if (!window.confirm(`Delete "${item.description}" from this wardrobe?${consequence}`)) return;
+      if (!window.confirm(`Remove "${item.description}" from this wardrobe?${consequence}`)) return;
       try {
         const result = await apiPost({ action: 'removeFromWardrobe', wardrobeId: wardrobe.id, itemId: item.id });
         const slot = outfitSlot(item);
@@ -1952,6 +1987,31 @@
     }
 
     modalEl.addEventListener('submit', async function (event) {
+      const copyForm = event.target.closest('[data-copy-item-form]');
+      if (copyForm) {
+        event.preventDefault();
+        const submit = copyForm.querySelector('[type="submit"]');
+        if (submit.disabled || !state.editingItem) return;
+        const itemId = state.editingItem.id;
+        const progress = copyForm.querySelector('[data-copy-progress]');
+        submit.disabled = true;
+        submit.textContent = 'Assigning...';
+        progress.textContent = 'Assigning item...';
+        modalMessage('');
+        try {
+          const result = await apiPost({ action: 'assignItem', wardrobeId: activeWardrobe().id,
+            itemId, targetWardrobeId: copyForm.elements.wardrobeId.value });
+          closeAfterSave();
+          await refreshAfter(result.wardrobe, 'Item assigned.');
+        } catch (error) {
+          modalMessage(error.message || 'Could not assign item.');
+        } finally {
+          submit.disabled = false;
+          submit.textContent = 'Assign Item';
+          progress.textContent = '';
+        }
+        return;
+      }
       const outfitForm = event.target.closest('[data-save-outfit-form]');
       if (outfitForm) {
         event.preventDefault();
@@ -2015,6 +2075,8 @@
           action: isCreate ? 'createItem' : 'updateItem',
           wardrobeId: wardrobe.id,
           description: form.elements.description.value,
+          wishlist: form.elements.wishlist.checked,
+          notes: form.elements.notes.value,
           itemType: form.elements.itemType.value,
           colors: state.editingColors,
           garmentStyle: state.garmentStyle,

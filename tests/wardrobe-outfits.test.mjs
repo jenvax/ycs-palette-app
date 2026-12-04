@@ -82,7 +82,7 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
   assert.equal((await send("createOutfit", { name: "Wrong", itemIds: ["top"] }, "other")).status, 404);
   reads.length = 0;
   const original = (await (await send("createOutfit", { name: "Friday", notes: "Work", itemIds: ["top", "bottom", "top"] })).json()).outfit;
-  assert.deepEqual(reads, ['AND({OwnerCustomerId}="admin",{WardrobeId}="winter")']);
+  assert.deepEqual(reads, ['{OwnerCustomerId}="admin"']);
   assert.deepEqual(original.itemIds, ["top", "bottom"]);
   assert.equal((await get()).outfits[0].id, original.id);
   assert.equal((await send("updateOutfit", { wardrobeId: "summer", outfitId: original.id, name: "Wrong", itemIds: ["summer-item"] })).status, 404);
