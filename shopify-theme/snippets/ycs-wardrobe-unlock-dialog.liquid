@@ -1,0 +1,16 @@
+<dialog id="ycs-wardrobe-unlock" aria-labelledby="ycs-wardrobe-unlock-title">
+  <h2 id="ycs-wardrobe-unlock-title">Unlock Wardrobe Builder</h2>
+  <p>Unlock Wardrobe Builder for $19.97 to save items using colors from your digital palette.</p>
+  {% assign wardrobe_product = all_products['wardrobe-builder'] %}
+  {% if wardrobe_product != blank %}
+    <a class="ycs-color-combos-btn" href="{{ wardrobe_product.url }}">Unlock for $19.97</a>
+  {% endif %}
+  <form method="dialog">
+    <button type="submit" class="ycs-combo-drawer__close-btn">Close</button>
+  </form>
+</dialog>
+<style>
+  #ycs-wardrobe-unlock { width: min(420px, calc(100% - 32px)); padding: 24px; border: 1px solid #e7e3f0; border-radius: 8px; background: #fff; color: #12253f; }
+  #ycs-wardrobe-unlock::backdrop { background: #12253f66; }
+  #ycs-wardrobe-unlock form { margin-top: 12px; }
+</style>

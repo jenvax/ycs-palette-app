@@ -67,39 +67,6 @@
   {% assign has_draping_studio_access = true %}
 {% endif %}
 
-{% assign is_forced_sample_trial = false %}
-
-{% capture ycs_header_content %}{{ content_for_header }}{% endcapture %}
-{% assign ycs_page_url = ycs_header_content
-  | split: '"pageurl":"'
-  | last
-  | split: '"'
-  | first
-  | replace: '\/', '/'
-  | replace: '\\u0026', '&'
-  | replace: '%3F', '?'
-  | replace: '%3D', '='
-%}
-
-{% assign is_sample_user = false %}
-{% if has_draping_studio_access == false %}
-  {% if palette_access_string contains ',SAMPLE,' or ycs_page_url contains 'trial=sample' %}
-    {% assign is_sample_user = true %}
-  {% endif %}
-{% endif %}
-
-
-
-{% assign real_palette_codes = 'CWL,CWM,CWD,CCL,CCM,CCD,SWL,SWM,SWD,SCL,SCM,SCD,LO,MO,DO,CWLG,CWMG,CWDG,SWLG,SWMG,SWDG' | split: ',' %}
-
-{% assign has_real_palette = false %}
-{% for code in real_palette_codes %}
-  {% assign palette_token = ',' | append: code | append: ',' %}
-  {% if palette_access_string contains palette_token %}
-    {% assign has_real_palette = true %}
-    {% break %}
-  {% endif %}
-{% endfor %}
 
 <div
   class="ycs-drape-app{% if is_my_ycs_draping_page %} ycs-drape-app--my-ycs{% endif %}"
@@ -108,7 +75,7 @@
   data-has-draping-studio="{% if has_draping_studio_access %}true{% else %}false{% endif %}"
 data-has-draping-studio-starter="{% if has_draping_studio_starter %}true{% else %}false{% endif %}"
 data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% endif %}"
-  data-is-sample-user="{% if is_sample_user %}true{% else %}false{% endif %}"
+  data-is-sample-user="false"
   data-customer-id="{{ customer.id }}"
   data-customer-first-name="{{ customer.first_name | escape }}"
   data-palette-access="{{ palette_access_string }}"
@@ -122,7 +89,7 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
       <a href="{{ routes.account_login_url }}">Sign In</a>
     </div>
 
-  {% elsif is_style_masters == false and has_draping_studio_access == false and is_sample_user == false and is_admin != true and is_ycspro != true and is_trade_sept_cohort != true and is_guided_tool != true %}
+  {% elsif has_draping_studio_access == false %}
     <div class="ycs-drape-upsell ycs-drape-upsell--hero">
       <div class="ycs-drape-upsell-grid">
         <div class="ycs-drape-upsell-media">
@@ -134,14 +101,14 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
         </div>
 
         <div class="ycs-drape-upsell-content">
-          <p class="ycs-drape-upsell-kicker">Included with Style Masters</p>
+          <p class="ycs-drape-upsell-kicker">Photo Draping Studio</p>
 
           <h1 class="ycs-drape-upsell-title">
             See Your Colors<br>Near Your Face
           </h1>
 
           <p class="ycs-drape-upsell-headline">
-            Upload your photo and instantly test your best colors—before you buy or get dressed.
+            Unlock Draping Studio to try the colors from your purchased digital palette on your photo.
           </p>
 
           <ul class="ycs-drape-upsell-list">
@@ -150,8 +117,8 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
             <li><span class="check">✓</span> Get dressed faster with confidence</li>
           </ul>
 
-          <a href="/products/style-masters-magazine" class="ycs-drape-upsell-btn">
-            Unlock Photo Draping Studio
+          <a href="/products/photo-draping-studio" class="ycs-drape-upsell-btn">
+            Unlock Draping Studio for $10
           </a>
 
           <p class="ycs-drape-upsell-micro">
@@ -193,6 +160,7 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
           Upload a clear front-facing photo in natural light.
         </p>
       </div>
+
 
       <div class="ycs-drape-view-toggle" role="tablist" aria-label="Photo Draping Studio view">
         <button type="button" id="ycs-drape-view-single" class="ycs-drape-view-btn is-active">
@@ -782,6 +750,7 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
     background: #111;
     color: #fff;
   }
+
 
   .ycs-drape-header {
     margin-bottom: 12px;
@@ -1995,4 +1964,6 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
   }
 </style>
 
-{{ 'ycs-photo-draping.js' | asset_url | script_tag }}
+{% if customer and has_draping_studio_access %}
+  {{ 'ycs-photo-draping.js' | asset_url | script_tag }}
+{% endif %}

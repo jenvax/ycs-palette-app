@@ -170,13 +170,8 @@
   {% assign is_sample = true %}
 {% endif %}
 
-{% assign is_vip = false %}
-{% if palette_access_string contains ',VIP,' %}
-  {% assign is_vip = true %}
-{% endif %}
-
 {% assign has_paid_access = false %}
-{% if has_starter or has_full or is_vip or is_admin %}
+{% if has_starter or has_full %}
   {% assign has_paid_access = true %}
 {% endif %}
 {% unless has_color_analysis_tools_access %}
@@ -184,9 +179,9 @@
     id="ycs-open-photo-draping"
     class="ycs-open-photo-draping-btn"
     href="{% if has_paid_access %}
-  /pages/my-photos?mode=personal&palette={{ request.params.palette | default: section.settings.default_palette | escape }}
+  /pages/draping-studio?mode=personal&amp;palette={{ request.params.palette | default: section.settings.default_palette | url_encode }}
   {% else %}
-  /pages/my-photos?mode=personal&trial=sample&palette={{ request.params.palette | default: section.settings.default_palette | escape }}
+  /pages/draping-studio
 {% endif %}">
     Draping Studio
   </a>
@@ -977,9 +972,7 @@
     const paletteCode = isCustomPaletteCode ? rawPaletteCode : rawPaletteCode.toUpperCase();
     const hasPaidDrapingAccess =
     paletteAccessString.includes(',DRAPINGSTUDIOSTARTER,') ||
-    paletteAccessString.includes(',DRAPINGSTUDIO,') ||
-    paletteAccessString.includes(',VIP,') ||
-    paletteAccessString.includes(',YCS_ADMIN,');
+    paletteAccessString.includes(',DRAPINGSTUDIO,');
     const hasSampleTrialAccess =
       paletteCode === 'SAMPLE' &&
       isLoggedIn &&
@@ -988,10 +981,9 @@
     if (openPhotoDrapingEl) {
   if (hasPaidDrapingAccess) {
     openPhotoDrapingEl.href =
-      `/pages/my-photos?mode=personal&palette=${encodeURIComponent(paletteCode)}`;
+      `/pages/draping-studio?mode=personal&palette=${encodeURIComponent(paletteCode)}`;
   } else {
-    openPhotoDrapingEl.href =
-      `/pages/my-photos?mode=personal&trial=sample&palette=${encodeURIComponent(paletteCode)}`;
+    openPhotoDrapingEl.href = '/pages/draping-studio';
   }
 }
     const paletteToken = `,${paletteCode},`;

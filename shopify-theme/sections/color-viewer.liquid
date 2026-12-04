@@ -118,11 +118,10 @@
       </div>
 
       <div class="ycs-color-dock__actions">
-        {% if palette_access_string contains ',YCS_ADMIN,' %}
+        {% capture wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
         <button type="button" class="ycs-color-combos-btn" id="ycs-open-wardrobe">
-          Add to Wardrobe
+          Add a Wardrobe Item
         </button>
-        {% endif %}
         {% unless has_color_analysis_tools_access %}
           <button type="button" class="ycs-color-combos-btn" id="ycs-open-combos" style="display:none;">
             See Color Combos
@@ -135,8 +134,8 @@
     </div>
   </section>
 
-  {% if palette_access_string contains ',YCS_ADMIN,' %}
-  <section class="ycs-wardrobe-drawer" id="ycs-wardrobe-drawer" aria-hidden="true">
+  {% if wardrobe_access == 'true' %}
+  <section class="ycs-wardrobe-drawer" id="ycs-wardrobe-drawer" role="dialog" aria-modal="true" aria-labelledby="ycs-wardrobe-add-title" aria-hidden="true">
     <div class="ycs-wardrobe-drawer__scrim" id="ycs-wardrobe-drawer-scrim"></div>
     <div class="ycs-wardrobe-drawer__panel">
       <div class="ycs-combo-drawer__handle-wrap">
@@ -144,7 +143,7 @@
       </div>
       <div class="ycs-wardrobe-drawer__header">
         <div>
-          <h2 class="ycs-combo-drawer__title">Add to Wardrobe</h2>
+          <h2 class="ycs-combo-drawer__title" id="ycs-wardrobe-add-title">Add a Wardrobe Item</h2>
           <p class="ycs-combo-drawer__subtitle">Create a wardrobe item using this palette color.</p>
         </div>
         <button type="button" class="ycs-combo-drawer__close-btn" id="ycs-close-wardrobe-text">Close</button>
@@ -153,6 +152,8 @@
       <div class="ycs-wardrobe-drawer__body" id="ycs-wardrobe-body"></div>
     </div>
   </section>
+  {% else %}
+    {% render 'ycs-wardrobe-unlock-dialog' %}
   {% endif %}
 
   <section class="ycs-combo-drawer" id="ycs-combo-drawer" aria-hidden="true">
@@ -399,9 +400,7 @@
 
 const hasPaidDrapingAccess =
   paletteAccessString.includes(',DRAPINGSTUDIOSTARTER,') ||
-  paletteAccessString.includes(',DRAPINGSTUDIO,') ||
-  paletteAccessString.includes(',VIP,') ||
-  paletteAccessString.includes(',YCS_ADMIN,');
+  paletteAccessString.includes(',DRAPINGSTUDIO,');
     
     const isLoggedIn = !!customerId;
     const CUSTOMER_ID = customerId;
@@ -413,7 +412,9 @@ const hasPaidDrapingAccess =
 
     const openPhotoStudioBtn = document.getElementById('ycs-open-photo-studio');
     if (openPhotoStudioBtn) {
-  if (isStyleMasters) {
+  if (!hasPaidDrapingAccess) {
+    openPhotoStudioBtn.textContent = 'Unlock Draping Studio for $10';
+  } else if (isStyleMasters) {
     openPhotoStudioBtn.textContent = 'Try in Photo Draping Studio';
   } else {
     openPhotoStudioBtn.textContent = 'Try This on Your Face';
@@ -559,6 +560,7 @@ const hasPaidDrapingAccess =
           <div class="ycs-wardrobe-form__row">
             <label>Wardrobe
               <select name="wardrobeId">
+                <option value="">No wardrobe</option>
                 ${wardrobeOptions}
               </select>
             </label>
@@ -599,11 +601,15 @@ const hasPaidDrapingAccess =
     }
 
     async function openWardrobeDrawer() {
-      if (!wardrobeDrawer || !accessIsAdmin) return;
+      if (!wardrobeDrawer) {
+        document.getElementById('ycs-wardrobe-unlock')?.showModal();
+        return;
+      }
       wardrobeState.selectedColors = [];
       addWardrobeColor(currentWardrobeColor());
       wardrobeDrawer.classList.add('is-open');
       wardrobeDrawer.setAttribute('aria-hidden', 'false');
+      closeWardrobeTextBtn?.focus();
       document.body.style.overflow = 'hidden';
       setWardrobeStatus('Loading wardrobes...', false);
       try {
@@ -644,8 +650,6 @@ const hasPaidDrapingAccess =
         if (!createResponse.ok) throw new Error(createJson.error || 'Could not create wardrobe');
         wardrobeId = createJson.wardrobe?.id || wardrobeId;
       }
-
-      if (!wardrobeId) throw new Error('Choose or create a wardrobe');
 
       const response = await fetch(wardrobeApiBase, {
         method: 'POST',
@@ -1089,11 +1093,9 @@ if (favoriteBtn) {
   if (name) params.set('colorName', name);
   if (returnUrl) params.set('returnUrl', returnUrl);
 
-  const baseUrl = hasPaidDrapingAccess
-  ? '/pages/my-photos?mode=personal'
-  : '/pages/my-photos?mode=personal&trial=sample';
-
-photoStudioUrl = `${baseUrl}&${params.toString()}`;
+  photoStudioUrl = hasPaidDrapingAccess
+    ? `/pages/my-photos?mode=personal&${params.toString()}`
+    : '/products/photo-draping-studio';
 }
 
     function applyColor(pushUrl) {
@@ -1359,14 +1361,21 @@ photoStudioUrl = `${baseUrl}&${params.toString()}`;
         const form = event.target.closest('#ycs-wardrobe-form');
         if (!form) return;
         event.preventDefault();
+        const submit = form.querySelector('[type="submit"]');
+        if (submit.disabled) return;
+        submit.disabled = true;
+        submit.textContent = 'Adding...';
         setWardrobeStatus('Adding item...', false);
         try {
           await saveWardrobeItem(form);
-          setWardrobeStatus('Added to wardrobe.', false);
-          window.setTimeout(closeWardrobeDrawer, 550);
+          closeWardrobeDrawer();
+          openWardrobeBtn?.focus();
         } catch (error) {
           console.error(error);
           setWardrobeStatus(error.message || 'Could not add item.', true);
+        } finally {
+          submit.disabled = false;
+          submit.textContent = 'Add Item';
         }
       });
     }
