@@ -53,7 +53,7 @@ function airtableConfig() {
   };
 }
 
-async function airtableRequest({ method = "GET", tableName, recordId, searchParams, fields, records }) {
+async function airtableRequest({ method = "GET", tableName, recordId, searchParams, fields, records, performUpsert }) {
   const { baseId, token, tableName: defaultTableName } = airtableConfig();
   if (!baseId || !token) {
     throw new AirtableRequestError("Missing Airtable configuration", { status: 500 });
@@ -66,7 +66,7 @@ async function airtableRequest({ method = "GET", tableName, recordId, searchPara
     searchParams.forEach((value, key) => url.searchParams.set(key, value));
   }
 
-  const payload = fields ? { fields } : records ? { records } : null;
+  const payload = fields ? { fields } : records ? { records, ...(performUpsert ? { performUpsert } : {}) } : null;
   const response = await fetch(url.toString(), {
     method,
     headers: {
@@ -208,6 +208,21 @@ async function withWardrobeTableSetup(callback) {
     return callback();
   }
 }
+
+// Guide records share the wardrobe table but never a customer's record namespace.
+const GUIDE_OWNER = "wardrobe-guide-content";
+export const wardrobeGuideStore = {
+  list: () => getOwnerRecords(GUIDE_OWNER),
+  create: (records) => withWardrobeTableSetup(() => airtableRequest({
+    method: "POST", records: records.map((fields) => ({ fields: { ...fields, OwnerCustomerId: GUIDE_OWNER } }))
+  })),
+  seed: (records) => withWardrobeTableSetup(() => airtableRequest({
+    method: "PATCH",
+    performUpsert: { fieldsToMergeOn: ["OwnerCustomerId", "ItemId"] },
+    records: records.map((fields) => ({ fields: { ...fields, OwnerCustomerId: GUIDE_OWNER } }))
+  })),
+  update: (recordId, fields) => airtableRequest({ method: "PATCH", recordId, fields })
+};
 
 
 function cleanColors(colors) {

@@ -44,7 +44,6 @@
 
     <p class="ycs-wardrobes__status" data-ycs-wardrobe-status role="status">Loading wardrobes...</p>
     <div class="ycs-wardrobes__body" data-ycs-wardrobe-body></div>
-    {% render 'ycs-wardrobe-guide-content', guide_admin: guide_admin %}
 
     <dialog class="ycs-wardrobes-modal" data-ycs-wardrobe-modal aria-labelledby="ycs-wardrobe-modal-title">
       <div class="ycs-wardrobes-modal__backdrop" data-ycs-wardrobe-close></div>
@@ -767,7 +766,18 @@
   #ycs-wardrobes .ycs-library-outfit > .ycs-outfit-colors { padding: 0 8px 10px; }
   #ycs-wardrobes .ycs-guide-module-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #ycs-wardrobes .ycs-guide-module-grid article { box-shadow: 0 5px 16px #201c2d0c; }
-  #ycs-wardrobes .ycs-guide-module-grid article > a { display: flex; flex-direction: column; align-items: flex-start; height: 100%; padding: 18px; border-radius: 6px; }
+  #ycs-wardrobes .ycs-guide-module-grid .ycs-guide-card { display: flex; flex-direction: column; align-items: flex-start; height: 100%; padding: 18px; border-radius: 6px; }
+  #ycs-wardrobes .ycs-guide-admin { max-width: 940px; }
+  #ycs-wardrobes .ycs-guide-admin-module { border: 1px solid #e7e3f0; border-radius: 8px; padding: 12px; margin: 8px 0; }
+  #ycs-wardrobes .ycs-guide-admin-module summary { font-weight: 700; cursor: pointer; }
+  #ycs-wardrobes .ycs-guide-admin-module small { color: #505868; }
+  #ycs-wardrobes .ycs-guide-editor-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+  #ycs-wardrobes .ycs-guide-editor-body, #ycs-wardrobes [data-guide-editor] textarea { min-height: 320px; padding: 14px; border: 1px solid #ddd3c8; border-radius: 8px; background: #fff; }
+  #ycs-wardrobes .ycs-guide-toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
+  #ycs-wardrobes .ycs-guide-toolbar button { border: 1px solid #e7e3f0; border-radius: 6px; color: #592eb3; background: #f5f1fb; padding: 7px 10px; cursor: pointer; }
+  #ycs-wardrobes .ycs-guide-reading .ycs-guide-callout { background: #f5f1fb; border-radius: 8px; padding: 12px; }
+  #ycs-wardrobes .ycs-guide-reading .ycs-guide-swatch { display: inline-block; width: 22px; height: 22px; border: 1px solid #0003; border-radius: 50%; }
+  #ycs-wardrobes .ycs-guide-reading .ycs-guide-button { display: inline-block; padding: 8px 12px; border-radius: 6px; background: #592eb3; color: #fff; }
   #ycs-wardrobes .ycs-guide-module-grid h2 { color: #12253f; margin: 6px 0; font-size: 18px; }
   #ycs-wardrobes .ycs-guide-module-count { margin-top: auto; color: #505868; font-size: 12px; }
   #ycs-wardrobes .ycs-guide-link { color: #592eb3; font-weight: 600; }
@@ -975,7 +985,7 @@
   import { garmentPatterns, hasPatternScale, renderGarment, resolveGarmentStyle, resolvePatternScale, stylesForCategory,
     outfitSlot, renderOutfitComposition, buildOutfitPrompt, outfitPromptStyles, filterWardrobeItems, normalizeWardrobeHex as normalizeHex, orderWardrobeColors
   } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
-  import { guideModules, visibleGuideLessons } from {{ 'ycs-wardrobe-guide.js' | asset_url | json }};
+  import { createWardrobeGuide } from {{ 'ycs-wardrobe-guide-reader.js' | asset_url | json }};
 
   (function () {
     const root = document.getElementById('ycs-wardrobes');
@@ -1060,6 +1070,8 @@
       url.searchParams.delete('collection');
       url.searchParams.delete('module');
       url.searchParams.delete('lesson');
+      url.searchParams.delete('manage');
+      url.searchParams.delete('edit');
       url.searchParams.delete('item');
       url.searchParams.delete('outfit');
       if (id) url.searchParams.set('wardrobe', id);
@@ -1352,78 +1364,10 @@
         ${outfitColorMarkup(pieces)}${savedOutfitPromptButton(wardrobe, outfit, pieces)}</article>`;
     }
 
-    const guidePreview = root.dataset.guideAdmin === 'true';
-    const guideContent = new Map([...root.querySelectorAll('template[data-guide-lesson]')].map((template) => [
-      template.dataset.guideLesson,
-      { status: template.dataset.status, html: template.innerHTML, video: template.hasAttribute('data-video') }
-    ]));
-
-    function selectedGuideModule(query = new URLSearchParams(location.search)) {
-      return guideModules.find(({ id }) => id === query.get('module'));
-    }
-
-    function guideLink(module, lesson) {
-      const url = wardrobeUrl('');
-      url.searchParams.set('collection', 'guide');
-      url.searchParams.set('module', module.id);
-      if (lesson) url.searchParams.set('lesson', lesson.id);
-      return escapeHtml(url.href);
-    }
-
-    function renderGuide() {
-      const query = new URLSearchParams(location.search);
-      const module = selectedGuideModule(query);
-      if (!module) return `<section class="ycs-wardrobe-collection ycs-guide-module-grid" aria-label="Wardrobe Guide modules">
-        ${guideModules.map((entry) => {
-          const published = visibleGuideLessons(entry, guideContent).filter(({ kind }) => kind !== 'introduction').length;
-          return `<article class="ycs-wardrobe-summary"><a href="${guideLink(entry)}" data-wardrobe-collection>
-            <span class="ycs-guide-eyebrow">Module ${entry.id}</span><h2>${escapeHtml(entry.title)}</h2>
-            <p>${escapeHtml(entry.description)}</p><small>${published} published ${published === 1 ? 'lesson' : 'lessons'}</small>
-            <span class="ycs-guide-link">Open Module &rarr;</span>
-          </a></article>`;
-        }).join('')}</section>`;
-
-      const lessons = visibleGuideLessons(module, guideContent, guidePreview);
-      const active = lessons.find(({ id }) => id === query.get('lesson')) || lessons[0];
-      const header = `<header class="ycs-guide-module-header">
-        <a class="ycs-guide-link" href="${collectionLink('guide')}" data-wardrobe-collection>&larr; Back to All Modules</a>
-        <div class="ycs-guide-eyebrow">Module ${module.id}</div>
-        <h1 data-guide-module-heading tabindex="-1">${escapeHtml(module.title)}</h1><p>${escapeHtml(module.description)}</p>
-      </header>`;
-      if (!active) return header + '<p>No lessons have been published for this module yet.</p>';
-
-      const index = lessons.indexOf(active);
-      const previous = lessons[index - 1];
-      const next = lessons[index + 1];
-      const nextModule = next ? null : guideModules.slice(guideModules.indexOf(module) + 1)
-        .find((entry) => visibleGuideLessons(entry, guideContent).length);
-      const key = `${module.id}/${active.id}`;
-      const content = guideContent.get(key);
-      const kindLabel = ({ kind, number }) => kind === 'introduction' ? 'Introduction'
-        : kind === 'practice' ? 'Put It Into Practice' : `Lesson ${number}`;
-      const icon = (video) => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        ${video ? '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 5 4-5 4Z"/>'
-          : '<path d="M12 6C9 3 5 3 3 4v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-2-1-6-1-9 2v15"/>'}</svg>`;
-      return header + `<div class="ycs-guide-reader">
-        <details class="ycs-guide-lessons"${window.matchMedia('(min-width: 721px)').matches ? ' open' : ''}>
-          <summary>In this module</summary><nav aria-label="Module lessons"><ol>${lessons.map((lesson) =>
-            `<li><a href="${guideLink(module, lesson)}" data-wardrobe-collection ${lesson === active ? 'aria-current="page"' : ''}>
-              ${icon(guideContent.get(`${module.id}/${lesson.id}`)?.video)}
-              <span><small>${kindLabel(lesson)}</small><br>${escapeHtml(lesson.title)}</span>
-            </a></li>`).join('')}</ol></nav>
-        </details>
-        <article class="ycs-guide-reading rte">
-          <div class="ycs-guide-eyebrow">${kindLabel(active)}</div><h2 data-guide-lesson-heading tabindex="-1">${escapeHtml(active.title)}</h2>
-          ${content?.status === 'published' ? '' : '<p><strong>Draft preview</strong></p>'}
-          ${content?.html || (active.kind === 'practice' ? `<p>${escapeHtml(module.objective)}</p>` : '<p>Lesson content has not been supplied yet.</p>')}
-          ${previous || next || nextModule ? `<nav class="ycs-guide-lesson-nav" aria-label="Lesson navigation">
-            ${previous ? `<a href="${guideLink(module, previous)}" data-wardrobe-collection>&larr; Previous Lesson</a>` : ''}
-            ${next ? `<a href="${guideLink(module, next)}" data-wardrobe-collection>Next Lesson &rarr;</a>` : nextModule
-              ? `<a href="${guideLink(nextModule)}" data-wardrobe-collection>Next Module &rarr;</a>` : ''}
-          </nav>` : ''}
-        </article>
-      </div>`;
-    }
+    const guide = createWardrobeGuide({
+      admin: root.dataset.guideAdmin === 'true', body: bodyEl, escape: escapeHtml, wardrobeUrl, render,
+      renderOutfit: (pieces) => renderOutfitComposition(pieces, renderGarment, true)
+    });
 
     function renderOverview(itemCount, wardrobes, outfits) {
       const example = [
@@ -1470,7 +1414,7 @@
     }
 
     function renderCollection(section) {
-      if (section === 'guide') return renderGuide();
+      if (section === 'guide') return guide.markup();
       if (!wardrobesReady) return section === 'items' || section === 'outfits' ? '' : renderOverview(0, [], []);
       const wardrobes = state.wardrobes;
       const outfits = wardrobes.flatMap((wardrobe) => (wardrobe.outfits || []).map((outfit) => ({ wardrobe, outfit })));
@@ -1572,7 +1516,9 @@
       const section = new URLSearchParams(location.search).get('collection');
       if (!wardrobesReady && statusEl.textContent.startsWith('Loading ')) setStatus(loadingMessage(), false);
       root.toggleAttribute('data-guide-view', !wardrobe && section === 'guide');
-      root.querySelector('.ycs-wardrobes__header').hidden = !wardrobe && section === 'guide' && Boolean(selectedGuideModule());
+      const guideQuery = new URLSearchParams(location.search);
+      root.querySelector('.ycs-wardrobes__header').hidden = !wardrobe && section === 'guide' &&
+        (guideQuery.has('module') || guideQuery.has('edit'));
       const titles = { items: 'My Items', wardrobes: 'My Wardrobes', outfits: 'My Outfits', guide: 'How to Build a Color-Coordinated Wardrobe' };
 
       root.querySelector('[data-wardrobe-heading]').textContent = wardrobe ? wardrobe.name
@@ -1617,14 +1563,7 @@
       if (!wardrobe) {
         if (section !== 'wardrobes') {
           bodyEl.innerHTML = renderCollection(section);
-          if (section === 'guide') bodyEl.querySelectorAll('.ycs-guide-reading [data-guide-outfit]').forEach((example) => {
-            try {
-              const pieces = JSON.parse(example.dataset.guideOutfit);
-              if (Array.isArray(pieces)) example.innerHTML = renderOutfitComposition(pieces, renderGarment, true);
-            } catch {
-              // Keep the author-provided fallback for invalid illustration data.
-            }
-          });
+          if (section === 'guide') guide.hydrate();
           return;
         }
         if (!wardrobesReady) {
@@ -2189,6 +2128,7 @@
       const collection = event.target.closest('[data-wardrobe-collection]');
       if (collection && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
         event.preventDefault();
+        if (!guide.allowLeave()) return;
         if (activeWardrobe()) {
           if (!selectWardrobe('')) return;
           history.replaceState(null, '', collection.href);
@@ -2871,6 +2811,10 @@
       selectWardrobe(selectEl.value);
     });
     window.addEventListener('popstate', function () {
+      if (!guide.allowLeave()) {
+        history.pushState(null, '', guide.editorUrl());
+        return;
+      }
       const query = new URLSearchParams(location.search);
       const id = query.get('wardrobe') || '';
       if (id !== state.activeWardrobeId) {
@@ -2891,7 +2835,7 @@
       else render();
     });
     window.addEventListener('beforeunload', (event) => {
-      if (outfitIsDirty()) {
+      if (outfitIsDirty() || guide.isDirty()) {
         event.preventDefault();
         event.returnValue = '';
       }

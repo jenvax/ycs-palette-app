@@ -23,6 +23,7 @@ import { authenticate } from "../shopify.server";
 import crypto from "node:crypto";
 import { wardrobeResponse } from "../services/wardrobes.server.js";
 import { requireWardrobeBeta, wardrobePrivateHeaders } from "../services/wardrobe-beta.server.js";
+import { wardrobeGuideResponse } from "../services/wardrobe-guide.server.js";
 
 function normalizeField(value) {
   if (Array.isArray(value)) return value[0] || "";
@@ -475,6 +476,19 @@ async function handleWardrobes(request, url) {
       return Response.json({ error: "Not available" }, { status: error.status >= 400 ? error.status : 401, headers: wardrobePrivateHeaders });
     }
     return Response.json({ error: "Not available" }, { status: error.status || 500, headers: wardrobePrivateHeaders });
+  }
+}
+
+async function handleWardrobeGuide(request, url) {
+  try {
+    const actor = requireWardrobeBeta(await getSignedCustomerActor(request, url, "Please sign in to use Wardrobe Builder"));
+    const admin = actor.tags.some((tag) => String(tag).trim().toUpperCase() === "YCS_ADMIN");
+    return await wardrobeGuideResponse(request, { admin });
+  } catch (error) {
+    return Response.json({ error: "Wardrobe Guide access required." }, {
+      status: error instanceof Response ? (error.status >= 400 ? error.status : 401) : error.status || 500,
+      headers: wardrobePrivateHeaders
+    });
   }
 }
 
@@ -1466,6 +1480,7 @@ function clientPaletteAccessHtml(access, token, branding = {}) {
 
 export async function loader({ request }) {
   const url = new URL(request.url);
+  if (url.searchParams.get("action") === "wardrobeGuide") return handleWardrobeGuide(request, url);
   if (url.searchParams.get("action") === "wardrobes") return handleWardrobes(request, url);
   const rawPaletteCode = String(url.searchParams.get("palette") || "").trim();
   const paletteCode = isCustomPaletteCode(rawPaletteCode)
@@ -2303,6 +2318,7 @@ async function fetchMemberDrapingHistoryMap({ baseId, token }) {
 export async function action({ request }) {
   const url = new URL(request.url);
   const actionName = String(url.searchParams.get("action") || "").trim();
+  if (actionName === "wardrobeGuide") return handleWardrobeGuide(request, url);
   if (actionName === "wardrobes") return handleWardrobes(request, url);
 
   const AIRTABLE_TOKEN = process.env.AIRTABLE_TOKEN;
