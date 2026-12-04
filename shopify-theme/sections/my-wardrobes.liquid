@@ -1584,7 +1584,7 @@
           <div class="ycs-wardrobes-form__actions">
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
             <button type="submit" class="ycs-wardrobes__button${deleting ? ' ycs-wardrobes__button--danger' : ''}">${modalTitleEl.textContent}</button>
-          </div></form>`;
+          </div><p data-wardrobe-save-status role="status" hidden></p></form>`;
         showModal();
         return;
       }
@@ -1860,7 +1860,10 @@
       const response = await apiPost({ action: actions[operation], wardrobeId: id, name: form.elements.name?.value });
       if (operation === 'create-wardrobe') {
         state.wardrobes.push(response.wardrobe);
-        selectWardrobe(response.wardrobe.id);
+        closeAfterSave();
+        if (!selectWardrobe(response.wardrobe.id)) render();
+        setStatus('Wardrobe created.', false);
+        return;
       } else if (operation === 'delete-wardrobe') {
         state.wardrobes = state.wardrobes.filter((entry) => entry.id !== id);
         if (state.activeWardrobeId === id) {
@@ -1960,10 +1963,23 @@
         event.preventDefault();
         const submit = wardrobeForm.querySelector('[type="submit"]');
         if (submit.disabled) return;
+        const label = submit.textContent;
+        const progress = wardrobeForm.querySelector('[data-wardrobe-save-status]');
+        const verb = { 'create-wardrobe': 'Creating', 'delete-wardrobe': 'Deleting' }[wardrobeForm.dataset.operation] || 'Saving';
         submit.disabled = true;
+        submit.textContent = verb + '...';
+        progress.hidden = false;
+        progress.textContent = verb + ' wardrobe...';
+        modalMessage('');
         try { await saveWardrobeForm(wardrobeForm); }
         catch (error) { modalMessage(error.message || 'Could not update wardrobe.'); }
-        finally { submit.disabled = false; }
+        finally {
+          submit.disabled = false;
+          submit.textContent = label;
+          progress.textContent = '';
+          progress.hidden = true;
+          if (modalEl.open && wardrobeForm.isConnected) submit.focus();
+        }
         return;
       }
       const form = event.target.closest('[data-ycs-item-form]');
