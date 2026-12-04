@@ -142,9 +142,14 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
   assert.equal(item.colors[0].hex, "#00515B");
   assert.equal(item.colors[1].paletteColorId, "recColor");
   assert.equal((await save({ ...body, action: "updateItem", itemId: item.id, wardrobeId: "another" })).status, 404);
-  const assigned = await save({ action: "assignItem", itemId: item.id, wardrobeId: "own", targetWardrobeId: "second" });
+  const assignment = { ...body, action: "updateItem", itemId: item.id, description: "Shared sweater" };
+  assert.equal((await save({ ...assignment, addToWardrobeIds: ["second", "missing"] })).status, 404);
+  assert.equal(records.find(({ fields }) => fields.ItemId === item.id).fields.Description, item.description);
+  const assigned = await save({ ...assignment, addToWardrobeIds: ["second", "second"] });
   assert.equal(assigned.status, 200);
-  assert.equal((await assigned.json()).wardrobe.items[0].id, item.id);
+  const shared = (await assigned.json()).wardrobe.items.find(({ id }) => id === item.id);
+  assert.deepEqual(shared.wardrobeIds, ["own", "second"]);
+  assert.equal(shared.description, "Shared sweater");
   assert.equal(records.filter(({ fields }) => fields.ItemId === item.id).length, 1);
   const updated = await save({ ...body, action: "updateItem", wardrobeId: "second", itemId: item.id, itemType: "outer_layer", colors: [paletteColor] });
   assert.equal(updated.status, 200);

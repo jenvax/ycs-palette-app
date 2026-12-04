@@ -605,6 +605,12 @@ export async function wardrobeResponse(request, ownerCustomerId) {
 
       await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       const item = await requireOwnedItem(ownerCustomerId, wardrobeId, itemId);
+      const existingIds = itemWardrobeIds(item.fields);
+      const requestedIds = Array.isArray(body.addToWardrobeIds) ? body.addToWardrobeIds : [];
+      const addedIds = [...new Set(requestedIds.map(cleanString))].filter((id) => id && !existingIds.includes(id));
+      await Promise.all(addedIds.map((id) => requireOwnedWardrobe(ownerCustomerId, id)));
+      const appearance = parseAppearance(item.fields?.ColorsJson);
+      if (addedIds.length) appearance.wardrobeIds = [...existingIds, ...addedIds];
       const now = new Date().toISOString();
       await airtableRequest({
         method: "PATCH",
@@ -612,7 +618,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
         fields: {
           Description: description,
           ItemType: itemType,
-          ColorsJson: serializeAppearance(body, itemType, colors, parseAppearance(item.fields?.ColorsJson)),
+          ColorsJson: serializeAppearance(body, itemType, colors, appearance),
           UpdatedAt: now
         }
       });

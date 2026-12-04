@@ -728,6 +728,8 @@
   #ycs-wardrobes [hidden], #ycs-wardrobes dialog:not([open]) { display: none !important; }
   #ycs-wardrobes .ycs-wardrobe-wishlist { display: flex; align-items: center; gap: 8px; }
   #ycs-wardrobes .ycs-wardrobe-wishlist input { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; }
+  #ycs-wardrobes .ycs-edit-assignments label { display: flex; align-items: center; min-height: 36px; gap: 8px; overflow-wrap: anywhere; }
+  #ycs-wardrobes .ycs-edit-assignments input { flex: none; }
   #ycs-wardrobes .ycs-wardrobe-card__wishlist { display: block; color: #592eb3; font-size: 11px; }
   #ycs-wardrobes dialog[open] { margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; border: 0; background: transparent; }
   #ycs-wardrobes .ycs-wardrobes__switcher { display: grid; gap: 4px; width: 180px; max-width: 100%; align-self: start; font-size: 11px; font-weight: 600; }
@@ -1741,6 +1743,8 @@
     }
 
     function itemFormMarkup({ item, itemType, isNew, library = false }) {
+      const assigned = item ? state.wardrobes.filter(({ items }) => items.some(({ id }) => id === item.id)) : [];
+      const available = item ? state.wardrobes.filter((wardrobe) => !assigned.includes(wardrobe)) : [];
       return `
         <form class="ycs-wardrobes-form" data-ycs-item-form>
           ${library ? `<label>Wardrobe<select name="destinationWardrobe" required>
@@ -1800,6 +1804,11 @@
             <input type="checkbox" name="wishlist"${item?.wishlist ? ' checked' : ''}> Wish List item
           </label>
           <label>Notes (optional)<textarea name="notes" maxlength="1000" rows="3">${escapeHtml(item?.notes || '')}</textarea></label>
+          ${item && state.wardrobes.length > 1 ? `<fieldset class="ycs-garment-field ycs-edit-assignments">
+            <legend>Wardrobe Assignments</legend>
+            <p>Assigned to: ${assigned.map(({ name }) => escapeHtml(name)).join(', ')}</p>
+            ${available.map(({ id, name }) => `<label class="ycs-wardrobe-wishlist"><input type="checkbox" name="addToWardrobeIds" value="${escapeHtml(id)}"> Add to ${escapeHtml(name)}</label>`).join('')}
+          </fieldset>` : ''}
           <div class="ycs-wardrobes-form__actions">
             ${isNew || state.editingWardrobeId ? '' : '<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--danger" data-ycs-remove-from-wardrobe>Remove from Wardrobe</button>'}
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
@@ -2533,8 +2542,15 @@
         if (!isCreate) {
           if (!state.editingItem) return;
           payload.itemId = state.editingItem.id;
+          payload.addToWardrobeIds = new FormData(form).getAll('addToWardrobeIds');
         }
         const result = await apiPost(payload);
+        if (payload.addToWardrobeIds?.length) {
+          const saved = result.wardrobe?.items.find(({ id }) => id === payload.itemId);
+          if (saved) for (const target of state.wardrobes) {
+            if (saved.wardrobeIds.includes(target.id) && !target.items.some(({ id }) => id === saved.id)) target.items.push(saved);
+          }
+        }
         closeAfterSave();
         await refreshAfter(result.wardrobe, isCreate ? 'Item added.' : 'Item saved.');
       } catch (error) {
