@@ -61,24 +61,10 @@
       <p><em>Everything you need to learn, analyze, create, and grow with Your Color Style.</em></p>
     </header>
 
-    {% assign ycs_has_consumer_cards = false %}
     {% capture wardrobe_beta %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
-    {% if wardrobe_beta == 'true' %}
-      {% assign ycs_has_consumer_cards = true %}
-    {% endif %}
     {% assign ycs_dashboard_admin = false %}
     {% if ycs_member_tags contains ',YCS_ADMIN,' %}
       {% assign ycs_dashboard_admin = true %}
-      {% assign ycs_has_consumer_cards = true %}
-    {% endif %}
-    {% if ycs_diy_access %}
-      {% assign ycs_has_consumer_cards = true %}
-    {% endif %}
-    {% if ycs_has_owned_palettes %}
-      {% assign ycs_has_consumer_cards = true %}
-    {% endif %}
-    {% if ycs_professional_access == false and ycs_has_draping_studio %}
-      {% assign ycs_has_consumer_cards = true %}
     {% endif %}
 
     {% capture ycs_draping_dashboard_card %}
@@ -92,8 +78,7 @@
       </article>
     {% endcapture %}
 
-    {% if ycs_has_consumer_cards %}
-      <div class="ycs-member-hub__grid ycs-member-hub__grid--consumer{% if ycs_dashboard_admin %} ycs-member-hub__grid--admin{% endif %}">
+    <div class="ycs-member-hub__grid ycs-member-hub__grid--consumer{% if ycs_dashboard_admin %} ycs-member-hub__grid--admin{% endif %}">
       {% if ycs_diy_access %}
         <article class="ycs-member-card ycs-member-card--diy">
           <div class="ycs-member-card__accent ycs-member-card__accent--diy"></div>
@@ -116,16 +101,18 @@
         </article>
       {% endif %}
 
-      {% if wardrobe_beta == 'true' %}
         <article class="ycs-member-card ycs-member-card--professional">
           <div class="ycs-member-card__accent ycs-member-card__accent--analyze"></div>
           <div class="ycs-member-card__body">
             <h2>Wardrobe Builder</h2>
             <p class="ycs-member-card__subtitle">Organize wardrobe pieces by palette color and put together outfits.</p>
-            <a href="/pages/my-wardrobes" class="ycs-member-hub__button">Open Wardrobe Builder</a>
+            {% if wardrobe_beta == 'true' %}
+              <a href="/pages/my-wardrobes" class="ycs-member-hub__button">Open Wardrobe Builder</a>
+            {% else %}
+              <a href="/products/wardrobe-builder" class="ycs-member-hub__button">Unlock Wardrobe Builder</a>
+            {% endif %}
           </div>
         </article>
-      {% endif %}
       {% if ycs_dashboard_admin %}
         {{ ycs_draping_dashboard_card }}
       {% endif %}
@@ -153,13 +140,10 @@
 
         {{ ycs_draping_dashboard_card }}
       {% endif %}
-      </div>
-    {% endif %}
+    </div>
 
-    <section class="ycs-member-hub__professional{% if ycs_has_consumer_cards %} ycs-member-hub__professional--separated{% endif %}" aria-label="YCS Professional">
-      {% if ycs_professional_access == false or ycs_has_consumer_cards %}
-        <h2 class="ycs-member-hub__section-heading" id="ycs-professional-heading">YCS Professional</h2>
-      {% endif %}
+    <section class="ycs-member-hub__professional ycs-member-hub__professional--separated" aria-labelledby="ycs-professional-heading">
+      <h2 class="ycs-member-hub__section-heading" id="ycs-professional-heading">YCS Professional</h2>
       <div class="ycs-member-hub__grid">
         <article class="ycs-member-card ycs-member-card--neutral">
           <div class="ycs-member-card__accent ycs-member-card__accent--learn"></div>
