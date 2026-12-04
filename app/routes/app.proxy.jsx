@@ -23,7 +23,6 @@ import { authenticate } from "../shopify.server";
 import crypto from "node:crypto";
 import { wardrobeResponse } from "../services/wardrobes.server.js";
 import { requireWardrobeBeta, wardrobePrivateHeaders } from "../services/wardrobe-beta.server.js";
-import { wardrobeGuideResponse } from "../services/wardrobe-guide.server.js";
 
 function normalizeField(value) {
   if (Array.isArray(value)) return value[0] || "";
@@ -483,6 +482,7 @@ async function handleWardrobeGuide(request, url) {
   try {
     const actor = requireWardrobeBeta(await getSignedCustomerActor(request, url, "Please sign in to use Wardrobe Builder"));
     const admin = actor.tags.some((tag) => String(tag).trim().toUpperCase() === "YCS_ADMIN");
+    const { wardrobeGuideResponse } = await import("../services/wardrobe-guide.server.js");
     return await wardrobeGuideResponse(request, { admin });
   } catch (error) {
     return Response.json({ error: "Wardrobe Guide access required." }, {

@@ -28,8 +28,8 @@ export function createWardrobeGuide({ admin, body, escape, wardrobeUrl, render, 
     const response = await fetch(operation ? endpoint : "/apps/palette-data?" + query, operation ? {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation, ...data })
     } : undefined);
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Could not load lesson content.");
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result) throw new Error(result?.error || "Could not load lesson content. Please try again.");
     return result;
   }
 
