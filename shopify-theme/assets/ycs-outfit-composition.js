@@ -26,7 +26,7 @@ function measure(item, slot) {
     const turnedH = w * .5 + h * cosine;
     return { item, slot, w: Math.max(w, turnedW + w * .42) + 8,
       h: Math.max(turnedH, h * 1.66) + 8, shoeW: w, shoeH: h,
-      turnedX: 4 + w * .42 + (turnedW - w) / 2, turnedY: 4 + (turnedH - h) / 2 };
+      turnedX: 4 + w * .42 + (turnedW - w) / 2, turnedY: 1 + (turnedH - h) / 2 };
   }
   const angle = { outer_layer: -3, top: 2, bag: -3 }[slot] || 0;
   const radians = Math.abs(angle) * Math.PI / 180;
