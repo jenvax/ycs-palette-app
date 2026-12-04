@@ -7,10 +7,10 @@ import * as runtime from "../shopify-theme/assets/ycs-wardrobe-runtime.js";
 
 const colors = [{ hex: "#FAF5E3" }, { hex: "#00515B" }, { hex: "#AC3434" }];
 
-test("all 61 garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
-  assert.equal(Object.keys(garmentLibrary).length, 61);
-  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 61);
-  for (const id of ["slides", "sandals", "kitten-heels"]) assert.equal(runtime.resolveGarmentStyle("shoe", id).id, id);
+test("all 62 garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
+  assert.equal(Object.keys(garmentLibrary).length, 62);
+  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 62);
+  for (const id of ["slides", "sandals", "kitten-heels", "espadrilles"]) assert.equal(runtime.resolveGarmentStyle("shoe", id).id, id);
   assert.equal(resolveGarmentStyle("top", "oversized-sweater").id, "oversized-sweater");
   assert.ok(runtime.stylesForCategory("top").some(({ id }) => id === "oversized-sweater"));
   for (const style of Object.values(garmentLibrary)) {

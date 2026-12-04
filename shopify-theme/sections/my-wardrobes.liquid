@@ -762,10 +762,17 @@
   @media (max-width: 900px) { #ycs-wardrobes .ycs-recent-outfits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 560px) { #ycs-wardrobes .ycs-guide-feature { grid-template-columns: 1fr; padding: 16px; } #ycs-wardrobes .ycs-guide-art .ycs-outfit-composition { max-width: 175px; } }
   #ycs-wardrobes .ycs-wardrobe-library { grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); gap: 12px; }
-  #ycs-wardrobes .ycs-wardrobe-library-item { box-sizing: border-box; height: auto; min-width: 0; padding: 12px; overflow-wrap: anywhere; display: grid; align-content: start; gap: 6px; }
-  #ycs-wardrobes .ycs-wardrobe-library-item > svg { display: block; width: 100%; height: 84px; max-height: 84px; }
-  #ycs-wardrobes .ycs-wardrobe-library-item > p { margin: 0; }
-  #ycs-wardrobes .ycs-wardrobe-library-item > details { position: static; }
+  #ycs-wardrobes .ycs-wardrobe-library-item { box-sizing: border-box; height: auto; min-width: 0; padding: 10px; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 6px; }
+  #ycs-wardrobes .ycs-wardrobe-library-item > svg { flex: none; display: block; width: 100%; height: 84px; }
+  #ycs-wardrobes .ycs-wardrobe-library-item > strong { font-size: 13px; font-weight: 600; line-height: 1.35; }
+  #ycs-wardrobes .ycs-library-labels { display: flex; gap: 4px; flex-wrap: wrap; }
+  #ycs-wardrobes .ycs-library-labels a { max-width: 100%; padding: 3px 5px; border-radius: 4px; background: #f1edf7; color: #514862; font-size: 11px; }
+  #ycs-wardrobes .ycs-library-item-outfits { color: #592eb3; font-size: 12px; align-self: flex-start; padding: 5px 0; }
+  #ycs-wardrobes .ycs-library-actions { display: flex; justify-content: space-between; margin-top: auto; border-top: 1px solid #e7e3f0; }
+  #ycs-wardrobes .ycs-library-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 4px; border: 0; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+  #ycs-wardrobes .ycs-library-actions [data-library-edit] { color: #592eb3; }
+  #ycs-wardrobes .ycs-library-actions [data-library-delete] { color: #615b67; }
+  #ycs-wardrobes .ycs-library-actions [data-library-delete]:is(:hover, :focus-visible) { color: #bd3155; }
   #ycs-wardrobes .ycs-library-filters { display: grid; gap: 8px; margin-bottom: 16px; }
   #ycs-wardrobes .ycs-library-filters select { display: block; width: min(240px, 100%); }
   @media (max-width: 720px) { .ycs-wardrobe-home { grid-template-columns: 1fr; } }
@@ -976,6 +983,7 @@
     function wardrobeUrl(id) {
       const url = new URL(location.href);
       url.searchParams.delete('collection');
+      url.searchParams.delete('item');
       url.searchParams.delete('outfit');
       if (id) url.searchParams.set('wardrobe', id);
       else url.searchParams.delete('wardrobe');
@@ -1179,6 +1187,7 @@
     let libraryWardrobeId = '';
     let libraryWishlistOnly = false;
     const libraryColors = new Set();
+    let wardrobesReady = false;
 
     function collectionLink(section) {
       const url = wardrobeUrl('');
@@ -1231,7 +1240,7 @@
       ].map(([key, label, count, noun, description], index) =>
         `<article class="ycs-wardrobe-summary"><a href="${collectionLink(key)}" data-wardrobe-collection>
           <span class="ycs-home-card-icons" aria-hidden="true"><span class="ycs-home-card-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${icons[index]}</svg></span><span>&rarr;</span></span>
-          <strong>${label}</strong><p>${count} ${noun}${count === 1 ? '' : 's'}</p><p>${description}</p>
+          <strong>${label}</strong>${wardrobesReady ? `<p>${count} ${noun}${count === 1 ? '' : 's'}</p>` : ''}<p>${description}</p>
         </a></article>`).join('');
       return `<section class="ycs-guide-feature">
         <div><span class="ycs-guide-eyebrow">Learn &amp; Explore</span>
@@ -1245,7 +1254,7 @@
       ${recent.length ? `<section class="ycs-overview-section">
         <div class="ycs-overview-section__head"><h2>Recently saved outfits</h2><a href="${collectionLink('outfits')}" data-wardrobe-collection>View All Outfits &rarr;</a></div>
         <div class="ycs-recent-outfits">${recent.map(libraryOutfitCard).join('')}</div>
-      </section>` : !itemCount ? `<section class="ycs-overview-section">
+      </section>` : wardrobesReady && !itemCount ? `<section class="ycs-overview-section">
         <h2>Make it yours</h2><p>Start with a favorite piece and build from there.</p>
         <div class="ycs-wardrobes-form__actions">${guideLink}
           <button type="button" class="ycs-wardrobes__button" data-overview-add-item ${wardrobes.length ? '' : 'data-ycs-wardrobe-action="create-wardrobe"'}>Add Your First Wardrobe Item</button>
@@ -1256,7 +1265,9 @@
 
     function renderCollection(section) {
       if (section === 'guide') return renderGuide();
+      if (!wardrobesReady) return section === 'items' || section === 'outfits' ? '' : renderOverview(0, [], []);
       const wardrobes = state.wardrobes;
+      const outfits = wardrobes.flatMap((wardrobe) => (wardrobe.outfits || []).map((outfit) => ({ wardrobe, outfit })));
       const items = new Map();
       for (const wardrobe of wardrobes) {
         for (const item of wardrobe.items) {
@@ -1283,22 +1294,39 @@
         const matching = entries.filter(({ item, wardrobes: assigned }) =>
           visible.has(item.id) && (!libraryWishlistOnly || item.wishlist) &&
           (!libraryWardrobeId || assigned.some(({ id }) => id === libraryWardrobeId)));
-        return filters + '<div class="ycs-wardrobe-collection ycs-wardrobe-library">' + (matching.map(({ item, wardrobes: assigned }) =>
-          `<article class="ycs-wardrobe-summary ycs-wardrobe-library-item">
+        const outfitCounts = new Map();
+        for (const { outfit } of outfits) for (const id of new Set(outfit.itemIds)) {
+          outfitCounts.set(id, (outfitCounts.get(id) || 0) + 1);
+        }
+        return filters + '<div class="ycs-wardrobe-collection ycs-wardrobe-library">' + (matching.map(({ item, wardrobes: assigned }) => {
+          const count = outfitCounts.get(item.id) || 0;
+          const url = wardrobeUrl('');
+          url.searchParams.set('collection', 'outfits');
+          url.searchParams.set('item', item.id);
+          return `<article class="ycs-wardrobe-summary ycs-wardrobe-library-item">
             ${renderGarment(item, { fitted: true })}
             <strong>${escapeHtml(item.description)}</strong>
             ${item.wishlist ? '<small class="ycs-wardrobe-card__wishlist">Wish List</small>' : ''}
-            <p>${assigned.map((entry) => `<a href="${escapeHtml(wardrobeUrl(entry.id).href)}" data-open-wardrobe="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</a>`).join(' · ')}</p>
-            <details class="ycs-wardrobe-menu"><summary aria-label="Manage ${escapeHtml(item.description)}">⋯</summary><div>
-              <button type="button" data-library-edit="${escapeHtml(item.id)}">Edit Item</button>
-              <button type="button" data-library-delete="${escapeHtml(item.id)}">Delete Item</button>
-            </div></details>
-          </article>`).join('') || '<p>No items match these filters.</p>') + '</div>';
+            <div class="ycs-library-labels">${assigned.map((entry) => `<a href="${escapeHtml(wardrobeUrl(entry.id).href)}" data-open-wardrobe="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</a>`).join('')}</div>
+            <a class="ycs-library-item-outfits" href="${escapeHtml(url.href)}" data-wardrobe-collection>${count} ${count === 1 ? 'outfit' : 'outfits'}</a>
+            <div class="ycs-library-actions">
+              <button type="button" data-library-edit="${escapeHtml(item.id)}" aria-label="Edit ${escapeHtml(item.description)}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5L9 20l-6 1 1-6L16 3Zm-3 3 5 5"/></svg>Edit
+              </button>
+              <button type="button" data-library-delete="${escapeHtml(item.id)}" aria-label="Delete ${escapeHtml(item.description)}" title="Delete item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg>
+              </button>
+            </div>
+          </article>`;
+        }).join('') || '<p>No items match these filters.</p>') + '</div>';
       }
-      const outfits = wardrobes.flatMap((wardrobe) => (wardrobe.outfits || []).map((outfit) => ({ wardrobe, outfit })));
       if (section === 'outfits') {
-        if (!outfits.length) return '<p>No saved outfits yet.</p>';
-        return '<div class="ycs-wardrobe-collection">' + outfits.map(libraryOutfitCard).join('') + '</div>';
+        const itemId = new URLSearchParams(location.search).get('item');
+        const item = items.get(itemId)?.item;
+        const matching = itemId ? outfits.filter(({ outfit }) => outfit.itemIds.includes(itemId)) : outfits;
+        const filter = itemId ? `<p>${item ? `Outfits with <strong>${escapeHtml(item.description)}</strong>` : 'Item no longer available'} · <a href="${collectionLink('outfits')}" data-wardrobe-collection>View All Outfits</a></p>` : '';
+        if (!matching.length) return filter + (itemId ? '<p>No saved outfits use this item yet.</p>' : '<p>No saved outfits yet.</p>');
+        return filter + '<div class="ycs-wardrobe-collection">' + matching.map(libraryOutfitCard).join('') + '</div>';
       }
       return renderOverview(items.size, wardrobes, outfits);
     }
@@ -1338,6 +1366,10 @@
       if (!wardrobe) {
         if (section !== 'wardrobes') {
           bodyEl.innerHTML = renderCollection(section);
+          return;
+        }
+        if (!wardrobesReady) {
+          bodyEl.innerHTML = '';
           return;
         }
         bodyEl.innerHTML = state.wardrobes.length
@@ -1436,6 +1468,7 @@
         const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Could not load wardrobes');
         state.wardrobes = json.wardrobes || [];
+        wardrobesReady = true;
         if (!state.wardrobes.some((wardrobe) => wardrobe.id === state.activeWardrobeId)) {
           if (state.activeWardrobeId) history.replaceState(null, '', wardrobeUrl(''));
           state.activeWardrobeId = '';
@@ -2385,6 +2418,7 @@
 
     const initial = root.wardrobeInitial;
     delete root.wardrobeInitial;
+    if (!state.activeWardrobeId) render();
     loadWardrobes(initial).then((loaded) => {
       if (!loaded) return;
       const outfitId = new URLSearchParams(location.search).get('outfit');
