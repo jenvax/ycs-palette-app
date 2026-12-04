@@ -1231,6 +1231,7 @@
     let lookbookSort = 'recent';
     const libraryColors = new Set();
     let wardrobesReady = false;
+    let unassignedItems = [];
 
     function collectionLink(section) {
       const url = wardrobeUrl('');
@@ -1349,7 +1350,7 @@
       </section>` : wardrobesReady && !itemCount ? `<section class="ycs-overview-section">
         <h2>Make it yours</h2><p>Start with a favorite piece and build from there.</p>
         <div class="ycs-wardrobes-form__actions">${guideLink}
-          <button type="button" class="ycs-wardrobes__button" data-overview-add-item ${wardrobes.length ? '' : 'data-ycs-wardrobe-action="create-wardrobe"'}>Add Your First Wardrobe Item</button>
+          <button type="button" class="ycs-wardrobes__button" data-overview-add-item>Add Your First Wardrobe Item</button>
           ${wardrobes.length ? '' : '<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-action="create-wardrobe">Create Your First Wardrobe</button>'}
         </div>
       </section>` : ''}`;
@@ -1360,7 +1361,7 @@
       if (!wardrobesReady) return section === 'items' || section === 'outfits' ? '' : renderOverview(0, [], []);
       const wardrobes = state.wardrobes;
       const outfits = wardrobes.flatMap((wardrobe) => (wardrobe.outfits || []).map((outfit) => ({ wardrobe, outfit })));
-      const items = new Map();
+      const items = new Map(unassignedItems.map((item) => [item.id, { item, wardrobes: [] }]));
       for (const wardrobe of wardrobes) {
         for (const item of wardrobe.items) {
           if (!items.has(item.id)) items.set(item.id, { item, wardrobes: [] });
@@ -1395,7 +1396,7 @@
           (!query || item.description.toLocaleLowerCase().includes(query)) &&
           (!libraryWardrobeId || assigned.some(({ id }) => id === libraryWardrobeId)));
         const outfitCounts = new Map();
-        for (const { outfit } of outfits) for (const id of new Set(outfit.itemIds)) {
+        for (const { outfit, wardrobe } of outfits) for (const { id } of resolveOutfitPieces(wardrobe, outfit)) {
           outfitCounts.set(id, (outfitCounts.get(id) || 0) + 1);
         }
         return filters + `<p data-library-result-count role="status">Showing ${matching.length} of ${entries.length} items</p>` + '<div class="ycs-wardrobe-collection ycs-wardrobe-library">' + (matching.map(({ item, wardrobes: assigned }) => {
@@ -1407,7 +1408,7 @@
             ${renderGarment(item, { fitted: true })}
             <strong>${escapeHtml(item.description)}</strong>
             ${item.wishlist ? '<small class="ycs-wardrobe-card__wishlist">Wish List</small>' : ''}
-            <div class="ycs-library-labels">${assigned.map((entry) => `<a href="${escapeHtml(wardrobeUrl(entry.id).href)}" data-open-wardrobe="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</a>`).join('')}</div>
+            <div class="ycs-library-labels">${assigned.map((entry) => `<a href="${escapeHtml(wardrobeUrl(entry.id).href)}" data-open-wardrobe="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</a>`).join('') || '<small>No wardrobe assigned</small>'}</div>
             ${count ? `<a class="ycs-library-item-outfits" href="${escapeHtml(url.href)}" data-wardrobe-collection>${count} ${count === 1 ? 'outfit' : 'outfits'}</a>` : '<span class="ycs-library-item-outfits">0 outfits</span>'}
             <div class="ycs-library-actions">
               <button type="button" data-library-edit="${escapeHtml(item.id)}" aria-label="Edit ${escapeHtml(item.description)}">
@@ -1424,7 +1425,7 @@
         const itemId = new URLSearchParams(location.search).get('item');
         const item = items.get(itemId)?.item;
         const query = lookbookSearch.trim().toLocaleLowerCase();
-        const matching = outfits.filter(({ wardrobe, outfit }) => (!itemId || outfit.itemIds.includes(itemId)) &&
+        const matching = outfits.filter(({ wardrobe, outfit }) => (!itemId || resolveOutfitPieces(wardrobe, outfit).some(({ id }) => id === itemId)) &&
           (!lookbookWardrobe || wardrobe.id === lookbookWardrobe) && (!query || outfit.name.toLocaleLowerCase().includes(query)));
         const savedDate = ({ outfit }) => String(outfit.updatedAt || outfit.createdAt || '');
         matching.sort((a, b) => lookbookSort === 'name' ? a.outfit.name.localeCompare(b.outfit.name)
@@ -1469,7 +1470,7 @@
       const count = root.querySelector('[data-wardrobe-piece-count]');
       const itemLibrary = !wardrobe && section === 'items';
       const lookbook = !wardrobe && section === 'outfits';
-      const total = itemLibrary ? new Set(state.wardrobes.flatMap((entry) => entry.items.map(({ id }) => id))).size : 0;
+      const total = itemLibrary ? new Set([...unassignedItems, ...state.wardrobes.flatMap((entry) => entry.items)].map(({ id }) => id)).size : 0;
       const outfitCount = lookbook ? state.wardrobes.reduce((sum, entry) => sum + (entry.outfits?.length || 0), 0) : 0;
       count.hidden = !wardrobe && !((itemLibrary || lookbook) && wardrobesReady);
       count.textContent = wardrobe ? `${wardrobe.items.length} wardrobe ${wardrobe.items.length === 1 ? 'piece' : 'pieces'}`
@@ -1480,9 +1481,6 @@
       if (state.wardrobes.length) createOutfit.removeAttribute('data-ycs-wardrobe-action');
       else createOutfit.dataset.ycsWardrobeAction = 'create-wardrobe';
       root.querySelector('[data-library-add]').hidden = !itemLibrary || !wardrobesReady;
-      const libraryAdd = root.querySelector('[data-library-add]');
-      if (state.wardrobes.length) libraryAdd.removeAttribute('data-ycs-wardrobe-action');
-      else libraryAdd.dataset.ycsWardrobeAction = 'create-wardrobe';
       const activeSection = wardrobe ? 'wardrobes' : Object.hasOwn(titles, section) ? section : 'overview';
       root.querySelectorAll('.my-ycs-submenu [data-section]').forEach((link) => {
         const selected = link.dataset.section === activeSection;
@@ -1604,6 +1602,7 @@
         const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Could not load wardrobes');
         state.wardrobes = json.wardrobes || [];
+        unassignedItems = json.unassignedItems || [];
         wardrobesReady = true;
         if (!state.wardrobes.some((wardrobe) => wardrobe.id === state.activeWardrobeId)) {
           if (state.activeWardrobeId) history.replaceState(null, '', wardrobeUrl(''));
@@ -1744,10 +1743,10 @@
 
     function itemFormMarkup({ item, itemType, isNew, library = false }) {
       const assigned = item ? state.wardrobes.filter(({ items }) => items.some(({ id }) => id === item.id)) : [];
-      const available = item ? state.wardrobes.filter((wardrobe) => !assigned.includes(wardrobe)) : [];
       return `
         <form class="ycs-wardrobes-form" data-ycs-item-form>
-          ${library ? `<label>Wardrobe<select name="destinationWardrobe" required>
+          ${library && state.wardrobes.length ? `<label>Wardrobe (optional)<select name="destinationWardrobe">
+            <option value="">No wardrobe</option>
             ${state.wardrobes.map(({ id, name }) => `<option value="${escapeHtml(id)}"${id === libraryWardrobeId ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('')}
           </select></label>` : ''}
           <label>Category
@@ -1804,10 +1803,9 @@
             <input type="checkbox" name="wishlist"${item?.wishlist ? ' checked' : ''}> Wish List item
           </label>
           <label>Notes (optional)<textarea name="notes" maxlength="1000" rows="3">${escapeHtml(item?.notes || '')}</textarea></label>
-          ${item && state.wardrobes.length > 1 ? `<fieldset class="ycs-garment-field ycs-edit-assignments">
+          ${item && state.wardrobes.length ? `<fieldset class="ycs-garment-field ycs-edit-assignments">
             <legend>Wardrobe Assignments</legend>
-            <p>Assigned to: ${assigned.map(({ name }) => escapeHtml(name)).join(', ')}</p>
-            ${available.map(({ id, name }) => `<label class="ycs-wardrobe-wishlist"><input type="checkbox" name="addToWardrobeIds" value="${escapeHtml(id)}"> Add to ${escapeHtml(name)}</label>`).join('')}
+            ${state.wardrobes.map((wardrobe) => `<label class="ycs-wardrobe-wishlist"><input type="checkbox" name="wardrobeIds" value="${escapeHtml(wardrobe.id)}"${assigned.includes(wardrobe) ? ' checked' : ''}> ${escapeHtml(wardrobe.name)}</label>`).join('')}
           </fieldset>` : ''}
           <div class="ycs-wardrobes-form__actions">
             ${isNew || state.editingWardrobeId ? '' : '<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--danger" data-ycs-remove-from-wardrobe>Remove from Wardrobe</button>'}
@@ -1937,14 +1935,15 @@
       if (libraryAction) {
         const id = libraryAction.dataset.libraryEdit || libraryAction.dataset.libraryDelete;
         const source = state.wardrobes.find(({ items }) => items.some((item) => item.id === id));
-        const item = source?.items.find((item) => item.id === id);
+        const item = source?.items.find((item) => item.id === id) || unassignedItems.find((item) => item.id === id);
         if (!item) return;
         if (libraryAction.hasAttribute('data-library-edit')) {
-          openItemModal(item, source.id);
+          openItemModal(item, source?.id);
         } else if (window.confirm(`Delete "${item.description}" from all wardrobes and saved outfits? This cannot be undone.`)) {
           libraryAction.disabled = true;
           try {
-            await apiPost({ action: 'deleteItem', wardrobeId: source.id, itemId: id });
+            await apiPost({ action: 'deleteItem', wardrobeId: source?.id || '', itemId: id });
+            unassignedItems = unassignedItems.filter((piece) => piece.id !== id);
             for (const wardrobe of state.wardrobes) wardrobe.items = wardrobe.items.filter((piece) => piece.id !== id);
             render();
             setStatus('Item deleted.', false);
@@ -2018,13 +2017,15 @@
         return;
       }
       const libraryAdd = event.target.closest('[data-library-add]');
-      if (libraryAdd && state.wardrobes.length) {
+      if (libraryAdd) {
         openNewItemModal(libraryCategory || 'top', true);
         return;
       }
-      const firstItem = event.target.closest('[data-overview-add-item], [data-library-add]');
-      if (firstItem && state.wardrobes.length) {
-        if (selectWardrobe(state.wardrobes[0].id)) openNewItemModal('top');
+      const firstItem = event.target.closest('[data-overview-add-item]');
+      if (firstItem) {
+        history.pushState(null, '', collectionLink('items'));
+        render();
+        openNewItemModal('top', true);
         return;
       }
       const actionButton = event.target.closest('[data-ycs-wardrobe-action]');
@@ -2035,7 +2036,7 @@
         if (!creating && !wardrobe) return;
         const deleting = action === 'delete-wardrobe';
         modalTitleEl.textContent = creating ? 'Create Wardrobe' : deleting ? 'Delete Wardrobe' : 'Rename Wardrobe';
-        modalBodyEl.innerHTML = `<form class="ycs-wardrobes-form" data-wardrobe-form data-operation="${action}" data-id="${escapeHtml(wardrobe?.id)}"${firstItem ? ' data-add-first-item' : ''}>
+        modalBodyEl.innerHTML = `<form class="ycs-wardrobes-form" data-wardrobe-form data-operation="${action}" data-id="${escapeHtml(wardrobe?.id)}">
           ${deleting ? `<p>Delete <strong>${escapeHtml(wardrobe.name)}</strong>, its ${wardrobe.items.length} wardrobe items, and its ${wardrobe.outfits?.length || 0} saved outfits? This cannot be undone.</p>` : `<label>Wardrobe name<input name="name" value="${escapeHtml(wardrobe?.name)}" required></label>`}
           <div class="ycs-wardrobes-form__actions">
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
@@ -2338,11 +2339,6 @@
       const response = await apiPost({ action: actions[operation], wardrobeId: id, name: form.elements.name?.value });
       if (operation === 'create-wardrobe') {
         state.wardrobes.push(response.wardrobe);
-        if (form.hasAttribute('data-add-first-item')) {
-          modalEl.addEventListener('close', () => {
-            if (state.activeWardrobeId === response.wardrobe.id) openNewItemModal('top');
-          }, { once: true });
-        }
         closeAfterSave();
         if (!selectWardrobe(response.wardrobe.id)) render();
         setStatus('Wardrobe created.', false);
@@ -2503,7 +2499,6 @@
 
       const wardrobe = activeWardrobe() || state.wardrobes.find(({ id }) =>
         id === (form.elements.destinationWardrobe?.value || state.editingWardrobeId));
-      if (!wardrobe) return;
       if (form.elements.newColorName.value.trim()) {
         modalMessage('Choose Add Color to include your custom color before saving.');
         return;
@@ -2529,7 +2524,7 @@
         const isCreate = state.editingMode === 'create';
         const payload = {
           action: isCreate ? 'createItem' : 'updateItem',
-          wardrobeId: wardrobe.id,
+          wardrobeId: wardrobe?.id || '',
           description: form.elements.description.value,
           wishlist: form.elements.wishlist.checked,
           notes: form.elements.notes.value,
@@ -2542,17 +2537,33 @@
         if (!isCreate) {
           if (!state.editingItem) return;
           payload.itemId = state.editingItem.id;
-          payload.addToWardrobeIds = new FormData(form).getAll('addToWardrobeIds');
+          if (form.querySelector('[name="wardrobeIds"]')) {
+            payload.wardrobeIds = new FormData(form).getAll('wardrobeIds');
+            const affected = state.wardrobes.some(({ id, outfits }) => !payload.wardrobeIds.includes(id) &&
+              (outfits || []).some(({ itemIds }) => itemIds.includes(payload.itemId)));
+            if (affected && !window.confirm('This item will no longer appear in saved outfits in the unchecked wardrobes. Continue?')) return;
+          }
         }
         const result = await apiPost(payload);
-        if (payload.addToWardrobeIds?.length) {
-          const saved = result.wardrobe?.items.find(({ id }) => id === payload.itemId);
+        const saved = result.item;
+        if (saved) {
+          unassignedItems = unassignedItems.filter(({ id }) => id !== saved.id);
+          if (!saved.wardrobeIds.length) unassignedItems.push(saved);
+        }
+        if (payload.wardrobeIds) {
           if (saved) for (const target of state.wardrobes) {
-            if (saved.wardrobeIds.includes(target.id) && !target.items.some(({ id }) => id === saved.id)) target.items.push(saved);
+            if (!saved.wardrobeIds.includes(target.id)) target.items = target.items.filter(({ id }) => id !== saved.id);
+            else {
+              const index = target.items.findIndex(({ id }) => id === saved.id);
+              if (index === -1) target.items.push(saved);
+              else target.items[index] = { ...saved, displayOrder: target.items[index].displayOrder };
+            }
           }
         }
         closeAfterSave();
-        await refreshAfter(result.wardrobe, isCreate ? 'Item added.' : 'Item saved.');
+        const message = isCreate ? 'Item added.' : 'Item saved.';
+        if (result.wardrobe) await refreshAfter(result.wardrobe, message);
+        else { render(); setStatus(message, false); }
       } catch (error) {
         console.error(error);
         modalMessage(error.message || 'Could not save item.');

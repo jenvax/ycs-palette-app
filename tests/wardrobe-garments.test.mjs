@@ -161,7 +161,16 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
   assert.equal(reloaded.patternScale, "large");
   assert.equal(reloaded.colors[0].paletteColorId, "recColor");
   assert.doesNotMatch(renderGarment(reloaded), /<pattern/);
-  assert.equal((await save({ action: "removeFromWardrobe", wardrobeId: "own", itemId: item.id })).status, 200);
+  const loose = await save({ ...body, action: "createItem", wardrobeId: "" });
+  assert.equal(loose.status, 200);
+  const looseId = (await loose.json()).item.id;
+  assert.ok((await get()).unassignedItems.some(({ id }) => id === looseId));
+  const unassigned = await save({ ...assignment, wardrobeIds: [] });
+  assert.equal(unassigned.status, 200);
+  assert.ok((await get()).unassignedItems.some(({ id }) => id === item.id));
+  const reassigned = await save({ ...assignment, wardrobeId: "", wardrobeIds: ["second"] });
+  assert.equal(reassigned.status, 200);
+  assert.deepEqual((await reassigned.json()).item.wardrobeIds, ["second"]);
   const after = (await get()).wardrobes;
   assert.ok(!after.find(({ id }) => id === "own").items.some(({ id }) => id === item.id));
   assert.equal(after.find(({ id }) => id === "second").items[0].id, item.id);
