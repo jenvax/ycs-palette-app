@@ -50,8 +50,11 @@ export default defineConfig({
   },
   plugins: [reactRouter(), tsconfigPaths()],
   ssr: {
-    // Bundle the sanitizer's ESM parser for Vercel's CommonJS loader.
-    noExternal: ["sanitize-html", "htmlparser2"],
+    // Keep the sanitizer's CommonJS and ESM dependencies together in the guide chunk.
+    noExternal: [
+      /^(sanitize-html|htmlparser2|entities|domhandler|domelementtype|domutils|dom-serializer)(\/|$)/,
+      /^(escape-string-regexp|is-plain-object|launder|dayjs|parse-srcset|postcss|nanoid|picocolors|source-map-js)(\/|$)/,
+    ],
   },
   build: {
     assetsInlineLimit: 0,
