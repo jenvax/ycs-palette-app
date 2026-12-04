@@ -108,13 +108,22 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
     const target = new URL(url);
     if (target.pathname.includes("/meta/")) return Response.json({ tables: [] });
     if (options.method === "POST") {
-      const record = { id: "recNew", ...JSON.parse(options.body) };
+      const record = { id: `recNew${records.length}`, ...JSON.parse(options.body) };
       records.push(record);
       return Response.json(record);
     }
     if (options.method === "PATCH") {
+      const payload = JSON.parse(options.body);
+      if (payload.records) {
+        assert.ok(payload.records.length <= 10);
+        return Response.json({ records: payload.records.map(({ id, fields }) => {
+          const record = records.find((entry) => entry.id === id);
+          Object.assign(record.fields, fields);
+          return record;
+        }) });
+      }
       const record = records.find((entry) => target.pathname.endsWith("/" + entry.id));
-      Object.assign(record.fields, JSON.parse(options.body).fields);
+      Object.assign(record.fields, payload.fields);
       return Response.json(record);
     }
     const formula = target.searchParams.get("filterByFormula");
@@ -174,4 +183,21 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
   const after = (await get()).wardrobes;
   assert.ok(!after.find(({ id }) => id === "own").items.some(({ id }) => id === item.id));
   assert.equal(after.find(({ id }) => id === "second").items[0].id, item.id);
+  const bulk = { action: "bulkAssignItems", itemIds: [item.id, looseId, looseId] };
+  const numRecords = records.length;
+  assert.equal((await save({ ...bulk, itemIds: [looseId, "unknown"], newWardrobeName: "No writes" })).status, 404);
+  assert.equal(records.length, numRecords);
+  assert.equal((await save({ ...bulk, targetWardrobeId: "unknown" })).status, 404);
+  const existingResult = await save({ ...bulk, targetWardrobeId: "second" });
+  assert.equal(existingResult.status, 200);
+  assert.deepEqual(new Set((await existingResult.json()).wardrobes.find(({ id }) => id === "second").items.map(({ id }) => id)),
+    new Set([item.id, looseId]));
+  const newResult = await save({ ...bulk, newWardrobeName: "Travel" });
+  assert.equal(newResult.status, 200);
+  const catalog = await newResult.json();
+  assert.equal(catalog.wardrobeName, "Travel");
+  assert.equal(catalog.unassignedItems.length, 0);
+  assert.deepEqual(new Set(catalog.wardrobes.find(({ name }) => name === "Travel").items.map(({ id }) => id)),
+    new Set([item.id, looseId]));
+  assert.equal(records.filter(({ fields }) => fields.RecordType === "item").length, 3);
 });

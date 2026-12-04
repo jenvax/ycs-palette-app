@@ -1,0 +1,7 @@
+{% if content != blank %}
+  {% if status == 'published' or status == 'draft' and guide_admin %}
+    <template data-guide-lesson="{{ key | escape }}" data-status="{{ status | escape }}"{% if video %} data-video{% endif %}>
+      {{ content }}
+    </template>
+  {% endif %}
+{% endif %}

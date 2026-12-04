@@ -53,7 +53,7 @@ function airtableConfig() {
   };
 }
 
-async function airtableRequest({ method = "GET", tableName, recordId, searchParams, fields }) {
+async function airtableRequest({ method = "GET", tableName, recordId, searchParams, fields, records }) {
   const { baseId, token, tableName: defaultTableName } = airtableConfig();
   if (!baseId || !token) {
     throw new AirtableRequestError("Missing Airtable configuration", { status: 500 });
@@ -66,13 +66,14 @@ async function airtableRequest({ method = "GET", tableName, recordId, searchPara
     searchParams.forEach((value, key) => url.searchParams.set(key, value));
   }
 
+  const payload = fields ? { fields } : records ? { records } : null;
   const response = await fetch(url.toString(), {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
-      ...(fields ? { "Content-Type": "application/json" } : {})
+      ...(payload ? { "Content-Type": "application/json" } : {})
     },
-    ...(fields ? { body: JSON.stringify({ fields }) } : {})
+    ...(payload ? { body: JSON.stringify(payload) } : {})
   });
   const data = await response.json().catch(() => ({}));
 
@@ -269,11 +270,15 @@ function itemWardrobeIds(fields) {
   return Array.isArray(ids) ? ids : [String(fields.WardrobeId || "")].filter(Boolean);
 }
 
-async function setItemWardrobes(record, wardrobeIds) {
-  await airtableRequest({ method: "PATCH", recordId: record.id, fields: {
+function itemAssignmentFields(record, wardrobeIds) {
+  return {
     WardrobeId: wardrobeIds[0],
     ColorsJson: JSON.stringify({ ...parseAppearance(record.fields.ColorsJson), wardrobeIds })
-  } });
+  };
+}
+
+async function setItemWardrobes(record, wardrobeIds) {
+  await airtableRequest({ method: "PATCH", recordId: record.id, fields: itemAssignmentFields(record, wardrobeIds) });
 }
 
 async function removeItemAssignment(record, wardrobeId) {
@@ -361,6 +366,10 @@ async function getOwnerRecords(ownerCustomerId) {
 
 async function listWardrobes(ownerCustomerId) {
   const records = await getOwnerRecords(ownerCustomerId);
+  return wardrobesFromRecords(records);
+}
+
+function wardrobesFromRecords(records) {
   const wardrobeRecords = records.filter((record) => record.fields?.RecordType === "wardrobe");
   const itemRecords = records.filter((record) => record.fields?.RecordType === "item");
   const items = itemRecords.map(itemFromRecord);
@@ -370,6 +379,21 @@ async function listWardrobes(ownerCustomerId) {
     .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
 
   return { wardrobes, unassignedItems: items.filter((item) => !item.wardrobeIds.length) };
+}
+
+async function createWardrobeRecord(ownerCustomerId, name) {
+  const now = new Date().toISOString();
+  return withWardrobeTableSetup(() => airtableRequest({
+    method: "POST",
+    fields: {
+      RecordType: "wardrobe",
+      OwnerCustomerId: ownerCustomerId,
+      WardrobeId: makeId("wardrobe"),
+      WardrobeName: name,
+      CreatedAt: now,
+      UpdatedAt: now
+    }
+  }));
 }
 
 async function findOwnedWardrobe(ownerCustomerId, wardrobeId) {
@@ -483,21 +507,43 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const name = cleanString(body.name);
       if (!name) return Response.json({ error: "Wardrobe name is required" }, { status: 400, headers: responseHeaders });
 
-      const now = new Date().toISOString();
-      const wardrobeId = makeId("wardrobe");
-      const record = await withWardrobeTableSetup(() => airtableRequest({
-        method: "POST",
-        fields: {
-          RecordType: "wardrobe",
-          OwnerCustomerId: ownerCustomerId,
-          WardrobeId: wardrobeId,
-          WardrobeName: name,
-          CreatedAt: now,
-          UpdatedAt: now
-        }
-      }));
+      const record = await createWardrobeRecord(ownerCustomerId, name);
 
       return Response.json({ wardrobe: wardrobeFromRecord(record, []) }, { headers: responseHeaders });
+    }
+
+    if (actionName === "bulkAssignItems") {
+      const ids = Array.isArray(body.itemIds) ? [...new Set(body.itemIds.map(cleanString).filter(Boolean))] : [];
+      const targetId = cleanString(body.targetWardrobeId);
+      const newName = cleanString(body.newWardrobeName);
+      if (!ids.length || Boolean(targetId) === Boolean(newName) || (newName?.length ?? 0) > 100) {
+        return Response.json({ error: "Select items and choose an existing or new wardrobe." }, { status: 400, headers: responseHeaders });
+      }
+      const records = await getOwnerRecords(ownerCustomerId);
+      const items = new Map(records.filter(({ fields }) => fields.RecordType === "item")
+        .map((record) => [String(record.fields.ItemId || record.id), record]));
+      if (ids.some((id) => !items.has(id))) {
+        return Response.json({ error: "One or more selected items could not be found." }, { status: 404, headers: responseHeaders });
+      }
+      const target = targetId ? records.find(({ fields }) => fields.RecordType === "wardrobe" && fields.WardrobeId === targetId)
+        : await createWardrobeRecord(ownerCustomerId, newName);
+      if (!target) return Response.json({ error: "Wardrobe not found" }, { status: 404, headers: responseHeaders });
+      if (!targetId) records.push(target);
+      const destination = target.fields.WardrobeId;
+      const changes = ids.flatMap((id) => {
+        const record = items.get(id);
+        const memberships = itemWardrobeIds(record.fields);
+        if (memberships.includes(destination)) return [];
+        const fields = itemAssignmentFields(record, [...memberships, destination]);
+        return [{ id: record.id, fields }];
+      });
+      const recordsById = new Map(records.map((record) => [record.id, record]));
+      for (let offset = 0; offset < changes.length; offset += 10) {
+        const batch = changes.slice(offset, offset + 10);
+        await airtableRequest({ method: "PATCH", records: batch });
+        for (const { id, fields } of batch) Object.assign(recordsById.get(id).fields, fields);
+      }
+      return Response.json({ ...wardrobesFromRecords(records), wardrobeName: target.fields.WardrobeName }, { headers: responseHeaders });
     }
 
     if (actionName === "renameWardrobe") {
