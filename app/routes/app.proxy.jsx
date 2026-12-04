@@ -22,6 +22,7 @@ import {
 import { authenticate } from "../shopify.server";
 import crypto from "node:crypto";
 import { wardrobeResponse } from "../services/wardrobes.server.js";
+import { shopifyAdminGraphQL as queryShopifyAdmin } from "../services/shopify-admin.server.js";
 import { requireWardrobeBeta, wardrobePrivateHeaders } from "../services/wardrobe-beta.server.js";
 
 function normalizeField(value) {
@@ -480,11 +481,23 @@ async function handleWardrobes(request, url) {
 
 async function handleWardrobeGuide(request, url) {
   try {
-    const actor = requireWardrobeBeta(await getSignedCustomerActor(request, url, "Please sign in to use Wardrobe Builder"));
+    const id = normalizeCustomerId(url.searchParams.get("logged_in_customer_id"));
+    if (!id || !verifyAppProxySignature(url, process.env.SHOPIFY_API_SECRET)) {
+      return Response.json({ error: "Please sign in to use the Wardrobe Guide." }, { status: 401, headers: wardrobePrivateHeaders });
+    }
+    const data = await queryShopifyAdmin({
+      useStoredSession: false,
+      query: `query WardrobeGuideCustomerAccess($id: ID!) { customer(id: $id) { tags } }`,
+      variables: { id: `gid://shopify/Customer/${id}` }
+    });
+    const actor = requireWardrobeBeta({ id, tags: data?.customer?.tags || [] });
     const admin = actor.tags.some((tag) => String(tag).trim().toUpperCase() === "YCS_ADMIN");
     const { wardrobeGuideResponse } = await import("../services/wardrobe-guide.server.js");
     return await wardrobeGuideResponse(request, { admin });
   } catch (error) {
+    if (!(error instanceof Response) && (!error.status || error.status >= 500)) {
+      console.error("Wardrobe Guide request failed:", error.message);
+    }
     return Response.json({ error: "Wardrobe Guide access required." }, {
       status: error instanceof Response ? (error.status >= 400 ? error.status : 401) : error.status || 500,
       headers: wardrobePrivateHeaders

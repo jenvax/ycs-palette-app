@@ -104,9 +104,9 @@ async function shopifyAdminGraphQLWithToken({ shop, accessToken, query, variable
   return json.data;
 }
 
-export async function shopifyAdminGraphQL({ query, variables = {} }) {
+export async function shopifyAdminGraphQL({ query, variables = {}, useStoredSession = true }) {
   const { shop } = shopifyConfig();
-  const storedAccessToken = await getStoredShopifyAccessToken(shop);
+  const storedAccessToken = useStoredSession ? await getStoredShopifyAccessToken(shop) : null;
   const staticAccessToken = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN;
   const attempts = [];
 
