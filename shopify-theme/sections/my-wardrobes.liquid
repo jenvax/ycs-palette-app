@@ -973,7 +973,7 @@
 
 <script type="module">
   import { garmentPatterns, hasPatternScale, renderGarment, resolveGarmentStyle, resolvePatternScale, stylesForCategory,
-    outfitSlot, renderOutfitComposition, buildOutfitPrompt, filterWardrobeItems, normalizeWardrobeHex as normalizeHex, orderWardrobeColors
+    outfitSlot, renderOutfitComposition, buildOutfitPrompt, outfitPromptStyles, filterWardrobeItems, normalizeWardrobeHex as normalizeHex, orderWardrobeColors
   } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
   import { guideModules, visibleGuideLessons } from {{ 'ycs-wardrobe-guide.js' | asset_url | json }};
 
@@ -1217,18 +1217,38 @@
         data-wardrobe-id="${escapeHtml(wardrobe.id)}" aria-label="AI prompt for ${escapeHtml(outfit.name)}">AI Prompt</button>` : '';
     }
 
+    const outfitPromptPreferences = { style: 'flat-lay', modelAppearance: '' };
+
     function openOutfitPrompt(items) {
-      const prompt = buildOutfitPrompt(items);
-      if (!prompt) return;
+      if (!buildOutfitPrompt(items)) return;
       modalTitleEl.textContent = 'Outfit AI Prompt';
       modalBodyEl.innerHTML = `<div class="ycs-wardrobes-form">
+        <label>Visualization style<select data-outfit-prompt-style>
+          ${outfitPromptStyles.map(({ id, label }) => `<option value="${id}"${id === outfitPromptPreferences.style ? ' selected' : ''}>${label}</option>`).join('')}
+        </select></label>
+        <label data-model-appearance-label hidden>Model appearance (optional)
+          <input data-model-appearance maxlength="500" value="${escapeHtml(outfitPromptPreferences.modelAppearance)}">
+        </label>
+        <p>For a more accurate outfit visualization, include product links in your wardrobe item notes. AI tools that can access product photographs may use them as visual references.</p>
         <label>Prompt<textarea data-outfit-prompt-text rows="9" readonly></textarea></label>
         <div class="ycs-wardrobes-form__actions">
           <button type="button" class="ycs-wardrobes__button" data-copy-outfit-prompt>Copy Prompt</button>
         </div>
         <p data-outfit-prompt-status role="status"></p>
+        <small>AI-generated images are visual interpretations. Product details and colors may vary depending on the AI tool and its ability to access product references.</small>
       </div>`;
-      modalBodyEl.querySelector('[data-outfit-prompt-text]').value = prompt;
+      const style = modalBodyEl.querySelector('[data-outfit-prompt-style]');
+      const appearance = modalBodyEl.querySelector('[data-model-appearance]');
+      const updatePrompt = () => {
+        outfitPromptPreferences.style = style.value;
+        outfitPromptPreferences.modelAppearance = appearance.value;
+        modalBodyEl.querySelector('[data-model-appearance-label]').hidden = style.value !== 'model';
+        modalBodyEl.querySelector('[data-outfit-prompt-text]').value = buildOutfitPrompt(items, outfitPromptPreferences);
+        modalBodyEl.querySelector('[data-outfit-prompt-status]').textContent = '';
+      };
+      style.addEventListener('change', updatePrompt);
+      appearance.addEventListener('input', updatePrompt);
+      updatePrompt();
       showModal();
       modalBodyEl.querySelector('[data-copy-outfit-prompt]').focus();
     }
