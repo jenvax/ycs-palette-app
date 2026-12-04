@@ -933,6 +933,9 @@
   #ycs-wardrobes .ycs-outfit-composition__board { position: relative; width: min(100%, calc(var(--board-limit) * var(--board-ratio))); aspect-ratio: var(--board-ratio); }
   #ycs-wardrobes .ycs-outfit-composition__piece, #ycs-wardrobes .ycs-outfit-composition__pair span { position: absolute; }
   #ycs-wardrobes .ycs-outfit-composition__piece svg { display: block; width: 100%; height: 100%; }
+  #ycs-wardrobes .ycs-outfit-prompt-button { align-self: flex-start; min-height: 44px; background: transparent; border: 0; padding: 4px 8px; cursor: pointer; color: #592eb3; font-weight: 600; }
+  #ycs-wardrobes [data-outfit-prompt-text] { width: 100%; min-height: 160px; resize: vertical; }
+  #ycs-wardrobes [data-outfit-prompt-status] { margin: 0; }
   #ycs-wardrobes .ycs-outfit-composition__piece--scarf > svg { transform: rotate(-6deg) scale(.91); }
   #ycs-wardrobes .ycs-outfit-composition__piece--belt > svg { transform: rotate(5deg) scale(.92); }
   #ycs-wardrobes .ycs-outfit-composition__pair { position: relative; width: 100%; height: 100%; }
@@ -966,7 +969,7 @@
 
 <script type="module">
   import { garmentPatterns, hasPatternScale, renderGarment, resolveGarmentStyle, resolvePatternScale, stylesForCategory,
-    outfitSlot, renderOutfitComposition, filterWardrobeItems, normalizeWardrobeHex as normalizeHex, orderWardrobeColors
+    outfitSlot, renderOutfitComposition, buildOutfitPrompt, filterWardrobeItems, normalizeWardrobeHex as normalizeHex, orderWardrobeColors
   } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
   import { guideModules, visibleGuideLessons } from {{ 'ycs-wardrobe-guide.js' | asset_url | json }};
 
@@ -1193,6 +1196,7 @@
           ${saved ? `<strong>${escapeHtml(saved.name)}</strong><span>${outfitIsDirty() ? 'Unsaved changes' : 'Saved outfit'}</span>` : ''}
           ${items.length ? renderOutfitComposition(items, renderGarment) : '<p class="ycs-outfit-panel__empty">Select pieces from your wardrobe to see how they look together.</p>'}
           ${outfitColorMarkup(items)}
+          ${items.length ? '<button type="button" class="ycs-outfit-prompt-button" data-outfit-prompt>AI Prompt</button>' : ''}
           <div class="ycs-outfit-actions">
             <button type="button" class="ycs-wardrobes__button" data-outfit-action="${saved ? 'updateOutfit' : 'createOutfit'}" ${items.length ? '' : 'disabled'}>${saved ? 'Save Changes' : 'Save Outfit'}</button>
             ${saved ? `<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-outfit-action="createOutfit" ${items.length ? '' : 'disabled'}>Save as New Outfit</button>
@@ -1201,6 +1205,27 @@
           ${items.length ? `<strong>${items.length} ${items.length === 1 ? 'piece' : 'pieces'}</strong><ul class="ycs-outfit-pieces">${items.map((item) =>
             `<li><span>${escapeHtml(item.description)}</span><button type="button" class="ycs-outfit-panel__clear" data-remove-outfit="${outfitSlot(item)}" aria-label="Remove ${escapeHtml(item.description)} from outfit">×</button></li>`).join('')}</ul>` : ''}
         </aside>`;
+    }
+
+    function savedOutfitPromptButton(wardrobe, outfit, pieces) {
+      return pieces.length ? `<button type="button" class="ycs-outfit-prompt-button" data-outfit-prompt="${escapeHtml(outfit.id)}"
+        data-wardrobe-id="${escapeHtml(wardrobe.id)}" aria-label="AI prompt for ${escapeHtml(outfit.name)}">AI Prompt</button>` : '';
+    }
+
+    function openOutfitPrompt(items) {
+      const prompt = buildOutfitPrompt(items);
+      if (!prompt) return;
+      modalTitleEl.textContent = 'Outfit AI Prompt';
+      modalBodyEl.innerHTML = `<div class="ycs-wardrobes-form">
+        <label>Prompt<textarea data-outfit-prompt-text rows="9" readonly></textarea></label>
+        <div class="ycs-wardrobes-form__actions">
+          <button type="button" class="ycs-wardrobes__button" data-copy-outfit-prompt>Copy Prompt</button>
+        </div>
+        <p data-outfit-prompt-status role="status"></p>
+      </div>`;
+      modalBodyEl.querySelector('[data-outfit-prompt-text]').value = prompt;
+      showModal();
+      modalBodyEl.querySelector('[data-copy-outfit-prompt]').focus();
     }
 
     function outfitTabs(wardrobe) {
@@ -1227,6 +1252,7 @@
             <span>${pieces.length ? `${pieces.length} ${pieces.length === 1 ? 'piece' : 'pieces'}` : 'No pieces remaining'}</span>
           </button>
           ${colorPreview(wardrobeColors({ items: pieces }), true)}
+          ${savedOutfitPromptButton(wardrobe, outfit, pieces)}
           <details class="ycs-wardrobe-menu"><summary aria-label="Manage ${escapeHtml(outfit.name)}">⋯</summary><div>
             <button type="button" data-open-outfit="${id}">Open Outfit</button>
             <button type="button" data-outfit-action="renameOutfit" data-outfit-id="${id}">Rename Outfit</button>
@@ -1285,6 +1311,7 @@
         </a>
         <div class="ycs-library-labels"><a href="${escapeHtml(wardrobeUrl(wardrobe.id).href)}" data-open-wardrobe="${escapeHtml(wardrobe.id)}">${escapeHtml(wardrobe.name)}</a></div>
         ${colorPreview(wardrobeColors({ items: pieces }), true)}
+        ${savedOutfitPromptButton(wardrobe, outfit, pieces)}
         <div class="ycs-library-actions">
           <button type="button" data-library-outfit="${escapeHtml(url.href)}" aria-label="Edit ${name}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 3 5 5L9 20l-6 1 1-6L16 3Zm-3 3 5 5"/></svg>Edit
@@ -1297,7 +1324,7 @@
         ${renderOutfitComposition(pieces, renderGarment, true)}
         <strong>${escapeHtml(outfit.name)}</strong>
       </a><p><a href="${escapeHtml(wardrobeUrl(wardrobe.id).href)}" data-open-wardrobe="${escapeHtml(wardrobe.id)}">${escapeHtml(wardrobe.name)}</a></p>
-        ${outfitColorMarkup(pieces)}</article>`;
+        ${outfitColorMarkup(pieces)}${savedOutfitPromptButton(wardrobe, outfit, pieces)}</article>`;
     }
 
     const guidePreview = root.dataset.guideAdmin === 'true';
@@ -1971,6 +1998,17 @@
     }
 
     root.addEventListener('click', async function (event) {
+      const promptButton = event.target.closest('[data-outfit-prompt]');
+      if (promptButton) {
+        const outfitId = promptButton.dataset.outfitPrompt;
+        const wardrobe = outfitId
+          ? state.wardrobes.find(({ id }) => id === promptButton.dataset.wardrobeId)
+          : activeWardrobe();
+        if (wardrobe) openOutfitPrompt(outfitId
+          ? resolveOutfitPieces(wardrobe, wardrobe.outfits.find(({ id }) => id === outfitId))
+          : selectedPieces(wardrobe));
+        return;
+      }
       if (event.target.closest('[data-bulk-clear]')) {
         selectedLibraryItems.clear();
         root.querySelectorAll('[data-library-select]').forEach((input) => { input.checked = false; });
@@ -2321,6 +2359,19 @@
     });
 
     modalEl.addEventListener('click', async function (event) {
+      if (event.target.closest('[data-copy-outfit-prompt]')) {
+        const field = modalBodyEl.querySelector('[data-outfit-prompt-text]');
+        const status = modalBodyEl.querySelector('[data-outfit-prompt-status]');
+        try {
+          await navigator.clipboard.writeText(field.value);
+          status.textContent = 'Prompt copied.';
+        } catch {
+          field.focus();
+          field.select();
+          status.textContent = 'Select Copy on your device to copy the prompt.';
+        }
+        return;
+      }
       if (event.target.closest('[data-ycs-wardrobe-close]')) {
         closeModal();
         return;
