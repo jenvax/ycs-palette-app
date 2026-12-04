@@ -181,10 +181,13 @@
     href="{% if has_paid_access %}
   /pages/draping-studio?mode=personal&amp;palette={{ request.params.palette | default: section.settings.default_palette | url_encode }}
   {% else %}
-  /pages/draping-studio
+  /products/photo-draping-studio
 {% endif %}">
     Draping Studio
   </a>
+  {% unless has_paid_access %}
+    {% render 'ycs-draping-unlock-dialog' %}
+  {% endunless %}
 {% endunless %}
         {% if is_admin %}
         <button
@@ -983,7 +986,15 @@
     openPhotoDrapingEl.href =
       `/pages/draping-studio?mode=personal&palette=${encodeURIComponent(paletteCode)}`;
   } else {
-    openPhotoDrapingEl.href = '/pages/draping-studio';
+    const unlockDialog = document.getElementById('ycs-draping-unlock');
+    if (unlockDialog && typeof unlockDialog.showModal === 'function') {
+      openPhotoDrapingEl.setAttribute('aria-haspopup', 'dialog');
+      openPhotoDrapingEl.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        unlockDialog.showModal();
+      });
+    }
   }
 }
     const paletteToken = `,${paletteCode},`;

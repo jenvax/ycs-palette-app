@@ -1,0 +1,20 @@
+<dialog id="ycs-draping-unlock" aria-labelledby="ycs-draping-unlock-title">
+  <h2 id="ycs-draping-unlock-title">Unlock Draping Studio</h2>
+  <p>Unlock Draping Studio for $10 to try your digital palette colors on your photo.</p>
+  <div class="ycs-draping-unlock-actions">
+    <a href="/products/photo-draping-studio">Unlock for $10</a>
+    <form method="dialog"><button type="submit" autofocus>Close</button></form>
+  </div>
+</dialog>
+<style>
+  #ycs-draping-unlock { width: min(430px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid #e7e3f0; border-radius: 8px; background: #fff; color: #12253f; }
+  #ycs-draping-unlock::backdrop { background: #12253f66; }
+  #ycs-draping-unlock h2 { color: #12253f; margin: 0 0 8px; font-size: 22px; }
+  #ycs-draping-unlock p { margin: 0 0 16px; color: #505868; }
+  .ycs-draping-unlock-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ycs-draping-unlock-actions form { margin: 0; }
+  .ycs-draping-unlock-actions :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid #592eb3; border-radius: 8px; font: inherit; font-weight: 600; text-decoration: none; }
+  .ycs-draping-unlock-actions a { background: #592eb3; color: #fff; }
+  .ycs-draping-unlock-actions a:hover, .ycs-draping-unlock-actions a:focus-visible { background: #48228f; color: #fff; }
+  .ycs-draping-unlock-actions button { background: #fff; color: #592eb3; cursor: pointer; }
+</style>
