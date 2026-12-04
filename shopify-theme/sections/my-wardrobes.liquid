@@ -734,8 +734,16 @@
   }
   .ycs-wardrobe-collection { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
   .ycs-wardrobe-home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ycs-wardrobe-library-item { padding: 16px; overflow-wrap: anywhere; }
-  .ycs-wardrobe-library-item svg { display: block; width: 100%; height: 110px; margin-bottom: 8px; }
+  #ycs-wardrobes .ycs-wardrobe-home article { overflow: hidden; border-radius: 24px; border-top: 5px solid #6546ce; box-shadow: 0 18px 45px #201c2d14; }
+  #ycs-wardrobes .ycs-wardrobe-home article > a { min-height: 155px; padding: 24px; }
+  #ycs-wardrobes .ycs-wardrobe-home strong { font-size: 22px; }
+  #ycs-wardrobes .ycs-wardrobe-library { grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); gap: 12px; }
+  #ycs-wardrobes .ycs-wardrobe-library-item { box-sizing: border-box; height: auto; min-width: 0; padding: 12px; overflow-wrap: anywhere; display: grid; align-content: start; gap: 6px; }
+  #ycs-wardrobes .ycs-wardrobe-library-item > svg { display: block; width: 100%; height: 84px; max-height: 84px; }
+  #ycs-wardrobes .ycs-wardrobe-library-item > p { margin: 0; }
+  #ycs-wardrobes .ycs-wardrobe-library-item > details { position: static; }
+  #ycs-wardrobes .ycs-library-filters { display: grid; gap: 8px; margin-bottom: 16px; }
+  #ycs-wardrobes .ycs-library-filters select { display: block; width: min(240px, 100%); }
   @media (max-width: 720px) { .ycs-wardrobe-home { grid-template-columns: 1fr; } }
   .ycs-wardrobe-summary { position: relative; border: 1px solid #e7e3f0; border-radius: 8px; }
   .ycs-wardrobe-summary > a { display: block; min-height: 130px; padding: 16px 56px 16px 16px; color: #12253f; text-decoration: none; overflow-wrap: anywhere; }
@@ -757,6 +765,7 @@
   .ycs-wardrobe-modes { display: flex; flex-wrap: wrap; gap: 8px; }
   .ycs-wardrobe-modes [aria-pressed="true"] { background: #f0ebff; color: #5c31bd !important; }
   #ycs-wardrobes :focus-visible { outline: 2px solid #5c31bd; outline-offset: 2px; }
+  #ycs-wardrobes [data-wardrobe-heading]:focus { outline: none; }
   #ycs-wardrobes .ycs-garment { display: block; width: 100%; height: 100%; }
   #ycs-wardrobes .ycs-wardrobe-card__garment { position: relative; display: grid; grid-template-rows: 108px 2.5em; align-items: center; width: 100%; padding: 4px 5px; border: 1px solid #e7e3f0; border-radius: 8px; background: #f9f8fb; color: #12253f; text-align: left; }
   #ycs-wardrobes .ycs-wardrobe-card__garment[aria-pressed="true"] { border-color: #6546ce; box-shadow: inset 0 0 0 1px #6546ce; background: #f0ebff; }
@@ -943,6 +952,7 @@
     function wardrobeUrl(id) {
       const url = new URL(location.href);
       url.searchParams.delete('collection');
+      url.searchParams.delete('outfit');
       if (id) url.searchParams.set('wardrobe', id);
       else url.searchParams.delete('wardrobe');
       if (id && id === state.activeWardrobeId && state.outfitTab === 'outfits') url.searchParams.set('view', 'outfits');
@@ -1045,13 +1055,13 @@
       return !outfitIsDirty() || window.confirm('Discard your unsaved outfit changes?');
     }
 
-    function openOutfit(wardrobe, outfit) {
+    function openOutfit(wardrobe, outfit, push = true) {
       if (state.outfitId !== outfit.id && !canDiscardOutfit()) return;
       if (state.outfitId !== outfit.id) {
         state.outfitSelections = Object.fromEntries(resolveOutfitPieces(wardrobe, outfit).map((item) => [outfitSlot(item), item.id]));
       }
       state.outfitId = outfit.id;
-      setOutfitTab('items');
+      setOutfitTab('items', push);
       root.setAttribute('data-mobile-outfit', '');
       refreshOutfit();
       bodyEl.querySelector('.ycs-outfit-panel h2')?.focus();
@@ -1142,6 +1152,10 @@
       });
     }
 
+    let libraryWardrobeId = '';
+    let libraryWishlistOnly = false;
+    const libraryColors = new Set();
+
     function renderCollection(section) {
       const wardrobes = state.wardrobes;
       const items = new Map();
@@ -1153,24 +1167,48 @@
       }
       if (section === 'items') {
         if (!items.size) return '<p>No wardrobe items yet.</p>';
-        return '<div class="ycs-wardrobe-collection">' + [...items.values()].map(({ item, wardrobes: assigned }) =>
+        const entries = [...items.values()];
+        const colors = orderWardrobeColors(wardrobeColors({ items: entries.map(({ item }) => item) }));
+        const available = new Set(colors.map(({ hex }) => hex));
+        for (const hex of libraryColors) if (!available.has(hex)) libraryColors.delete(hex);
+        const visible = new Set(filterWardrobeItems(entries.map(({ item }) => item), libraryColors).map(({ id }) => id));
+        const filters = `<div class="ycs-library-filters">
+          <label>Wardrobe<select data-library-wardrobe><option value="">All Wardrobes</option>
+            ${wardrobes.map(({ id, name }) => `<option value="${escapeHtml(id)}"${id === libraryWardrobeId ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('')}
+          </select></label>
+          <label><input type="checkbox" data-library-wishlist${libraryWishlistOnly ? ' checked' : ''}> Wish List only</label>
+          <strong>Item Colors</strong><div class="ycs-color-filters" role="group" aria-label="Filter items by color">
+            ${colors.map(({ hex, name }) => `<button type="button" data-color-filter="${hex}" title="${escapeHtml(name)}" aria-label="${escapeHtml(name)}" aria-pressed="${libraryColors.has(hex)}" style="--filter-color:${hex}"><span aria-hidden="true"></span></button>`).join('')}
+            ${libraryColors.size ? '<button type="button" data-clear-color-filters>Clear Colors</button>' : ''}
+          </div></div>`;
+        const matching = entries.filter(({ item, wardrobes: assigned }) =>
+          visible.has(item.id) && (!libraryWishlistOnly || item.wishlist) &&
+          (!libraryWardrobeId || assigned.some(({ id }) => id === libraryWardrobeId)));
+        return filters + '<div class="ycs-wardrobe-collection ycs-wardrobe-library">' + (matching.map(({ item, wardrobes: assigned }) =>
           `<article class="ycs-wardrobe-summary ycs-wardrobe-library-item">
             ${renderGarment(item, { fitted: true })}
             <strong>${escapeHtml(item.description)}</strong>
             ${item.wishlist ? '<small class="ycs-wardrobe-card__wishlist">Wish List</small>' : ''}
             <p>${assigned.map((entry) => `<a href="${escapeHtml(wardrobeUrl(entry.id).href)}" data-open-wardrobe="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</a>`).join(' · ')}</p>
-          </article>`).join('') + '</div>';
+            <details class="ycs-wardrobe-menu"><summary aria-label="Manage ${escapeHtml(item.description)}">⋯</summary><div>
+              <button type="button" data-library-edit="${escapeHtml(item.id)}">Edit Item</button>
+              <button type="button" data-library-delete="${escapeHtml(item.id)}">Delete Item</button>
+            </div></details>
+          </article>`).join('') || '<p>No items match these filters.</p>') + '</div>';
       }
       const outfits = wardrobes.flatMap((wardrobe) => (wardrobe.outfits || []).map((outfit) => ({ wardrobe, outfit })));
       if (section === 'outfits') {
         if (!outfits.length) return '<p>No saved outfits yet.</p>';
         return '<div class="ycs-wardrobe-collection">' + outfits.map(({ wardrobe, outfit }) => {
           const url = wardrobeUrl(wardrobe.id);
-          url.searchParams.set('view', 'outfits');
-          return `<article class="ycs-wardrobe-summary"><a href="${escapeHtml(url.href)}">
-            ${renderOutfitComposition(resolveOutfitPieces(wardrobe, outfit), renderGarment, true)}
-            <strong>${escapeHtml(outfit.name)}</strong><p>${escapeHtml(wardrobe.name)}</p>
-          </a></article>`;
+          url.searchParams.delete('view');
+          url.searchParams.set('outfit', outfit.id);
+          const pieces = resolveOutfitPieces(wardrobe, outfit);
+          return `<article class="ycs-wardrobe-summary ycs-library-outfit"><a href="${escapeHtml(url.href)}" data-library-outfit>
+            ${renderOutfitComposition(pieces, renderGarment, true)}
+            <strong>${escapeHtml(outfit.name)}</strong>
+          </a><p><a href="${escapeHtml(wardrobeUrl(wardrobe.id).href)}" data-open-wardrobe="${escapeHtml(wardrobe.id)}">${escapeHtml(wardrobe.name)}</a></p>
+            ${outfitColorMarkup(pieces)}</article>`;
         }).join('') + '</div>';
       }
       return '<div class="ycs-wardrobe-collection ycs-wardrobe-home">' + [
@@ -1366,6 +1404,7 @@
     modalEl.addEventListener('close', function () {
       paletteRequest++;
       state.editingItem = null;
+      state.editingWardrobeId = '';
       state.editingMode = 'edit';
       state.editingColors = [];
       state.outfitForm = null;
@@ -1507,7 +1546,7 @@
           </label>
           <label>Notes (optional)<textarea name="notes" maxlength="1000" rows="3">${escapeHtml(item?.notes || '')}</textarea></label>
           <div class="ycs-wardrobes-form__actions">
-            ${isNew ? '' : '<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--danger" data-ycs-remove-from-wardrobe>Remove from Wardrobe</button>'}
+            ${isNew || state.editingWardrobeId ? '' : '<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--danger" data-ycs-remove-from-wardrobe>Remove from Wardrobe</button>'}
             <button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-close>Cancel</button>
             <button type="submit" class="ycs-wardrobes__button">${isNew ? 'Add Item' : 'Save Changes'}</button>
           </div>
@@ -1516,8 +1555,9 @@
       `;
     }
 
-    function openItemModal(item) {
+    function openItemModal(item, librarySource = '') {
       state.editingItem = item;
+      state.editingWardrobeId = librarySource;
       state.editingMode = 'edit';
       state.garmentStyle = item.garmentStyle || '';
       state.pattern = item.pattern || '';
@@ -1591,12 +1631,50 @@
     }
 
     root.addEventListener('click', async function (event) {
+      const outfitPreview = event.target.closest('[data-library-outfit]');
+      if (outfitPreview && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        const { searchParams } = new URL(outfitPreview.href);
+        const wardrobe = state.wardrobes.find(({ id }) => id === searchParams.get('wardrobe'));
+        const outfit = wardrobe?.outfits.find(({ id }) => id === searchParams.get('outfit'));
+        if (outfit) {
+          event.preventDefault();
+          if (selectWardrobe(wardrobe.id)) {
+            history.replaceState(null, '', outfitPreview.href);
+            openOutfit(wardrobe, outfit, false);
+          }
+          return;
+        }
+      }
+      const libraryAction = event.target.closest('[data-library-edit], [data-library-delete]');
+      if (libraryAction) {
+        const id = libraryAction.dataset.libraryEdit || libraryAction.dataset.libraryDelete;
+        const source = state.wardrobes.find(({ items }) => items.some((item) => item.id === id));
+        const item = source?.items.find((item) => item.id === id);
+        if (!item) return;
+        if (libraryAction.hasAttribute('data-library-edit')) {
+          openItemModal(item, source.id);
+        } else if (window.confirm(`Delete "${item.description}" from all wardrobes and saved outfits? This cannot be undone.`)) {
+          libraryAction.disabled = true;
+          try {
+            await apiPost({ action: 'deleteItem', wardrobeId: source.id, itemId: id });
+            for (const wardrobe of state.wardrobes) wardrobe.items = wardrobe.items.filter((piece) => piece.id !== id);
+            render();
+            setStatus('Item deleted.', false);
+          } catch (error) {
+            setStatus(error.message || 'Could not delete item.', true);
+          } finally {
+            libraryAction.disabled = false;
+          }
+        }
+        return;
+      }
       const filter = event.target.closest('[data-color-filter]');
       if (filter || event.target.closest('[data-clear-color-filters]')) {
+        const selection = filter?.closest('.ycs-library-filters') || event.target.closest('.ycs-library-filters') ? libraryColors : state.colorFilters;
         const hex = filter?.dataset.colorFilter;
-        if (!hex) state.colorFilters.clear();
-        else if (state.colorFilters.has(hex)) state.colorFilters.delete(hex);
-        else state.colorFilters.add(hex);
+        if (!hex) selection.clear();
+        else if (selection.has(hex)) selection.delete(hex);
+        else selection.add(hex);
         render();
         (hex ? root.querySelector(`[data-color-filter="${hex}"]`) : root.querySelector('[data-color-filter]'))?.focus({ preventScroll: true });
         return;
@@ -2110,7 +2188,7 @@
       if (!form) return;
       event.preventDefault();
 
-      const wardrobe = activeWardrobe();
+      const wardrobe = activeWardrobe() || state.wardrobes.find(({ id }) => id === state.editingWardrobeId);
       if (!wardrobe) return;
       if (form.elements.newColorName.value.trim()) {
         modalMessage('Choose Add Color to include your custom color before saving.');
@@ -2166,6 +2244,15 @@
       }
     });
 
+    root.addEventListener('change', (event) => {
+      const control = event.target.matches('[data-library-wishlist]') ? '[data-library-wishlist]' : '[data-library-wardrobe]';
+      if (!event.target.matches(control)) return;
+      if (control === '[data-library-wishlist]') libraryWishlistOnly = event.target.checked;
+      else libraryWardrobeId = event.target.value;
+      render();
+      root.querySelector(control)?.focus();
+    });
+
     selectEl.addEventListener('change', function () {
       selectWardrobe(selectEl.value);
     });
@@ -2184,7 +2271,10 @@
       }
       state.outfitTab = query.get('view') === 'outfits' ? 'outfits' : 'items';
       root.removeAttribute('data-mobile-outfit');
-      render();
+      const wardrobe = activeWardrobe();
+      const outfit = wardrobe?.outfits.find(({ id }) => id === query.get('outfit'));
+      if (outfit) openOutfit(wardrobe, outfit, false);
+      else render();
     });
     window.addEventListener('beforeunload', (event) => {
       if (outfitIsDirty()) {
@@ -2197,7 +2287,14 @@
 
     const initial = root.wardrobeInitial;
     delete root.wardrobeInitial;
-    loadWardrobes(initial);
+    loadWardrobes(initial).then((loaded) => {
+      if (!loaded) return;
+      const outfitId = new URLSearchParams(location.search).get('outfit');
+      const wardrobe = activeWardrobe();
+      const outfit = outfitId && wardrobe?.outfits.find((entry) => entry.id === outfitId);
+      if (outfit) openOutfit(wardrobe, outfit, false);
+      else if (outfitId) setStatus('This outfit is no longer available.', true);
+    });
   })();
 </script>
 {% endif %}

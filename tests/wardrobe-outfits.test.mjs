@@ -97,7 +97,10 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
   assert.equal((await send("updateOutfit", { outfitId: copy.id, name: "Travel", itemIds: ["top"] })).status, 200);
   assert.equal((await send("updateItem", { itemId: "top", itemType: "top", description: "Teal sweater", colors: [{ hex: "#00515B" }] })).status, 200);
   assert.equal((await get()).items.find((item) => item.id === "top").description, "Teal sweater");
-  assert.equal((await send("removeFromWardrobe", { itemId: "top" })).status, 200);
+  assert.equal((await send("assignItem", { itemId: "top", targetWardrobeId: "summer" })).status, 200);
+  assert.equal((await send("deleteItem", { itemId: "top" }, "other")).status, 404);
+  assert.equal((await send("deleteItem", { itemId: "top", wardrobeId: "summer" })).status, 200);
+  assert.ok(!records.some(({ fields }) => fields.ItemId === "top"));
   const wardrobe = await get();
   assert.deepEqual(wardrobe.outfits.find((entry) => entry.id === original.id).itemIds, ["bottom"]);
   assert.deepEqual(wardrobe.outfits.find((entry) => entry.id === copy.id).itemIds, []);

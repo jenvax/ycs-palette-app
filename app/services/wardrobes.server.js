@@ -678,7 +678,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       return Response.json({ wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: responseHeaders });
     }
 
-    if (actionName === "removeFromWardrobe") {
+    if (actionName === "deleteItem" || actionName === "removeFromWardrobe") {
       const wardrobeId = cleanString(body.wardrobeId);
       const itemId = cleanString(body.itemId);
       if (!wardrobeId) return Response.json({ error: "Missing wardrobeId" }, { status: 400, headers: responseHeaders });
@@ -686,6 +686,10 @@ export async function wardrobeResponse(request, ownerCustomerId) {
 
       await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
       const item = await requireOwnedItem(ownerCustomerId, wardrobeId, itemId);
+      if (actionName === "deleteItem") {
+        await airtableRequest({ method: "DELETE", recordId: item.id });
+        return Response.json({ success: true }, { headers: responseHeaders });
+      }
       await removeItemAssignment(item, wardrobeId);
 
       return Response.json({ success: true, wardrobe: await readWardrobe(ownerCustomerId, wardrobeId) }, { headers: responseHeaders });
