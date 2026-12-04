@@ -14,7 +14,7 @@
 
     <nav class="my-ycs-submenu" aria-label="Wardrobe navigation">
       <div class="my-ycs-submenu__inner">
-        <a href="{{ request.path }}" class="is-active" data-wardrobe-back>My Wardrobes</a>
+        <a href="{{ request.path }}" class="is-active" data-wardrobe-back>Wardrobe Builder</a>
       </div>
     </nav>
 
@@ -733,6 +733,10 @@
     #ycs-wardrobes .ycs-outfit-panel { top: 144px; }
   }
   .ycs-wardrobe-collection { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+  .ycs-wardrobe-home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ycs-wardrobe-library-item { padding: 16px; overflow-wrap: anywhere; }
+  .ycs-wardrobe-library-item svg { display: block; width: 100%; height: 110px; margin-bottom: 8px; }
+  @media (max-width: 720px) { .ycs-wardrobe-home { grid-template-columns: 1fr; } }
   .ycs-wardrobe-summary { position: relative; border: 1px solid #e7e3f0; border-radius: 8px; }
   .ycs-wardrobe-summary > a { display: block; min-height: 130px; padding: 16px 56px 16px 16px; color: #12253f; text-decoration: none; overflow-wrap: anywhere; }
   .ycs-wardrobe-summary > a:hover { background: #f0ebff; }
@@ -938,6 +942,7 @@
 
     function wardrobeUrl(id) {
       const url = new URL(location.href);
+      url.searchParams.delete('collection');
       if (id) url.searchParams.set('wardrobe', id);
       else url.searchParams.delete('wardrobe');
       if (id && id === state.activeWardrobeId && state.outfitTab === 'outfits') url.searchParams.set('view', 'outfits');
@@ -1137,10 +1142,57 @@
       });
     }
 
+    function renderCollection(section) {
+      const wardrobes = state.wardrobes;
+      const items = new Map();
+      for (const wardrobe of wardrobes) {
+        for (const item of wardrobe.items) {
+          if (!items.has(item.id)) items.set(item.id, { item, wardrobes: [] });
+          items.get(item.id).wardrobes.push(wardrobe);
+        }
+      }
+      if (section === 'items') {
+        if (!items.size) return '<p>No wardrobe items yet.</p>';
+        return '<div class="ycs-wardrobe-collection">' + [...items.values()].map(({ item, wardrobes: assigned }) =>
+          `<article class="ycs-wardrobe-summary ycs-wardrobe-library-item">
+            ${renderGarment(item, { fitted: true })}
+            <strong>${escapeHtml(item.description)}</strong>
+            ${item.wishlist ? '<small class="ycs-wardrobe-card__wishlist">Wish List</small>' : ''}
+            <p>${assigned.map((entry) => `<a href="${escapeHtml(wardrobeUrl(entry.id).href)}" data-open-wardrobe="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</a>`).join(' · ')}</p>
+          </article>`).join('') + '</div>';
+      }
+      const outfits = wardrobes.flatMap((wardrobe) => (wardrobe.outfits || []).map((outfit) => ({ wardrobe, outfit })));
+      if (section === 'outfits') {
+        if (!outfits.length) return '<p>No saved outfits yet.</p>';
+        return '<div class="ycs-wardrobe-collection">' + outfits.map(({ wardrobe, outfit }) => {
+          const url = wardrobeUrl(wardrobe.id);
+          url.searchParams.set('view', 'outfits');
+          return `<article class="ycs-wardrobe-summary"><a href="${escapeHtml(url.href)}">
+            ${renderOutfitComposition(resolveOutfitPieces(wardrobe, outfit), renderGarment, true)}
+            <strong>${escapeHtml(outfit.name)}</strong><p>${escapeHtml(wardrobe.name)}</p>
+          </a></article>`;
+        }).join('') + '</div>';
+      }
+      return '<div class="ycs-wardrobe-collection ycs-wardrobe-home">' + [
+        ['items', 'My Items', items.size, 'item'],
+        ['wardrobes', 'My Wardrobes', wardrobes.length, 'wardrobe'],
+        ['outfits', 'My Outfits', outfits.length, 'saved outfit']
+      ].map(([key, label, count, noun]) => {
+        const url = wardrobeUrl('');
+        url.searchParams.set('collection', key);
+        return `<article class="ycs-wardrobe-summary"><a href="${escapeHtml(url.href)}" data-wardrobe-collection>
+          <strong>${label}</strong><p>${count} ${noun}${count === 1 ? '' : 's'}</p>
+        </a></article>`;
+      }).join('') + '</div>';
+    }
+
     function render() {
       const wardrobe = activeWardrobe();
+      const section = new URLSearchParams(location.search).get('collection');
+      const titles = { items: 'My Items', wardrobes: 'My Wardrobes', outfits: 'My Outfits' };
 
-      root.querySelector('[data-wardrobe-heading]').textContent = wardrobe ? wardrobe.name : 'My Wardrobes';
+      root.querySelector('[data-wardrobe-heading]').textContent = wardrobe ? wardrobe.name
+        : Object.hasOwn(titles, section) ? titles[section] : 'Wardrobe Builder';
       const headerColors = root.querySelector('[data-wardrobe-header-colors]');
       const colors = wardrobe ? orderWardrobeColors(wardrobeColors(wardrobe)) : [];
       const available = new Set(colors.map(({ hex }) => hex));
@@ -1157,10 +1209,14 @@
       count.hidden = !wardrobe;
       count.textContent = wardrobe ? `${wardrobe.items.length} wardrobe ${wardrobe.items.length === 1 ? 'piece' : 'pieces'}` : '';
       root.querySelector('[data-wardrobe-back]').setAttribute('aria-current', wardrobe ? 'location' : 'page');
-      root.querySelector('[data-wardrobe-intro]').hidden = Boolean(wardrobe);
-      root.querySelector('[data-wardrobe-create]').hidden = Boolean(wardrobe) || !state.wardrobes.length;
+      root.querySelector('[data-wardrobe-intro]').hidden = Boolean(wardrobe) || Object.hasOwn(titles, section);
+      root.querySelector('[data-wardrobe-create]').hidden = Boolean(wardrobe) || section !== 'wardrobes' || !state.wardrobes.length;
       controlsEl.hidden = !wardrobe;
       if (!wardrobe) {
+        if (section !== 'wardrobes') {
+          bodyEl.innerHTML = renderCollection(section);
+          return;
+        }
         bodyEl.innerHTML = state.wardrobes.length
           ? `<div class="ycs-wardrobe-collection">${state.wardrobes.map((entry) => `
             <article class="ycs-wardrobe-summary"><a href="${escapeHtml(wardrobeUrl(entry.id).href)}" data-open-wardrobe="${escapeHtml(entry.id)}">
@@ -1576,6 +1632,14 @@
         refreshOutfit();
         if (expanded) bodyEl.querySelector('.ycs-outfit-panel h2')?.focus();
         else bodyEl.querySelector('[data-mobile-outfit-toggle]')?.focus();
+        return;
+      }
+      const collection = event.target.closest('[data-wardrobe-collection], [data-wardrobe-back]');
+      if (collection && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !activeWardrobe()) {
+        event.preventDefault();
+        history.pushState(null, '', collection.matches('[data-wardrobe-back]') ? wardrobeUrl('') : collection.href);
+        render();
+        root.querySelector('[data-wardrobe-heading]').focus();
         return;
       }
       const open = event.target.closest('[data-open-wardrobe], [data-wardrobe-back]');
