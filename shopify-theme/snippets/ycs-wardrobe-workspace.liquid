@@ -1209,17 +1209,18 @@
     }
 
     const outfitPromptPreferences = { style: 'flat-lay', modelAppearance: '' };
+    const temporaryBodyProfilePrompt = true;
 
     function openOutfitPrompt(items) {
       if (!buildOutfitPrompt(items)) return;
       modalTitleEl.textContent = 'Outfit AI Prompt';
       modalBodyEl.innerHTML = `<div class="ycs-wardrobes-form">
-        <label>Visualization style<select data-outfit-prompt-style>
+        ${temporaryBodyProfilePrompt ? '' : `<label>Visualization style<select data-outfit-prompt-style>
           ${outfitPromptStyles.map(({ id, label }) => `<option value="${id}"${id === outfitPromptPreferences.style ? ' selected' : ''}>${label}</option>`).join('')}
         </select></label>
         <label data-model-appearance-label hidden>Model appearance (optional)
           <input data-model-appearance maxlength="500" value="${escapeHtml(outfitPromptPreferences.modelAppearance)}">
-        </label>
+        </label>`}
         <p>For a more accurate outfit visualization, include product links in your wardrobe item notes. AI tools that can access product photographs may use them as visual references.</p>
         <label>Prompt<textarea data-outfit-prompt-text rows="9" readonly></textarea></label>
         <div class="ycs-wardrobes-form__actions">
@@ -1231,14 +1232,18 @@
       const style = modalBodyEl.querySelector('[data-outfit-prompt-style]');
       const appearance = modalBodyEl.querySelector('[data-model-appearance]');
       const updatePrompt = () => {
+        if (temporaryBodyProfilePrompt) {
+          modalBodyEl.querySelector('[data-outfit-prompt-text]').value = buildOutfitPrompt(items, { style: 'body-profile' });
+          return;
+        }
         outfitPromptPreferences.style = style.value;
         outfitPromptPreferences.modelAppearance = appearance.value;
         modalBodyEl.querySelector('[data-model-appearance-label]').hidden = style.value !== 'model';
         modalBodyEl.querySelector('[data-outfit-prompt-text]').value = buildOutfitPrompt(items, outfitPromptPreferences);
         modalBodyEl.querySelector('[data-outfit-prompt-status]').textContent = '';
       };
-      style.addEventListener('change', updatePrompt);
-      appearance.addEventListener('input', updatePrompt);
+      style?.addEventListener('change', updatePrompt);
+      appearance?.addEventListener('input', updatePrompt);
       updatePrompt();
       showModal();
       modalBodyEl.querySelector('[data-copy-outfit-prompt]').focus();
