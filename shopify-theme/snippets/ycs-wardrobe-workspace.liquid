@@ -99,6 +99,7 @@
   .ycs-wardrobe-generation [data-generation-status] { flex-basis: 100%; color: #592eb3; }
   .ycs-wardrobe-generation [data-generation-status]:empty { display: none; }
   .ycs-wardrobe-generation button:disabled { opacity: .65; cursor: wait; }
+  .ycs-generation-result { margin: 0 0 12px; color: #592eb3; }
 
   .ycs-wardrobes {
     max-width: 1180px;
@@ -984,11 +985,12 @@
   #ycs-wardrobes .ycs-saved-outfit > details { background: #fff; border-radius: 8px; }
   #ycs-wardrobes .ycs-mobile-outfit-bar { display: none; }
   @media (min-width: 801px) and (min-height: 960px) {
-    #ycs-wardrobes .ycs-outfit-panel { position: sticky; top: 144px; }
+    #ycs-wardrobes .ycs-outfit-sidebar { position: sticky; top: 144px; align-self: start; min-width: 0; }
   }
   @media (max-width: 800px) {
     #ycs-wardrobes .ycs-wardrobes__workspace { grid-template-columns: minmax(0, 1fr); }
     #ycs-wardrobes .ycs-outfit-panel { display: none; }
+    #ycs-wardrobes:not([data-mobile-outfit]) .ycs-outfit-sidebar { display: none; }
     #ycs-wardrobes[data-mobile-outfit] .ycs-outfit-panel { display: grid; }
     #ycs-wardrobes[data-mobile-outfit] .ycs-wardrobes__rows { display: none; }
     #ycs-wardrobes .ycs-mobile-outfit-bar { display: flex; position: sticky; bottom: 0; justify-content: space-between; align-items: center; padding: 8px 0; gap: 8px; z-index: 5; background: #fff; border-top: 1px solid var(--my-ycs-border, #e7e3f0); }
@@ -1284,18 +1286,26 @@
     const generatingOutfits = new Set();
     const generationMessages = new Map();
 
+    function generationStatus(wardrobe) {
+      return `<p class="ycs-generation-result" role="status" data-generation-status tabindex="-1">${escapeHtml(generationMessages.get(wardrobe.id) || '')}</p>`;
+    }
+
+    function outfitSidebarMarkup(wardrobe) {
+      const busy = generatingOutfits.has(wardrobe.id);
+      const more = wardrobe.outfits.some(({ id }) => id.startsWith('outfit_auto_'));
+      return `<div class="ycs-outfit-sidebar">${outfitPanelMarkup(wardrobe)}<div class="ycs-wardrobe-generation">
+        <button type="button" class="ycs-wardrobes__button" data-generate-outfits aria-busy="${busy}" ${busy ? 'disabled' : ''}>${busy ? 'Creating outfits...' : more ? 'Create 10 More Outfits' : 'Create 10 Outfits'}</button>
+        <p>Discover new outfit combinations using the pieces in this wardrobe.</p>
+        ${generationStatus(wardrobe)}
+      </div></div>`;
+    }
+
     function outfitTabs(wardrobe) {
       const items = wardrobeUrl(wardrobe.id);
       items.searchParams.delete('view');
       const outfits = new URL(items);
       outfits.searchParams.set('view', 'outfits');
-      const busy = generatingOutfits.has(wardrobe.id);
-      const more = wardrobe.outfits.some(({ id }) => id.startsWith('outfit_auto_'));
-      return `<div class="ycs-wardrobe-generation">
-        <button type="button" class="ycs-wardrobes__button" data-generate-outfits aria-busy="${busy}" ${busy ? 'disabled' : ''}>${busy ? 'Creating outfits...' : more ? 'Create 10 More Outfits' : 'Create 10 Outfits'}</button>
-        <p>Discover new outfit combinations using the pieces in this wardrobe.</p>
-        <p role="status" data-generation-status>${escapeHtml(generationMessages.get(wardrobe.id) || '')}</p>
-      </div><nav class="ycs-wardrobe-tabs" aria-label="Wardrobe views">
+      return `<nav class="ycs-wardrobe-tabs" aria-label="Wardrobe views">
         <a href="${escapeHtml(items.href)}" data-outfit-tab="items" ${state.outfitTab === 'items' ? 'aria-current="page"' : ''}>Wardrobe Items</a>
         <a href="${escapeHtml(outfits.href)}" data-outfit-tab="outfits" ${state.outfitTab === 'outfits' ? 'aria-current="page"' : ''}>Saved Outfits (${wardrobe.outfits?.length || 0})</a>
       </nav>`;
@@ -1327,7 +1337,6 @@
         if (state.activeWardrobeId === id) {
           if (showOutfits && !outfitIsDirty() && state.outfitTab !== 'outfits') setOutfitTab('outfits');
           else render();
-          bodyEl.querySelector('[data-generation-status]')?.setAttribute('tabindex', '-1');
           bodyEl.querySelector('[data-generation-status]')?.focus({ preventScroll: true });
         }
       }
@@ -1644,7 +1653,7 @@
         .join('');
 
       if (state.outfitTab === 'outfits') {
-        bodyEl.innerHTML = outfitTabs(wardrobe) + savedOutfitCards(wardrobe);
+        bodyEl.innerHTML = outfitTabs(wardrobe) + (generationMessages.has(wardrobe.id) ? generationStatus(wardrobe) : '') + savedOutfitCards(wardrobe);
         return;
       }
 
@@ -1653,7 +1662,7 @@
           <p>Start by adding a few pieces you already own. Choose a garment style, select its colors and watch your wardrobe come together.</p>
           <button type="button" class="ycs-wardrobes__button" data-ycs-add-item-type="top">Add Your First Item</button></div>`;
         bodyEl.innerHTML = outfitTabs(wardrobe) +
-          `<div class="ycs-wardrobes__workspace"><div class="ycs-wardrobes__rows">${empty}</div>${outfitPanelMarkup(wardrobe)}</div>${mobileOutfitMarkup(wardrobe)}`;
+          `<div class="ycs-wardrobes__workspace"><div class="ycs-wardrobes__rows">${empty}</div>${outfitSidebarMarkup(wardrobe)}</div>${mobileOutfitMarkup(wardrobe)}`;
         return;
       }
 
@@ -1687,7 +1696,7 @@
           <div class="ycs-wardrobes__rows">
             ${rows || '<div class="ycs-wardrobes__empty"><h2>No matching pieces</h2><p>Clear your filters to see the full wardrobe.</p><button type="button" class="ycs-wardrobes__button" data-clear-color-filters>Clear Filters</button></div>'}
           </div>
-          ${outfitPanelMarkup(wardrobe)}
+          ${outfitSidebarMarkup(wardrobe)}
         </div>
         ${mobileOutfitMarkup(wardrobe)}
       `;

@@ -8,7 +8,7 @@ const depthPanels = {
   "wide-leg-jeans": "M50 44.8L46 127.6H41Q44 70 50 44.8Z M50 44.8Q57 80.8 58 129.4L53 127.6Z",
   "wrap-dress": "M62 45L49 56L39 88L44 89L54 58L64 49Z",
   "leather-jacket": "M30 32L42 34L38 42L52 53L48 55L34 45L38 36L29 35Z M61 31L67 39L49 82L46 82L62 40L56 33Z",
-  "denim-jacket": "M29 38L44 39V43L29 42Z M56 39L71 38V42L56 43Z",
+  "denim-jacket": "M29 41H43V45L36 48L29 45Z M57 41H71V45L64 48L57 45Z",
   loafers: "M70 67Q81 63 93 62L92 76H70Z",
   shoe: "M7 62Q23 66 54 65Q82 65 95 60L94 66Q81 72 57 71L8 69Z",
   "tote-bag": "M18 49L17 83L23 84L23 50Z M82 49L83 83L77 84L77 50Z"
@@ -50,7 +50,8 @@ export function hasPatternScale(pattern) {
 }
 
 function matchesCategory(style, category) {
-  return style.category === category || (style.id === "button-down" && category === "outer_layer");
+  return style.category === category ||
+    (category === "outer_layer" && (style.id === "button-down" || style.id === "linen-button-shirt"));
 }
 
 export function stylesForCategory(category) {

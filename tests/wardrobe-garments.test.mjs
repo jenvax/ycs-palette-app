@@ -8,12 +8,13 @@ import * as runtime from "../shopify-theme/assets/ycs-wardrobe-runtime.js";
 const colors = [{ hex: "#FAF5E3" }, { hex: "#00515B" }, { hex: "#AC3434" }];
 
 test("garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
-  assert.equal(Object.keys(garmentLibrary).length, 66);
-  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 66);
+  assert.equal(Object.keys(garmentLibrary).length, 68);
+  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 68);
   assert.equal(runtime.resolveGarmentStyle("dress_jumpsuit", "square-neck-midi-dress").name, "Square-Neck Midi Dress");
   for (const id of ["slides", "sandals", "block-heel-sandals", "walking-sandals", "flip-flops", "kitten-heels", "espadrilles"]) assert.equal(runtime.resolveGarmentStyle("shoe", id).id, id);
   assert.equal(resolveGarmentStyle("top", "oversized-sweater").id, "oversized-sweater");
   assert.ok(runtime.stylesForCategory("top").some(({ id }) => id === "oversized-sweater"));
+  assert.equal(runtime.resolveGarmentStyle("top", "knit-sweater-tank").name, "Knit Sweater Tank");
   for (const style of Object.values(garmentLibrary)) {
     const svg = renderGarment({ itemType: style.category, garmentStyle: style.id, colors: colors.slice(0, 1) });
     const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -24,8 +25,10 @@ test("garment templates have distinct silhouettes, transparent edges and visible
   }
 });
 
-test("the Button-Down Shirt is selectable in both Tops and Outer Layers", () => {
+test("both button shirts are selectable in Tops and Outer Layers", () => {
   for (const category of ["top", "outer_layer"]) {
+    assert.equal(runtime.resolveGarmentStyle(category, "linen-button-shirt").name, "Linen Button Shirt");
+    assert.ok(runtime.stylesForCategory(category).some(({ id }) => id === "linen-button-shirt"));
     assert.ok(runtime.stylesForCategory(category).some(({ id }) => id === "button-down"));
     assert.equal(resolveGarmentStyle(category, "button-down").id, "button-down");
   }
