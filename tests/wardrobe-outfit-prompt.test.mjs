@@ -2,15 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildOutfitPrompt, outfitPromptStyles, splitOutfitProductNotes } from "../shopify-theme/assets/ycs-wardrobe-runtime.js";
 
-test("temporary body-profile prompt uses the fixed profile and real outfit data", () => {
-  const prompt = buildOutfitPrompt([{ itemType: "top", garmentStyle: "tank-top", description: "My tank",
-    colors: [{ name: "Midnight", hex: "#002F4C" }], notes: "Ribbed. https://shop.example/tank" }], { style: "body-profile" });
-  assert.match(prompt, /full-length fashion editorial photograph/);
-  assert.match(prompt, /5 feet 5 inches.*145 pounds.*US 8.*Pear-shaped/s);
-  assert.match(prompt, /Product Reference Accuracy.*Garment Fit and Styling.*Outfit Items.*Photography and Composition/s);
-  assert.match(prompt, /Midnight \(#002F4C\) Tank Top\nCategory: Tops\nItem name: My tank\nNotes: Ribbed\.\nProduct Reference URL: https:\/\/shop\.example\/tank/);
-});
-
 test("outfit prompts use saved garment styles, every color, item names and notes", () => {
   const prompt = buildOutfitPrompt([
     { itemType: "top", garmentStyle: "sweater", description: "My olive knit", notes: "Short sleeves\nMock neck",
