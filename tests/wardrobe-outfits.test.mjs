@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { wardrobeResponse } from "../app/services/wardrobes.server.js";
 import { outfitLayout, renderOutfitComposition } from "../shopify-theme/assets/ycs-outfit-composition.js";
 import { renderGarment } from "../shopify-theme/assets/ycs-garments.js";
@@ -7,6 +9,28 @@ import { outfitSignature, suggestOutfits } from "../app/services/outfit-generati
 import { summarizeWardrobeOutfits, readCapsuleMode, writeCapsuleMode } from "../shopify-theme/assets/ycs-outfit-usage.js";
 
 const types = ["top", "bottom", "dress_jumpsuit", "outer_layer", "shoe", "bag"];
+
+test("Item Usage renders the full list and live segment counts without a sticky or scrolling panel", async () => {
+  const theme = await readFile(new URL("../shopify-theme/snippets/ycs-wardrobe-workspace.liquid", import.meta.url), "utf8");
+  const markup = theme.slice(theme.indexOf("    function outfitDiscovery("), theme.indexOf("    function generationStatus("));
+  const view = { capsule: true, pane: "usage", usage: "all", sort: "least" };
+  const render = runInNewContext(markup + "\noutfitDiscovery", {
+    summarizeWardrobeOutfits, usageView: () => view, typeOrder: types, typeLabels: {},
+    escapeHtml: String, renderGarment: () => "<svg></svg>", outfitCountLabel: (n) => `${n} outfits`,
+    generateButton: () => "<button>Generate</button>", generationStatus: () => "", savedOutfitCards: () => "<p>Outfits</p>"
+  });
+  for (const count of [3, 80]) {
+    const items = Array.from({ length: count }, (_, i) => ({ id: `item-${i}`, itemType: "top", description: `Piece ${String(i).padStart(3, "0")}` }));
+    const html = render({ items, outfits: [{ itemIds: ["item-0"] }] });
+    assert.ok(html.includes(`All (${count})`));
+    assert.ok(html.includes(`Unused (${count - 1})`));
+    assert.ok(html.includes("Used (1)"));
+    assert.equal((html.match(/class="ycs-usage-action ycs-usage-item"/g) || []).length, count);
+    assert.ok(html.includes(`data-usage-item="item-${count - 1}"`));
+  }
+  const styles = theme.slice(theme.indexOf("<style>"), theme.indexOf("</style>"));
+  assert.doesNotMatch(styles, /\.ycs-(?:usage-(?:panel|controls|heading|item)|outfit-discovery)[^{}]*\{[^{}]*(?:position:\s*(?:sticky|fixed)|overflow(?:-y)?:\s*(?:auto|scroll)|max-height:)/);
+});
 
 test("Capsule Mode defaults off and stays independent per wardrobe", () => {
   const values = new Map();

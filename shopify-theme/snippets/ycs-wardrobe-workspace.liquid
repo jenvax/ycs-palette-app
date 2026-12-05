@@ -132,18 +132,27 @@
   #ycs-wardrobes .ycs-segments { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: #f6f4f9; }
   #ycs-wardrobes .ycs-segments .ycs-usage-action { padding-inline: 10px; border-radius: 6px; color: #505868; }
   #ycs-wardrobes .ycs-segments .ycs-usage-action[aria-pressed="true"] { box-shadow: none; color: #45258c; background: #ebe4fb; font-weight: 600; }
-  #ycs-wardrobes .ycs-usage-panel { padding: 12px; border: 1px solid var(--my-ycs-border, #e7e3f0); border-radius: 8px; }
-  #ycs-wardrobes .ycs-usage-panel summary { cursor: pointer; padding: 8px 0; }
-  #ycs-wardrobes .ycs-usage-panel .ycs-usage-toolbar label { flex-basis: 100%; }
+  #ycs-wardrobes .ycs-usage-panel { min-width: 0; padding: 10px 12px; border: 1px solid var(--my-ycs-border, #e7e3f0); border-radius: 8px; }
+  #ycs-wardrobes .ycs-usage-controls { margin-bottom: 4px; }
+  #ycs-wardrobes .ycs-usage-heading { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #ycs-wardrobes .ycs-usage-heading h2 { margin: 0; }
+  #ycs-wardrobes .ycs-usage-controls p { margin: 0 0 6px; color: #505868; font-size: 13px; }
+  #ycs-wardrobes .ycs-usage-controls .ycs-usage-sort { margin: 5px 0; font-size: 12px; }
+  #ycs-wardrobes .ycs-usage-options summary { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; cursor: pointer; list-style: none; color: #5c31bd; }
+  #ycs-wardrobes .ycs-usage-options summary::-webkit-details-marker { display: none; }
+  #ycs-wardrobes .ycs-usage-options .ycs-usage-toolbar { position: absolute; inset: 100% 0 auto auto; z-index: 3; display: grid; width: min(100%, 250px); margin: 0; padding: 10px; background: white; border: 1px solid #e7e3f0; border-radius: 8px; box-shadow: 0 4px 14px #201c2d18; }
+  #ycs-wardrobes .ycs-usage-controls .ycs-segments .ycs-usage-action { padding-inline: 7px; font-size: 12px; }
+  #ycs-wardrobes .ycs-outfit-results { min-width: 0; scroll-margin-top: 144px; }
   #ycs-wardrobes .ycs-usage-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px 14px; }
   #ycs-wardrobes .ycs-usage-toolbar label { display: grid; flex: 1 1 95px; min-width: 0; }
   #ycs-wardrobes .ycs-usage-toolbar select { min-height: 44px; width: 100%; }
   #ycs-wardrobes .ycs-usage-action { min-height: 44px; border: 0; background: transparent; color: #5c31bd; cursor: pointer; text-align: left; font: inherit; }
   #ycs-wardrobes .ycs-usage-action[aria-pressed="true"], #ycs-wardrobes .ycs-outfit-stats button[aria-pressed="true"] { background: #f0ebff; box-shadow: inset 0 0 0 1px #6546ce; }
-  #ycs-wardrobes .ycs-usage-item { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; border-radius: 6px; padding: 4px; margin-block: 3px; color: #12253f; }
-  #ycs-wardrobes .ycs-usage-item strong { font-weight: 600; }
+  #ycs-wardrobes .ycs-usage-item { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; border-radius: 6px; padding: 3px 4px; margin: 0; color: #12253f; }
+  #ycs-wardrobes .ycs-usage-item:hover { background: #f6f4f9; }
+  #ycs-wardrobes .ycs-usage-item strong { font-weight: 600; font-size: 13px; }
   #ycs-wardrobes .ycs-usage-item span span { color: #505868; font-size: 12px; }
-  #ycs-wardrobes .ycs-usage-item svg { width: 44px; height: 44px; }
+  #ycs-wardrobes .ycs-usage-item svg { width: 40px; height: 40px; }
   #ycs-wardrobes .ycs-usage-item span { display: block; overflow-wrap: anywhere; }
   #ycs-wardrobes .ycs-usage-item progress { display: block; width: 100%; height: 6px; accent-color: #6546ce; }
   #ycs-wardrobes .ycs-usage-preview svg { width: 80px; height: 80px; }
@@ -155,9 +164,6 @@
   #ycs-wardrobes .ycs-saved-outfit > details { background: transparent; }
   #ycs-wardrobes .ycs-saved-outfit > [data-open-outfit] strong { font-size: 14px; font-weight: 600; }
   #ycs-wardrobes .ycs-saved-outfit .ycs-outfit-composition--compact { height: auto; aspect-ratio: 1; }
-  @media (min-width: 801px) {
-    #ycs-wardrobes .ycs-usage-controls { position: sticky; top: 142px; background: white; z-index: 2; padding-bottom: 4px; }
-  }
   @media (max-width: 800px) {
     #ycs-wardrobes .ycs-outfit-discovery { grid-template-columns: minmax(0, 1fr); gap: 0; }
     #ycs-wardrobes .ycs-usage-switch { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -1344,6 +1350,8 @@
       const matching = wardrobe.outfits.filter(({ itemIds }) => !item || itemIds.includes(item.id));
       const shown = matching.filter(({ favorite }) => !view.favorites || favorite);
       const counts = stats.counts;
+      const usageCounts = { all: wardrobe.items.length, unused: stats.unused, used: wardrobe.items.length - stats.unused };
+      const sortOptions = [['least','Least used first'],['most','Most used first'],['name','Item name']];
       const options = (values, selected) => values.map(([value, label]) =>
         `<option value="${value}"${selected === value ? ' selected' : ''}>${label}</option>`).join('');
       const rows = (view.capsule ? wardrobe.items : []).filter(({ id, itemType }) =>
@@ -1382,12 +1390,14 @@
             ${shown.length ? savedOutfitCards(wardrobe, shown) : matching.length || view.favorites ? '<p>No matching favorites yet.</p>' : item ? '' : savedOutfitCards(wardrobe, [])}
           </section>
           ${view.capsule ? `<aside class="ycs-usage-panel" aria-labelledby="ycs-item-usage">
-            <div class="ycs-usage-controls"><h2 id="ycs-item-usage" tabindex="-1">Item Usage</h2><p>See how often each piece appears in your outfits.</p>
-              <div class="ycs-segments" role="group" aria-label="Item usage filter">${[['all', 'All'], ['unused', 'Unused'], ['used', 'Used']].map(([value, label]) => `<button type="button" class="ycs-usage-action" data-usage-filter="${value}" data-usage-segment aria-pressed="${view.usage === value}">${label}</button>`).join('')}</div>
-              <details ${view.filtersOpen ? 'open' : ''} data-usage-options><summary>Sort and category</summary><div class="ycs-usage-toolbar">
-                <label>Sort<select data-usage-select="sort">${options([['least','Least used first'],['most','Most used first'],['name','Item name']], view.sort)}</select></label>
+            <div class="ycs-usage-controls"><div class="ycs-usage-heading"><h2 id="ycs-item-usage" tabindex="-1">Item Usage</h2>
+              <details class="ycs-usage-options" ${view.filtersOpen ? 'open' : ''} data-usage-options><summary aria-label="Sort and filter items" title="Sort and filter items"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11M7 3v6m10 0v6M6 15v6"/></svg></summary><div class="ycs-usage-toolbar">
+                <label>Sort<select data-usage-select="sort">${options(sortOptions, view.sort)}</select></label>
                 <label>Category<select data-usage-select="category">${options([['','All Categories'], ...typeOrder.map((key) => [key, typeLabels[key]])], view.category)}</select></label>
-              </div></details>
+              </div></details></div>
+              <p>See how often each piece appears in your outfits.</p>
+              <div class="ycs-segments" role="group" aria-label="Item usage filter">${[['all', 'All'], ['unused', 'Unused'], ['used', 'Used']].map(([value, label]) => `<button type="button" class="ycs-usage-action" data-usage-filter="${value}" data-usage-segment aria-pressed="${view.usage === value}">${label} (${usageCounts[value]})</button>`).join('')}</div>
+              <p class="ycs-usage-sort">${sortOptions.find(([value]) => value === view.sort)?.[1] || ''}</p>
             </div>
             ${rows.map((entry) => {
               const count = counts.get(entry.id);
@@ -2307,7 +2317,14 @@
           view.pane = 'outfits';
           if (state.outfitTab !== 'outfits') setOutfitTab('outfits');
           else render();
-          bodyEl.querySelector('#ycs-outfit-results')?.focus();
+          const results = bodyEl.querySelector('.ycs-outfit-results');
+          results?.querySelector('h2')?.focus({ preventScroll: true });
+          if (results) {
+            const top = results.getBoundingClientRect().top;
+            const action = results.querySelector('[data-generate-outfits]')?.getBoundingClientRect();
+            const headerOffset = parseFloat(getComputedStyle(results).scrollMarginTop) || 0;
+            if (top < headerOffset || (action?.bottom ?? top) > window.innerHeight) results.scrollIntoView({ block: 'start' });
+          }
           if (usageItem.hasAttribute('data-usage-start') && !item.wishlist) await createSuggestedOutfits(wardrobe, item);
           return;
         }
