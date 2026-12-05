@@ -1,6 +1,6 @@
 import { flats, garmentBounds, masters, textileTile } from "./ycs-garment-artwork.js";
 
-const solidOnly = new Set(["ankle-boots", "tall-boots", "pumps", "sandals", "slides", "kitten-heels", "belt"]);
+const solidOnly = new Set(["ankle-boots", "tall-boots", "pumps", "sandals", "block-heel-sandals", "walking-sandals", "flip-flops", "slides", "kitten-heels", "belt"]);
 const depthPanels = {
   "v-neck-sweater": "M33 44Q37 62 35 78L32 78Q34 60 33 44Z",
   blazer: "M41 32L37 38L50 58L43 54L34 39L37 34Z M59 32L63 38L50 58L57 54L66 39L63 34Z",

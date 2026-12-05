@@ -7,11 +7,11 @@ import * as runtime from "../shopify-theme/assets/ycs-wardrobe-runtime.js";
 
 const colors = [{ hex: "#FAF5E3" }, { hex: "#00515B" }, { hex: "#AC3434" }];
 
-test("all 63 garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
-  assert.equal(Object.keys(garmentLibrary).length, 63);
-  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 63);
+test("garment templates have distinct silhouettes, transparent edges and visible ivory", async () => {
+  assert.equal(Object.keys(garmentLibrary).length, 66);
+  assert.equal(new Set(Object.values(garmentLibrary).map(({ outline }) => outline)).size, 66);
   assert.equal(runtime.resolveGarmentStyle("dress_jumpsuit", "square-neck-midi-dress").name, "Square-Neck Midi Dress");
-  for (const id of ["slides", "sandals", "kitten-heels", "espadrilles"]) assert.equal(runtime.resolveGarmentStyle("shoe", id).id, id);
+  for (const id of ["slides", "sandals", "block-heel-sandals", "walking-sandals", "flip-flops", "kitten-heels", "espadrilles"]) assert.equal(runtime.resolveGarmentStyle("shoe", id).id, id);
   assert.equal(resolveGarmentStyle("top", "oversized-sweater").id, "oversized-sweater");
   assert.ok(runtime.stylesForCategory("top").some(({ id }) => id === "oversized-sweater"));
   for (const style of Object.values(garmentLibrary)) {
