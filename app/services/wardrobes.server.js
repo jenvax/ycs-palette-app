@@ -2,6 +2,8 @@
 
 import { garmentPatterns, resolveGarmentStyle, resolvePatternScale } from "../../shopify-theme/assets/ycs-garments.js";
 import { wardrobePrivateHeaders } from "./wardrobe-beta.server.js";
+import { createHash } from "node:crypto";
+import { outfitSignature, suggestOutfits } from "./outfit-generation.server.js";
 
 const WARDROBE_TABLE = "WardrobeItems";
 const DISPLAY_ORDER_FIELD = "DisplayOrder";
@@ -459,6 +461,56 @@ async function readWardrobe(ownerCustomerId, wardrobeId) {
 }
 
 const outfitActions = new Set(["createOutfit", "updateOutfit", "renameOutfit", "duplicateOutfit", "deleteOutfit"]);
+const generating = new Map();
+
+async function generateOutfits(ownerCustomerId, wardrobeId) {
+  const key = JSON.stringify([ownerCustomerId, wardrobeId]);
+  if (generating.has(key)) {
+    throw Object.assign(new Error("Outfits are already being created for this wardrobe."), { status: 409 });
+  }
+  generating.set(key, true);
+  try {
+    const { wardrobes } = await listWardrobes(ownerCustomerId);
+    const wardrobe = wardrobes.find(({ id }) => id === wardrobeId);
+    if (!wardrobe) throw Object.assign(new Error("Wardrobe not found"), { status: 404 });
+    const { combinations, insufficient, exhausted } = suggestOutfits(wardrobe.items, wardrobe.outfits);
+    if (!combinations.length) return { created: 0, insufficient, exhausted, wardrobe };
+
+    const takenNames = new Set(wardrobe.outfits.map(({ name }) => name.toLowerCase()));
+    const takenIds = new Set(wardrobe.outfits.map(({ id }) => id));
+    const now = new Date().toISOString();
+    let number = 1;
+    const records = combinations.map((itemIds) => {
+      let name, id, attempt = 0;
+      do name = "Outfit " + String(number++).padStart(2, "0"); while (takenNames.has(name.toLowerCase()));
+      do {
+        const hash = createHash("sha256").update(JSON.stringify([key, outfitSignature(itemIds), attempt++])).digest("hex");
+        id = "outfit_auto_" + hash.slice(0, 32);
+      } while (takenIds.has(id));
+      takenIds.add(id);
+      return { fields: { RecordType: "outfit", OwnerCustomerId: ownerCustomerId, WardrobeId: wardrobeId,
+        ItemId: id, Description: name, ColorsJson: JSON.stringify({ itemIds, notes: "" }), CreatedAt: now, UpdatedAt: now } };
+    });
+
+    try {
+      const result = await airtableRequest({ method: "PATCH", records,
+        performUpsert: { fieldsToMergeOn: ["OwnerCustomerId", "WardrobeId", "ItemId"] } });
+      const validIds = new Set(wardrobe.items.map(({ id }) => id));
+      const saved = (result.records || []).map((record) => outfitFromRecord(record, validIds));
+      if (saved.length !== records.length) throw new Error("Incomplete outfit batch response");
+      return { created: result.createdRecords?.length ?? saved.length, exhausted,
+        wardrobe: { ...wardrobe, outfits: [...saved, ...wardrobe.outfits] } };
+    } catch (error) {
+      console.error("Automatic outfit batch:", error.message);
+      const refreshed = await readWardrobe(ownerCustomerId, wardrobeId).catch(() => null);
+      const expected = new Set(records.map(({ fields }) => fields.ItemId));
+      const created = refreshed?.outfits.filter(({ id }) => expected.has(id)).length ?? null;
+      return { created, partial: created !== records.length, exhausted: created === records.length && exhausted, wardrobe: refreshed };
+    }
+  } finally {
+    generating.delete(key);
+  }
+}
 
 async function saveOutfit(ownerCustomerId, action, body) {
   const wardrobeId = cleanString(body.wardrobeId);
@@ -514,6 +566,9 @@ export async function wardrobeResponse(request, ownerCustomerId) {
 
     const body = await request.json();
     const actionName = String(body.action || "").trim();
+    if (actionName === "generateOutfits") {
+      return Response.json(await generateOutfits(ownerCustomerId, cleanString(body.wardrobeId)), { headers: responseHeaders });
+    }
     if (outfitActions.has(actionName)) {
       return Response.json(await saveOutfit(ownerCustomerId, actionName, body), { headers: responseHeaders });
     }

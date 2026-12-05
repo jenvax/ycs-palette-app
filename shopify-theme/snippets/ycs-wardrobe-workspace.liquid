@@ -94,6 +94,11 @@
   {% endunless %}
   #ycs-wardrobes[data-wardrobe-modal-only] { display: contents; }
   #ycs-wardrobes[data-wardrobe-modal-only] > :not(dialog) { display: none !important; }
+  .ycs-wardrobe-generation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 8px; }
+  .ycs-wardrobe-generation p { margin: 0; color: #5f5953; font-size: 13px; }
+  .ycs-wardrobe-generation [data-generation-status] { flex-basis: 100%; color: #592eb3; }
+  .ycs-wardrobe-generation [data-generation-status]:empty { display: none; }
+  .ycs-wardrobe-generation button:disabled { opacity: .65; cursor: wait; }
 
   .ycs-wardrobes {
     max-width: 1180px;
@@ -1276,15 +1281,56 @@
       modalBodyEl.querySelector('[data-copy-outfit-prompt]').focus();
     }
 
+    const generatingOutfits = new Set();
+    const generationMessages = new Map();
+
     function outfitTabs(wardrobe) {
       const items = wardrobeUrl(wardrobe.id);
       items.searchParams.delete('view');
       const outfits = new URL(items);
       outfits.searchParams.set('view', 'outfits');
-      return `<nav class="ycs-wardrobe-tabs" aria-label="Wardrobe views">
+      const busy = generatingOutfits.has(wardrobe.id);
+      const more = wardrobe.outfits.some(({ id }) => id.startsWith('outfit_auto_'));
+      return `<div class="ycs-wardrobe-generation">
+        <button type="button" class="ycs-wardrobes__button" data-generate-outfits aria-busy="${busy}" ${busy ? 'disabled' : ''}>${busy ? 'Creating outfits...' : more ? 'Create 10 More Outfits' : 'Create 10 Outfits'}</button>
+        <p>Discover new outfit combinations using the pieces in this wardrobe.</p>
+        <p role="status" data-generation-status>${escapeHtml(generationMessages.get(wardrobe.id) || '')}</p>
+      </div><nav class="ycs-wardrobe-tabs" aria-label="Wardrobe views">
         <a href="${escapeHtml(items.href)}" data-outfit-tab="items" ${state.outfitTab === 'items' ? 'aria-current="page"' : ''}>Wardrobe Items</a>
         <a href="${escapeHtml(outfits.href)}" data-outfit-tab="outfits" ${state.outfitTab === 'outfits' ? 'aria-current="page"' : ''}>Saved Outfits (${wardrobe.outfits?.length || 0})</a>
       </nav>`;
+    }
+
+    async function createSuggestedOutfits(wardrobe) {
+      const id = wardrobe.id;
+      if (generatingOutfits.has(id)) return;
+      generatingOutfits.add(id);
+      generationMessages.set(id, 'Creating outfits...');
+      render();
+      let showOutfits = false;
+      try {
+        const result = await apiPost({ action: 'generateOutfits', wardrobeId: id });
+        if (result.wardrobe) {
+          state.wardrobes = state.wardrobes.map((entry) => entry.id === id ? { ...entry, outfits: result.wardrobe.outfits } : entry);
+        }
+        const added = result.created ? `${result.created} new outfit${result.created === 1 ? '' : 's'} created.` : '';
+        let message = added;
+        if (result.insufficient) message = 'Add a top and bottom or a dress to this wardrobe to start creating outfits.';
+        else if (result.partial) message = [added, result.created == null ? 'Could not confirm which outfits were saved. Reload to check your saved outfits.' : 'Some outfits could not be saved. You can try again.'].filter(Boolean).join(' ');
+        else if (result.exhausted) message = [added, "You've explored all the available outfit combinations with these pieces. Add more clothing items to discover new outfits."].filter(Boolean).join(' ');
+        generationMessages.set(id, message || 'Your saved outfits are up to date.');
+        showOutfits = result.created > 0;
+      } catch {
+        generationMessages.set(id, 'Could not finish creating outfits. Reload to check your saved outfits or try again.');
+      } finally {
+        generatingOutfits.delete(id);
+        if (state.activeWardrobeId === id) {
+          if (showOutfits && !outfitIsDirty() && state.outfitTab !== 'outfits') setOutfitTab('outfits');
+          else render();
+          bodyEl.querySelector('[data-generation-status]')?.setAttribute('tabindex', '-1');
+          bodyEl.querySelector('[data-generation-status]')?.focus({ preventScroll: true });
+        }
+      }
     }
 
     function savedOutfitCards(wardrobe) {
@@ -2112,6 +2158,10 @@
       }
       const tab = event.target.closest('[data-outfit-tab]');
       const wardrobe = activeWardrobe();
+      if (wardrobe && event.target.closest('[data-generate-outfits]')) {
+        await createSuggestedOutfits(wardrobe);
+        return;
+      }
       if (tab && wardrobe && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
         event.preventDefault();
         setOutfitTab(tab.dataset.outfitTab);

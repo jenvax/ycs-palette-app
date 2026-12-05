@@ -3,8 +3,47 @@ import test from "node:test";
 import { wardrobeResponse } from "../app/services/wardrobes.server.js";
 import { outfitLayout, renderOutfitComposition } from "../shopify-theme/assets/ycs-outfit-composition.js";
 import { renderGarment } from "../shopify-theme/assets/ycs-garments.js";
+import { outfitSignature, suggestOutfits } from "../app/services/outfit-generation.server.js";
 
 const types = ["top", "bottom", "dress_jumpsuit", "outer_layer", "shoe", "bag"];
+const pieces = (counts) => Object.entries(counts).flatMap(([itemType, count]) =>
+  Array.from({ length: count }, (_, i) => ({ itemType, id: `${itemType}-${i}` })));
+
+test("automatic generation spans primary combinations, layers and shoes, then exhausts all 54", () => {
+  const items = pieces({ top: 3, bottom: 3, outer_layer: 2, shoe: 2 });
+  const saved = [];
+  for (let turn = 0; turn < 6; turn++) {
+    const batch = suggestOutfits(items, saved);
+    assert.equal(batch.combinations.length, turn === 5 ? 4 : 10);
+    if (!turn) {
+      assert.equal(new Set(batch.combinations.flat()).size, 10);
+      assert.equal(new Set(batch.combinations.map((itemIds) => outfitSignature(itemIds.slice(0, 2)))).size, 9);
+      assert.ok(batch.combinations.some((itemIds) => itemIds.length === 3));
+      assert.ok(batch.combinations.some((itemIds) => itemIds.length === 4));
+    }
+    saved.push(...batch.combinations.map((itemIds) => ({ itemIds })));
+  }
+  assert.equal(new Set(saved.map(({ itemIds }) => outfitSignature(itemIds))).size, 54);
+  assert.deepEqual(suggestOutfits(items, saved), { combinations: [], insufficient: false, exhausted: true });
+});
+
+test("automatic generation accepts a one-piece without layers or shoes and skips wish-list pieces", () => {
+  const items = pieces({ dress_jumpsuit: 1, bag: 1 });
+  items.push({ id: "wish", itemType: "dress_jumpsuit", wishlist: true });
+  assert.deepEqual(suggestOutfits(items, []), { combinations: [["dress_jumpsuit-0"]], insufficient: false, exhausted: true });
+  assert.equal(suggestOutfits([], []).insufficient, true);
+  assert.equal(suggestOutfits(pieces({ bag: 3, shoe: 2 }), []).insufficient, true);
+  assert.equal(suggestOutfits(pieces({ top: 1, bottom: 1, shoe: 1 }), []).combinations[0].length, 3);
+  assert.equal(suggestOutfits(pieces({ top: 1, bottom: 1 }), [{ itemIds: ["bottom-0", "top-0"] }]).exhausted, true);
+});
+
+test("automatic generation samples large wardrobes without building the full product", () => {
+  const items = pieces({ top: 1000, bottom: 1000, dress_jumpsuit: 1000, shoe: 1000, outer_layer: 1000 });
+  const { combinations } = suggestOutfits(items, []);
+  assert.equal(combinations.length, 10);
+  assert.ok(combinations.some((ids) => ids.some((id) => id.startsWith("dress_jumpsuit-"))));
+  assert.ok(combinations.some((ids) => ids.some((id) => id.startsWith("bottom-"))));
+});
 
 test("every supported outfit combination has nonoverlapping slots and distinct SVG pattern IDs", () => {
   for (let mask = 1; mask < 2 ** types.length; mask++) {
@@ -42,6 +81,7 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
     record("i4", "other", "theirs", "item", { ItemId: "their-item" })
   ];
   let failWrite = false;
+  let partialBatch = false;
   const reads = [];
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
     const target = new URL(url);
@@ -53,7 +93,18 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
       return Response.json({ deleted: true });
     }
     if (options.method === "PATCH") {
-      Object.assign(records[index].fields, JSON.parse(options.body).fields);
+      const body = JSON.parse(options.body);
+      if (body.performUpsert) {
+        assert.deepEqual(body.performUpsert.fieldsToMergeOn, ["OwnerCustomerId", "WardrobeId", "ItemId"]);
+        const written = (partialBatch ? body.records.slice(0, 1) : body.records).map((entry) => {
+          const saved = { id: `batch-${records.length}`, ...entry };
+          records.push(saved);
+          return saved;
+        });
+        if (partialBatch) return Response.json({ error: { message: "Unavailable" } }, { status: 503 });
+        return Response.json({ records: written, createdRecords: written.map(({ id }) => id) });
+      }
+      Object.assign(records[index].fields, body.fields);
       return Response.json(records[index]);
     }
     if (options.method === "POST") {
@@ -90,6 +141,22 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
   assert.notEqual(copy.id, original.id);
   assert.deepEqual(copy.itemIds, original.itemIds);
   assert.equal((await send("renameOutfit", { outfitId: copy.id, name: "Travel" })).status, 200);
+  assert.equal((await send("generateOutfits", {}, "other")).status, 404);
+  assert.equal((await (await send("generateOutfits")).json()).created, 0);
+  for (const id of ["layer-a", "layer-b"]) records.push(record(id, "admin", "winter", "item", { ItemId: id, ItemType: "outer_layer" }));
+  partialBatch = true;
+  const pending = send("generateOutfits");
+  assert.equal((await send("generateOutfits")).status, 409);
+  const partial = await (await pending).json();
+  assert.equal(partial.partial, true);
+  assert.equal(partial.created, 1);
+  partialBatch = false;
+  assert.equal((await (await send("generateOutfits")).json()).created, 1);
+  const generated = (await get()).outfits.filter(({ id }) => id.startsWith("outfit_auto_"));
+  assert.equal(generated.length, 2);
+  assert.equal((await send("updateOutfit", { outfitId: generated[0].id, name: "Edited", itemIds: ["top"] })).status, 200);
+  assert.equal((await (await send("generateOutfits")).json()).created, 1);
+  assert.equal((await get()).outfits.find(({ id }) => id === generated[0].id).name, "Edited");
   failWrite = true;
   assert.equal((await send("updateOutfit", { outfitId: copy.id, name: "Travel", itemIds: ["top"] })).status, 503);
   failWrite = false;
