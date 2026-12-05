@@ -94,9 +94,13 @@
   {% endunless %}
   #ycs-wardrobes[data-wardrobe-modal-only] { display: contents; }
   #ycs-wardrobes[data-wardrobe-modal-only] > :not(dialog) { display: none !important; }
-  .ycs-wardrobe-generation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 8px; }
+  .ycs-wardrobe-generation { display: grid; gap: 10px; margin-top: 12px; padding: 14px; border: 1px solid var(--my-ycs-border, #e7e3f0); border-radius: 8px; background: #fff; }
+  .ycs-wardrobe-generation h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; color: #12253f; }
+  .ycs-wardrobe-generation h2 svg { flex: none; color: #592eb3; }
+  .ycs-wardrobe-generation [data-generate-outfits] { width: 100%; min-height: 44px; background: #592eb3; border-color: #592eb3; border-radius: 8px; }
+  .ycs-wardrobe-generation__saved { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: #592eb3; }
   .ycs-wardrobe-generation p { margin: 0; color: #5f5953; font-size: 13px; }
-  .ycs-wardrobe-generation [data-generation-status] { flex-basis: 100%; color: #592eb3; }
+  .ycs-wardrobe-generation [data-generation-status] { color: #592eb3; }
   .ycs-wardrobe-generation [data-generation-status]:empty { display: none; }
   .ycs-wardrobe-generation button:disabled { opacity: .65; cursor: wait; }
   .ycs-generation-result { margin: 0 0 12px; color: #592eb3; }
@@ -380,54 +384,11 @@
     font-weight: 800;
   }
 
-  .ycs-wardrobes-row__scroll-controls {
-    display: flex;
-    gap: 6px;
-  }
-
-  .ycs-wardrobes-row__scroll-shell {
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
-    align-items: start;
-    gap: 8px;
-    width: 100%;
-  }
-
-  .ycs-wardrobes-row__scroll-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border: 1px solid #d8cfc3;
-    border-radius: 999px;
-    background: #fff;
-    color: #2f2a25;
-    cursor: pointer;
-    font: inherit;
-    font-size: 18px;
-    font-weight: 900;
-    line-height: 1;
-  }
-
-  .ycs-wardrobes-row__scroll-button:hover {
-    background: #111;
-    color: #fff;
-  }
-
-  .ycs-wardrobes-row__scroller {
-    overflow: hidden;
-    padding: 2px 2px 12px;
-    width: 100%;
-  }
-
   .ycs-wardrobes-row__track {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr));
+    align-items: stretch;
     gap: 12px;
-    min-height: 158px;
-    transform: translateX(0);
-    transition: transform .22s ease;
-    will-change: transform;
   }
 
   .ycs-wardrobes-row__track.is-drop-target {
@@ -753,8 +714,8 @@
   #ycs-wardrobes .ycs-wardrobes__switcher select { width: 100%; min-height: 40px; border: 1px solid #ddd3c8; border-radius: 8px; background-color: #fff; color: #2f2a25; font-size: 13px; font-weight: 600; }
   #ycs-wardrobes .ycs-wardrobes__header-colors .ycs-wardrobe-colors { margin: 0; }
   #ycs-wardrobes .ycs-wardrobes-row { margin-bottom: 16px; }
-  #ycs-wardrobes .ycs-wardrobes-row__scroller { overflow-x: auto; }
-  #ycs-wardrobes .ycs-wardrobes-row__scroll-button:disabled { visibility: hidden; }
+
+
   @media (min-width: 721px) {
     #ycs-wardrobes .ycs-outfit-panel { top: 144px; }
   }
@@ -909,7 +870,7 @@
   #ycs-wardrobes .ycs-wardrobe-category-add { margin-inline-start: auto; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #5c31bd; font-weight: 700; }
   #ycs-wardrobes .ycs-wardrobes-row__track { min-height: 0; }
   #ycs-wardrobes:not(:has(.is-dragging)) [data-empty-row] { display: none; }
-  #ycs-wardrobes:has(.is-dragging) [data-empty-row] [data-ycs-row-track] { min-height: 56px; }
+  #ycs-wardrobes:has(.is-dragging) [data-ycs-row-track][data-empty-row] { min-height: 56px; }
   #ycs-wardrobes .ycs-garment-field { margin: 0; padding: 0; border: 0; min-width: 0; }
   #ycs-wardrobes [data-pattern-scale][hidden] { display: none; }
   #ycs-wardrobes .ycs-garment-field legend { margin-bottom: 6px; font-weight: 700; }
@@ -934,20 +895,20 @@
   #ycs-wardrobes .ycs-wardrobe-card__garment > svg { grid-row: 1; padding: 0 4px; }
   #ycs-wardrobes .ycs-wardrobe-card__name { min-width:0; }
   #ycs-wardrobes .ycs-wardrobe-card .ycs-wardrobe-colors { min-width:0; }
-  #ycs-wardrobes [data-ycs-row-scroller] { scrollbar-width:thin; }
+
   #ycs-wardrobes .ycs-wardrobe-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--my-ycs-border, #e7e3f0); margin: 16px 0; }
   #ycs-wardrobes .ycs-wardrobe-tabs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--my-ycs-text, #505868); font-weight: 600; text-decoration: none; border-bottom: 2px solid transparent; }
   #ycs-wardrobes .ycs-wardrobe-tabs a[aria-current] { color: var(--my-ycs-violet, #5c31bd); border-bottom-color: currentColor; }
   #ycs-wardrobes .ycs-wardrobes__workspace { grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 24px; }
   #ycs-wardrobes .ycs-wardrobes-row { margin-bottom: 26px; }
-  #ycs-wardrobes .ycs-wardrobes-row__head { padding-inline-end: 74px; }
-  #ycs-wardrobes .ycs-wardrobes-row__scroll-shell { grid-template-columns: minmax(0, 1fr); position: relative; }
-  #ycs-wardrobes .ycs-wardrobes-row__scroller { padding: 2px 0 6px; }
-  #ycs-wardrobes .ycs-wardrobes-row__scroll-button { position: absolute; z-index: 4; top: -40px; width: 34px; height: 34px; }
-  #ycs-wardrobes [data-ycs-scroll-row="-1"] { left: auto; right: 40px; }
-  #ycs-wardrobes [data-ycs-scroll-row="1"] { right: 0; }
+
+
+
+
+
+
   #ycs-wardrobes .ycs-wardrobe-category-add { margin-inline-start: 4px; }
-  #ycs-wardrobes .ycs-wardrobe-card { cursor: default; }
+  #ycs-wardrobes .ycs-wardrobe-card { width: 100%; min-width: 0; cursor: default; }
   #ycs-wardrobes .ycs-wardrobe-card__garment { grid-template-rows: 74px 2.4em 12px; padding: 23px 5px 5px; cursor: pointer; }
   #ycs-wardrobes .ycs-wardrobe-card__name { font-weight: 600; line-height: 1.2; }
   #ycs-wardrobes .ycs-wardrobe-card .ycs-wardrobe-colors { margin: 0; flex-wrap: nowrap; overflow-x: auto; }
@@ -1293,18 +1254,25 @@
     function outfitSidebarMarkup(wardrobe) {
       const busy = generatingOutfits.has(wardrobe.id);
       const more = wardrobe.outfits.some(({ id }) => id.startsWith('outfit_auto_'));
-      return `<div class="ycs-outfit-sidebar">${outfitPanelMarkup(wardrobe)}<div class="ycs-wardrobe-generation">
-        <button type="button" class="ycs-wardrobes__button" data-generate-outfits aria-busy="${busy}" ${busy ? 'disabled' : ''}>${busy ? 'Creating outfits...' : more ? 'Create 10 More Outfits' : 'Create 10 Outfits'}</button>
-        <p>Discover new outfit combinations using the pieces in this wardrobe.</p>
+      return `<div class="ycs-outfit-sidebar">${outfitPanelMarkup(wardrobe)}<section class="ycs-wardrobe-generation" aria-labelledby="ycs-discover-outfits">
+        <h2 id="ycs-discover-outfits"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9.9 2 8.1 7.6a2 2 0 0 1-1.3 1.3L2 10.5l4.8 1.6a2 2 0 0 1 1.3 1.3L10 19l1.9-5.6a2 2 0 0 1 1.3-1.3l4.8-1.6-4.8-1.6a2 2 0 0 1-1.3-1.3L10.1 2Z M19 2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5"/></svg>Discover Outfits</h2>
+        <p>Find fresh combinations using clothes you already own.</p>
+        <button type="button" class="ycs-wardrobes__button" data-generate-outfits aria-busy="${busy}" ${busy ? 'disabled' : ''}>${busy ? 'Creating outfits...' : more ? 'Generate 10 More Outfits' : 'Generate 10 Outfits'}</button>
+        <a class="ycs-wardrobe-generation__saved" href="${escapeHtml(savedOutfitsUrl(wardrobe).href)}" data-outfit-tab="outfits">View saved outfits (${wardrobe.outfits.length})</a>
         ${generationStatus(wardrobe)}
-      </div></div>`;
+      </section></div>`;
+    }
+
+    function savedOutfitsUrl(wardrobe) {
+      const url = wardrobeUrl(wardrobe.id);
+      url.searchParams.set('view', 'outfits');
+      return url;
     }
 
     function outfitTabs(wardrobe) {
       const items = wardrobeUrl(wardrobe.id);
       items.searchParams.delete('view');
-      const outfits = new URL(items);
-      outfits.searchParams.set('view', 'outfits');
+      const outfits = savedOutfitsUrl(wardrobe);
       return `<nav class="ycs-wardrobe-tabs" aria-label="Wardrobe views">
         <a href="${escapeHtml(items.href)}" data-outfit-tab="items" ${state.outfitTab === 'items' ? 'aria-current="page"' : ''}>Wardrobe Items</a>
         <a href="${escapeHtml(outfits.href)}" data-outfit-tab="outfits" ${state.outfitTab === 'outfits' ? 'aria-current="page"' : ''}>Saved Outfits (${wardrobe.outfits?.length || 0})</a>
@@ -1678,14 +1646,8 @@
               </div>
               <button type="button" class="ycs-wardrobe-category-add" data-ycs-add-item-type="${type}" aria-label="Add item to ${escapeHtml(typeLabels[type])}">+ Add Item</button>
             </div>
-            <div class="ycs-wardrobes-row__scroll-shell" aria-label="${typeLabels[type]} row controls"${items.length ? '' : ' data-empty-row'}>
-              <button type="button" class="ycs-wardrobes-row__scroll-button" data-ycs-scroll-row="-1" aria-label="Scroll ${typeLabels[type]} left">‹</button>
-              <div class="ycs-wardrobes-row__scroller" data-ycs-row-scroller>
-                <div class="ycs-wardrobes-row__track" data-ycs-row-track data-ycs-row-type="${type}">
-                  ${items.map(cardMarkup).join('')}
-                </div>
-              </div>
-              <button type="button" class="ycs-wardrobes-row__scroll-button" data-ycs-scroll-row="1" aria-label="Scroll ${typeLabels[type]} right">›</button>
+            <div class="ycs-wardrobes-row__track" data-ycs-row-track data-ycs-row-type="${type}"${items.length ? '' : ' data-empty-row'}>
+              ${items.map(cardMarkup).join('')}
             </div>
           </section>
         `;
@@ -1700,16 +1662,6 @@
         </div>
         ${mobileOutfitMarkup(wardrobe)}
       `;
-      updateRowArrows();
-    }
-
-    function updateRowArrows() {
-      bodyEl.querySelectorAll('[data-ycs-row-scroller]').forEach((scroller) => {
-        const max = scroller.scrollWidth - scroller.clientWidth;
-        const shell = scroller.parentElement;
-        shell.querySelector('[data-ycs-scroll-row="-1"]').disabled = scroller.scrollLeft <= 1;
-        shell.querySelector('[data-ycs-scroll-row="1"]').disabled = scroller.scrollLeft >= max - 1;
-      });
     }
 
     async function apiPost(payload) {
@@ -2252,21 +2204,6 @@
         return;
       }
 
-      const rowScrollButton = event.target.closest('[data-ycs-scroll-row]');
-      if (rowScrollButton) {
-        event.preventDefault();
-        event.stopPropagation();
-        const row = rowScrollButton.closest('.ycs-wardrobes-row');
-        const track = row?.querySelector('[data-ycs-row-track]');
-        if (!track) return;
-        const direction = Number(rowScrollButton.dataset.ycsScrollRow || 1);
-        const card = track.querySelector('.ycs-wardrobe-card');
-        const cardWidth = card ? card.getBoundingClientRect().width : 132;
-        const gap = Number.parseFloat(window.getComputedStyle(track).columnGap || window.getComputedStyle(track).gap || '12') || 12;
-        const step = cardWidth + gap;
-        track.parentElement.scrollBy({ left: direction * step, behavior: 'smooth' });
-        return;
-      }
 
       const removeOutfit = event.target.closest('[data-remove-outfit]');
       if (removeOutfit) {
@@ -2922,8 +2859,6 @@
         event.returnValue = '';
       }
     });
-    window.addEventListener('resize', updateRowArrows);
-    bodyEl.addEventListener('scroll', updateRowArrows, true);
     window.addEventListener('scroll', (event) => {
       if (event.target instanceof Element && event.target.closest('.ycs-item-menu-popover')) return;
       root.querySelector('.ycs-item-menu-popover:popover-open')?.hidePopover();
