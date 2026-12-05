@@ -4,9 +4,35 @@ import { wardrobeResponse } from "../app/services/wardrobes.server.js";
 import { outfitLayout, renderOutfitComposition } from "../shopify-theme/assets/ycs-outfit-composition.js";
 import { renderGarment } from "../shopify-theme/assets/ycs-garments.js";
 import { outfitSignature, suggestOutfits } from "../app/services/outfit-generation.server.js";
-import { summarizeWardrobeOutfits } from "../shopify-theme/assets/ycs-outfit-usage.js";
+import { summarizeWardrobeOutfits, readCapsuleMode, writeCapsuleMode } from "../shopify-theme/assets/ycs-outfit-usage.js";
 
 const types = ["top", "bottom", "dress_jumpsuit", "outer_layer", "shoe", "bag"];
+
+test("Capsule Mode defaults off and stays independent per wardrobe", () => {
+  const values = new Map();
+  const storage = { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) };
+  assert.equal(readCapsuleMode(storage, "trip"), false);
+  writeCapsuleMode(storage, "trip", true);
+  assert.equal(readCapsuleMode(storage, "trip"), true);
+  assert.equal(readCapsuleMode(storage, "everyday"), false);
+  writeCapsuleMode(storage, "trip", false);
+  assert.equal(readCapsuleMode(storage, "trip"), false);
+  assert.equal(readCapsuleMode(null, "trip"), false);
+});
+
+test("Capsule Mode prioritizes unused pieces without changing composition or duplicate checks", () => {
+  const items = pieces({ top: 2, bottom: 2 });
+  const saved = [{ itemIds: ["top-0", "bottom-1"] }, { itemIds: ["top-1", "bottom-0"] }];
+  items.push({ id: "new-layer", itemType: "outer_layer" });
+  const standard = suggestOutfits(items, saved, undefined, { capsule: false }).combinations;
+  const capsule = suggestOutfits(items, saved, undefined, { capsule: true }).combinations;
+  assert.ok(!standard[0].includes("new-layer"));
+  assert.ok(capsule[0].includes("new-layer"));
+  for (const combination of [standard, capsule]) {
+    assert.equal(combination.length, 6);
+    assert.ok(combination.every((ids) => !saved.some(({ itemIds }) => outfitSignature(itemIds) === outfitSignature(ids))));
+  }
+});
 const pieces = (counts) => Object.entries(counts).flatMap(([itemType, count]) =>
   Array.from({ length: count }, (_, i) => ({ itemType, id: `${itemType}-${i}` })));
 

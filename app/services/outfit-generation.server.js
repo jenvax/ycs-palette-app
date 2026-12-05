@@ -3,7 +3,7 @@ export { outfitSignature };
 
 const slots = ["top", "bottom", "dress_jumpsuit", "shoe", "outer_layer", "bag"];
 
-export function suggestOutfits(items, outfits, requiredId) {
+export function suggestOutfits(items, outfits, requiredId, { capsule = true } = {}) {
   const groups = Object.fromEntries(slots.map((slot) => [slot, []]));
   for (const item of items) if (!item.wishlist && Object.hasOwn(groups, item.itemType)) groups[item.itemType].push(item.id);
   const required = requiredId && items.find(({ id }) => id === requiredId);
@@ -56,8 +56,8 @@ export function suggestOutfits(items, outfits, requiredId) {
     const score = (entry) =>
       20 * (baseUsage.get(entry.base) || 0)
       + 5 * entry.primary.reduce((sum, id) => sum + (batchUsage.get(id) || 0), 0)
-      + entry.itemIds.reduce((sum, id) => sum + (batchUsage.get(id) || 0) + Math.log1p(usage.get(id) || 0), 0)
-      - 12 * entry.itemIds.filter((id) => !usage.has(id) && !batchUsage.has(id)).length
+      + entry.itemIds.reduce((sum, id) => sum + (batchUsage.get(id) || 0) + (capsule ? Math.log1p(usage.get(id) || 0) : 0), 0)
+      - (capsule ? 12 * entry.itemIds.filter((id) => !usage.has(id) && !batchUsage.has(id)).length : 0)
       + (entry.layered ? layered * 2 : combinations.length - layered)
       + (alternating ? 14 * (entry.primary.length === 1 ? dressesSelected : combinations.length - dressesSelected) : 0);
     let best = 0;

@@ -465,7 +465,7 @@ async function readWardrobe(ownerCustomerId, wardrobeId) {
 const outfitActions = new Set(["createOutfit", "updateOutfit", "renameOutfit", "duplicateOutfit", "deleteOutfit", "favoriteOutfit"]);
 const generating = new Map();
 
-async function generateOutfits(ownerCustomerId, wardrobeId, requiredId) {
+async function generateOutfits(ownerCustomerId, wardrobeId, requiredId, capsule) {
   const key = JSON.stringify([ownerCustomerId, wardrobeId]);
   if (generating.has(key)) {
     throw Object.assign(new Error("Outfits are already being created for this wardrobe."), { status: 409 });
@@ -478,7 +478,7 @@ async function generateOutfits(ownerCustomerId, wardrobeId, requiredId) {
     const required = requiredId && wardrobe.items.find(({ id }) => id === requiredId);
     if (requiredId && !required) throw Object.assign(new Error("Item not found in this wardrobe."), { status: 404 });
     if (required?.wishlist) throw Object.assign(new Error("Mark this piece as owned before generating outfits with it."), { status: 400 });
-    const { combinations, insufficient, exhausted } = suggestOutfits(wardrobe.items, wardrobe.outfits, requiredId);
+    const { combinations, insufficient, exhausted } = suggestOutfits(wardrobe.items, wardrobe.outfits, requiredId, { capsule });
     if (!combinations.length) return { created: 0, insufficient, exhausted, wardrobe };
 
     const takenNames = new Set(wardrobe.outfits.map(({ name }) => name.toLowerCase()));
@@ -597,7 +597,8 @@ export async function wardrobeResponse(request, ownerCustomerId) {
     const body = await request.json();
     const actionName = String(body.action || "").trim();
     if (actionName === "generateOutfits") {
-      return Response.json(await generateOutfits(ownerCustomerId, cleanString(body.wardrobeId), cleanString(body.requiredItemId)), { headers: responseHeaders });
+      return Response.json(await generateOutfits(ownerCustomerId, cleanString(body.wardrobeId), cleanString(body.requiredItemId),
+        body.capsule === true), { headers: responseHeaders });
     }
     if (outfitActions.has(actionName)) {
       const key = JSON.stringify([ownerCustomerId, cleanString(body.wardrobeId)]);
