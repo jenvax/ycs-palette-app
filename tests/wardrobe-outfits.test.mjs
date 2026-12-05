@@ -4,6 +4,7 @@ import { wardrobeResponse } from "../app/services/wardrobes.server.js";
 import { outfitLayout, renderOutfitComposition } from "../shopify-theme/assets/ycs-outfit-composition.js";
 import { renderGarment } from "../shopify-theme/assets/ycs-garments.js";
 import { outfitSignature, suggestOutfits } from "../app/services/outfit-generation.server.js";
+import { summarizeWardrobeOutfits } from "../shopify-theme/assets/ycs-outfit-usage.js";
 
 const types = ["top", "bottom", "dress_jumpsuit", "outer_layer", "shoe", "bag"];
 const pieces = (counts) => Object.entries(counts).flatMap(([itemType, count]) =>
@@ -28,13 +29,32 @@ test("automatic generation spans primary combinations, layers and shoes, then ex
 });
 
 test("automatic generation accepts a one-piece without layers or shoes and skips wish-list pieces", () => {
-  const items = pieces({ dress_jumpsuit: 1, bag: 1 });
+  const items = pieces({ dress_jumpsuit: 1 });
   items.push({ id: "wish", itemType: "dress_jumpsuit", wishlist: true });
   assert.deepEqual(suggestOutfits(items, []), { combinations: [["dress_jumpsuit-0"]], insufficient: false, exhausted: true });
   assert.equal(suggestOutfits([], []).insufficient, true);
   assert.equal(suggestOutfits(pieces({ bag: 3, shoe: 2 }), []).insufficient, true);
   assert.equal(suggestOutfits(pieces({ top: 1, bottom: 1, shoe: 1 }), []).combinations[0].length, 3);
   assert.equal(suggestOutfits(pieces({ top: 1, bottom: 1 }), [{ itemIds: ["bottom-0", "top-0"] }]).exhausted, true);
+});
+
+test("item-specific generation respects every outfit role and wardrobe usage counts unique combinations", () => {
+  const items = pieces(Object.fromEntries(types.map((type) => [type, 1])));
+  for (const { id } of items) {
+    const batch = suggestOutfits(items, [], id);
+    assert.ok(batch.combinations.length > 0);
+    assert.ok(batch.combinations.every((ids) => ids.includes(id)));
+    assert.equal(suggestOutfits(items, batch.combinations.map((itemIds) => ({ itemIds })), id).exhausted, true);
+  }
+  const empty = summarizeWardrobeOutfits([], []);
+  assert.equal(empty.percent, 0);
+  const ids = ["top-0", "bottom-0"];
+  const stats = summarizeWardrobeOutfits(items, [{ itemIds: ids }, { itemIds: [...ids].reverse(), favorite: true }]);
+  assert.equal(stats.outfits, 1);
+  assert.equal(stats.counts.get("top-0"), 1);
+  assert.equal(stats.percent, 33);
+  assert.equal(stats.unused, 4);
+  assert.equal(summarizeWardrobeOutfits(items, []).unused, 6);
 });
 
 test("automatic generation samples large wardrobes without building the full product", () => {
@@ -137,9 +157,14 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
   assert.deepEqual(original.itemIds, ["top", "bottom"]);
   assert.equal((await get()).outfits[0].id, original.id);
   assert.equal((await send("updateOutfit", { wardrobeId: "summer", outfitId: original.id, name: "Wrong", itemIds: ["summer-item"] })).status, 404);
-  const copy = (await (await send("duplicateOutfit", { outfitId: original.id, name: "Friday Copy" })).json()).outfit;
+  assert.equal((await send("duplicateOutfit", { outfitId: original.id, name: "Friday Copy" })).status, 409);
+  assert.equal((await send("createOutfit", { name: "Same pieces", itemIds: ["bottom", "top"] })).status, 409);
+  const copy = (await (await send("createOutfit", { name: "Different", itemIds: ["top"] })).json()).outfit;
   assert.notEqual(copy.id, original.id);
-  assert.deepEqual(copy.itemIds, original.itemIds);
+  assert.deepEqual(copy.itemIds, ["top"]);
+  assert.equal((await send("favoriteOutfit", { outfitId: copy.id, favorite: true })).status, 200);
+  assert.equal((await get()).outfits.find(({ id }) => id === copy.id).favorite, true);
+  assert.equal((await send("generateOutfits", { requiredItemId: "summer-item" })).status, 404);
   assert.equal((await send("renameOutfit", { outfitId: copy.id, name: "Travel" })).status, 200);
   assert.equal((await send("generateOutfits", {}, "other")).status, 404);
   assert.equal((await (await send("generateOutfits")).json()).created, 0);
@@ -154,13 +179,13 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
   assert.equal((await (await send("generateOutfits")).json()).created, 1);
   const generated = (await get()).outfits.filter(({ id }) => id.startsWith("outfit_auto_"));
   assert.equal(generated.length, 2);
-  assert.equal((await send("updateOutfit", { outfitId: generated[0].id, name: "Edited", itemIds: ["top"] })).status, 200);
+  assert.equal((await send("updateOutfit", { outfitId: generated[0].id, name: "Edited", itemIds: ["bottom"] })).status, 200);
   assert.equal((await (await send("generateOutfits")).json()).created, 1);
   assert.equal((await get()).outfits.find(({ id }) => id === generated[0].id).name, "Edited");
   failWrite = true;
   assert.equal((await send("updateOutfit", { outfitId: copy.id, name: "Travel", itemIds: ["top"] })).status, 503);
   failWrite = false;
-  assert.deepEqual((await get()).outfits.find((entry) => entry.id === copy.id).itemIds, ["top", "bottom"]);
+  assert.deepEqual((await get()).outfits.find((entry) => entry.id === copy.id).itemIds, ["top"]);
   assert.equal((await send("updateOutfit", { outfitId: copy.id, name: "Travel", itemIds: ["top"] })).status, 200);
   assert.equal((await send("updateItem", { itemId: "top", itemType: "top", description: "Teal sweater", colors: [{ hex: "#00515B" }] })).status, 200);
   assert.equal((await get()).items.find((item) => item.id === "top").description, "Teal sweater");
@@ -171,6 +196,10 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
   const wardrobe = await get();
   assert.deepEqual(wardrobe.outfits.find((entry) => entry.id === original.id).itemIds, ["bottom"]);
   assert.deepEqual(wardrobe.outfits.find((entry) => entry.id === copy.id).itemIds, []);
+  assert.equal((await send("deleteOutfit", { outfitId: copy.id }, "other")).status, 404);
+  reads.length = 0;
+  assert.equal((await send("deleteOutfit", { outfitId: copy.id })).status, 200);
+  assert.deepEqual(reads, [`AND({RecordType}="outfit",{OwnerCustomerId}="admin",{WardrobeId}="winter",{ItemId}="${copy.id}")`]);
   assert.equal((await send("deleteOutfit", { outfitId: copy.id })).status, 200);
   assert.equal((await send("deleteWardrobe")).status, 200);
   assert.ok(!records.some((entry) => entry.fields.WardrobeId === "winter"));

@@ -104,6 +104,37 @@
   .ycs-wardrobe-generation [data-generation-status]:empty { display: none; }
   .ycs-wardrobe-generation button:disabled { opacity: .65; cursor: wait; }
   .ycs-generation-result { margin: 0 0 12px; color: #592eb3; }
+  .ycs-generation-result:empty { display: none; }
+  #ycs-wardrobes .ycs-outfit-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+  #ycs-wardrobes .ycs-outfit-stats > * { display: grid; text-align: left; padding: 8px; border: 1px solid #e7e3f0; border-radius: 8px; color: #12253f; background: white; font: inherit; overflow-wrap: anywhere; }
+  #ycs-wardrobes .ycs-outfit-stats strong { font-size: 18px; }
+  #ycs-wardrobes .ycs-outfit-discovery { display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); align-items: start; gap: 20px; }
+  #ycs-wardrobes .ycs-outfit-discovery h2 { color: #12253f; font-size: 18px; overflow-wrap: anywhere; }
+  #ycs-wardrobes .ycs-outfit-discovery .ycs-wardrobe-collection { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+  #ycs-wardrobes .ycs-usage-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px 14px; }
+  #ycs-wardrobes .ycs-usage-toolbar label { display: grid; flex: 1 1 95px; min-width: 0; }
+  #ycs-wardrobes .ycs-usage-toolbar select { min-height: 44px; width: 100%; }
+  #ycs-wardrobes .ycs-usage-action { min-height: 44px; border: 0; background: transparent; color: #5c31bd; cursor: pointer; text-align: left; font: inherit; }
+  #ycs-wardrobes .ycs-usage-action[aria-pressed="true"], #ycs-wardrobes .ycs-outfit-stats button[aria-pressed="true"] { background: #f0ebff; box-shadow: inset 0 0 0 1px #6546ce; }
+  #ycs-wardrobes .ycs-usage-item { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; border-radius: 6px; padding: 4px; margin-block: 3px; }
+  #ycs-wardrobes .ycs-usage-item svg { width: 44px; height: 44px; }
+  #ycs-wardrobes .ycs-usage-item span { display: block; overflow-wrap: anywhere; }
+  #ycs-wardrobes .ycs-usage-item progress { display: block; width: 100%; height: 6px; accent-color: #6546ce; }
+  #ycs-wardrobes .ycs-usage-preview svg { width: 80px; height: 80px; }
+  #ycs-wardrobes .ycs-usage-switch { display: none; }
+  #ycs-wardrobes .ycs-usage-generate { background: #5c31bd; white-space: normal; min-height: 44px; }
+  #ycs-wardrobes .ycs-usage-favorite { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; }
+  #ycs-wardrobes .ycs-usage-favorite[aria-pressed="true"] svg { fill: currentColor; }
+  @media (min-width: 801px) {
+    #ycs-wardrobes .ycs-usage-controls { position: sticky; top: 142px; background: white; z-index: 2; padding-bottom: 4px; }
+  }
+  @media (max-width: 800px) {
+    #ycs-wardrobes .ycs-outfit-discovery { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    #ycs-wardrobes .ycs-usage-switch { display: flex; gap: 8px; margin-bottom: 10px; }
+    #ycs-wardrobes .ycs-outfit-discovery[data-usage-view="usage"] .ycs-outfit-results,
+    #ycs-wardrobes .ycs-outfit-discovery[data-usage-view="outfits"] .ycs-usage-panel { display: none; }
+  }
+  @media (max-width: 420px) { #ycs-wardrobes .ycs-outfit-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   .ycs-wardrobes {
     max-width: 1180px;
@@ -961,7 +992,7 @@
 
 <script type="module">
   import { garmentPatterns, hasPatternScale, renderGarment, resolveGarmentStyle, resolvePatternScale, stylesForCategory,
-    outfitSlot, renderOutfitComposition, buildOutfitPrompt, outfitPromptStyles, filterWardrobeItems, normalizeWardrobeHex as normalizeHex, orderWardrobeColors
+    outfitSlot, renderOutfitComposition, buildOutfitPrompt, outfitPromptStyles, filterWardrobeItems, normalizeWardrobeHex as normalizeHex, orderWardrobeColors, summarizeWardrobeOutfits
   } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
   import { createWardrobeGuide } from {{ 'ycs-wardrobe-guide-reader.js' | asset_url | json }};
 
@@ -1112,7 +1143,7 @@
         `<span title="${escapeHtml(name)}" style="background:${hex}"></span>`).join('') + '</span>';
     }
 
-    function cardMarkup(item) {
+    function cardMarkup(item, usage) {
       const selected = state.outfitSelections[outfitSlot(item)] === item.id;
       const name = escapeHtml(item.description);
       const menuId = 'ycs-item-menu-' + escapeHtml(item.id);
@@ -1123,7 +1154,11 @@
           </span>
           <button type="button" class="ycs-wardrobe-card__menu" popovertarget="${menuId}" data-item-menu-trigger aria-label="Manage ${name}">⋯</button>
           <div id="${menuId}" class="ycs-item-menu-popover" popover>
-            <button type="button" data-edit-item>Edit Item</button>${state.wardrobes.length > 1 ? '<button type="button" data-copy-item>Wardrobe Assignments</button>' : ''}<button type="button" data-delete-item>Remove from Wardrobe</button>
+            <button type="button" data-edit-item>Edit Item</button>
+            <button type="button" data-usage-item="${escapeHtml(item.id)}">View Outfits</button>
+            <button type="button" data-usage-item="${escapeHtml(item.id)}" data-usage-start>Generate Outfits With This Item</button>
+            ${state.wardrobes.length > 1 ? '<button type="button" data-copy-item>Wardrobe Assignments</button>' : ''}<button type="button" data-delete-item>Remove from Wardrobe</button>
+            <button type="button" data-library-delete="${escapeHtml(item.id)}">Delete Item</button>
           </div>
           <button type="button" class="ycs-wardrobe-card__garment" data-ycs-add-to-outfit aria-label="${name}" aria-pressed="${selected}">
             ${renderGarment(item, { fitted: true })}
@@ -1131,6 +1166,7 @@
             <span class="ycs-wardrobe-card__name">${name}${item.wishlist ? '<small class="ycs-wardrobe-card__wishlist">Wish List</small>' : ''}</span>
             ${itemColorSummary(item)}
           </button>
+          <button type="button" class="ycs-usage-action" data-usage-item="${escapeHtml(item.id)}" aria-label="View outfits with ${name}">${usage ? outfitCountLabel(usage) : 'No outfits yet'}</button>
         </div>`;
     }
 
@@ -1246,18 +1282,90 @@
 
     const generatingOutfits = new Set();
     const generationMessages = new Map();
+    const usageViews = new Map();
+    const favoriteRequests = new Set();
+    const outfitCountLabel = (count) => `${count} outfit${count === 1 ? '' : 's'}`;
+    const heartIcon = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
+
+    function usageView(wardrobe) {
+      if (!usageViews.has(wardrobe.id)) usageViews.set(wardrobe.id, { item: '', usage: 'all', sort: 'least', category: '', favorites: false, pane: 'outfits' });
+      const view = usageViews.get(wardrobe.id);
+      if (view.item && !wardrobe.items.some(({ id }) => id === view.item)) view.item = '';
+      return view;
+    }
+
+    function generateButton(wardrobe, item) {
+      const busy = generatingOutfits.has(wardrobe.id);
+      const hasOutfits = item ? wardrobe.outfits.some(({ itemIds }) => itemIds.includes(item.id)) : wardrobe.outfits.length;
+      const label = busy ? 'Creating outfit combinations...' : item
+        ? hasOutfits ? 'Generate More With This Item' : 'Generate Outfits With This Item'
+        : hasOutfits ? 'Generate 10 More Outfits' : 'Generate 10 Outfits';
+      return `<button type="button" class="ycs-wardrobes__button ycs-usage-generate" data-generate-outfits="${escapeHtml(item?.id || '')}" aria-busy="${busy}" ${busy || item?.wishlist ? 'disabled' : ''}>${label}</button>`;
+    }
+
+    function outfitDiscovery(wardrobe) {
+      const stats = summarizeWardrobeOutfits(wardrobe.items, wardrobe.outfits);
+      const view = usageView(wardrobe);
+      const item = wardrobe.items.find(({ id }) => id === view.item);
+      const matching = wardrobe.outfits.filter(({ itemIds }) => !item || itemIds.includes(item.id));
+      const shown = matching.filter(({ favorite }) => !view.favorites || favorite);
+      const counts = stats.counts;
+      const options = (values, selected) => values.map(([value, label]) =>
+        `<option value="${value}"${selected === value ? ' selected' : ''}>${label}</option>`).join('');
+      const rows = wardrobe.items.filter(({ id, itemType }) =>
+        (!view.category || view.category === itemType) && (view.usage === 'all' || (view.usage === 'used') === (counts.get(id) > 0)))
+        .sort((a, b) => (view.sort === 'name' ? 0 : (counts.get(a.id) - counts.get(b.id)) * (view.sort === 'most' ? -1 : 1)) ||
+          String(a.description).localeCompare(String(b.description)));
+      const mobileButton = (pane, label) => `<button type="button" class="ycs-usage-action" data-usage-pane="${pane}" aria-pressed="${view.pane === pane}">${label}</button>`;
+      const statButton = (filter, value, label) => `<button type="button" data-usage-filter="${filter}" aria-pressed="${view.usage === filter}"><strong>${value}</strong>${label}</button>`;
+      return `<div class="ycs-outfit-stats" aria-label="Wardrobe statistics">
+          <div><strong>${wardrobe.items.length}</strong>Wardrobe Pieces</div><div><strong>${stats.outfits}</strong>Outfits</div>
+          ${statButton('used', stats.percent + '%', 'Items Utilized')}${statButton('unused', stats.unused, 'Unused Pieces')}
+        </div>
+        <div class="ycs-usage-switch" role="group" aria-label="Outfit discovery view">${mobileButton('outfits', 'Outfit Collection')}${mobileButton('usage', 'Item Usage')}</div>
+        <div class="ycs-outfit-discovery" data-usage-view="${view.pane}">
+          <section class="ycs-outfit-results" aria-labelledby="ycs-outfit-results">
+            <h2 id="ycs-outfit-results" tabindex="-1">${item ? 'Outfits with ' + escapeHtml(item.description) : 'Outfit Collection'}</h2>
+            <div class="ycs-usage-toolbar">
+              <button type="button" class="ycs-usage-action" data-favorites-filter="all" aria-pressed="${!view.favorites}">All Outfits</button>
+              <button type="button" class="ycs-usage-action" data-favorites-filter="favorites" aria-pressed="${view.favorites}">Favorites</button>
+              ${item ? '<button type="button" class="ycs-usage-action" data-clear-usage-item>Clear item filter</button>' : ''}
+            </div>
+            ${item ? `<p>${outfitCountLabel(shown.length)} featuring this item.</p>` : ''}
+            ${item && !matching.length ? `<div class="ycs-wardrobes__empty"><div class="ycs-usage-preview">${renderGarment(item, { fitted: true })}</div>
+              <h2>Discover ways to wear this piece</h2><p>This item isn't included in any of your outfits yet. Explore new combinations using other pieces in your wardrobe.</p>${generateButton(wardrobe, item)}${item.wishlist ? '<p>Mark this piece as owned to generate outfits with it.</p>' : ''}</div>`
+              : `<div class="ycs-usage-toolbar">${generateButton(wardrobe, item)}${item ? generateButton(wardrobe) : ''}</div>`}
+            ${item && !matching.length ? `<div class="ycs-usage-toolbar">${generateButton(wardrobe)}</div>` : ''}
+            ${generationStatus(wardrobe)}
+            ${shown.length ? savedOutfitCards(wardrobe, shown) : matching.length || view.favorites ? '<p>No matching favorites yet.</p>' : item ? '' : savedOutfitCards(wardrobe, [])}
+          </section>
+          <aside class="ycs-usage-panel" aria-labelledby="ycs-item-usage">
+            <div class="ycs-usage-controls"><h2 id="ycs-item-usage" tabindex="-1">Item Usage</h2><p>See how often each piece appears in your outfits.</p>
+              <div class="ycs-usage-toolbar">
+                <label>Sort<select data-usage-select="sort">${options([['least','Least used first'],['most','Most used first'],['name','Item name']], view.sort)}</select></label>
+                <label>Category<select data-usage-select="category">${options([['','All Categories'], ...typeOrder.map((key) => [key, typeLabels[key]])], view.category)}</select></label>
+                <label>Usage<select data-usage-select="usage">${options([['all','All items'],['unused','Unused items'],['used','Used items']], view.usage)}</select></label>
+              </div>
+            </div>
+            ${rows.map((entry) => {
+              const count = counts.get(entry.id);
+              return `<button class="ycs-usage-action ycs-usage-item" type="button" data-usage-item="${escapeHtml(entry.id)}" aria-pressed="${view.item === entry.id}">
+                ${renderGarment(entry, { fitted: true })}<span><strong>${escapeHtml(entry.description)}</strong><span>${count ? outfitCountLabel(count) : 'Not used yet'}</span>
+                <progress aria-label="Share of outfits" value="${count}" max="${stats.outfits || 1}"></progress></span></button>`;
+            }).join('') || '<p>No items match these filters.</p>'}
+          </aside>
+        </div>`;
+    }
 
     function generationStatus(wardrobe) {
       return `<p class="ycs-generation-result" role="status" data-generation-status tabindex="-1">${escapeHtml(generationMessages.get(wardrobe.id) || '')}</p>`;
     }
 
     function outfitSidebarMarkup(wardrobe) {
-      const busy = generatingOutfits.has(wardrobe.id);
-      const more = wardrobe.outfits.some(({ id }) => id.startsWith('outfit_auto_'));
       return `<div class="ycs-outfit-sidebar">${outfitPanelMarkup(wardrobe)}<section class="ycs-wardrobe-generation" aria-labelledby="ycs-discover-outfits">
         <h2 id="ycs-discover-outfits"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9.9 2 8.1 7.6a2 2 0 0 1-1.3 1.3L2 10.5l4.8 1.6a2 2 0 0 1 1.3 1.3L10 19l1.9-5.6a2 2 0 0 1 1.3-1.3l4.8-1.6-4.8-1.6a2 2 0 0 1-1.3-1.3L10.1 2Z M19 2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5"/></svg>Discover Outfits</h2>
         <p>Find fresh combinations using clothes you already own.</p>
-        <button type="button" class="ycs-wardrobes__button" data-generate-outfits aria-busy="${busy}" ${busy ? 'disabled' : ''}>${busy ? 'Creating outfits...' : more ? 'Generate 10 More Outfits' : 'Generate 10 Outfits'}</button>
+        ${generateButton(wardrobe)}
         <a class="ycs-wardrobe-generation__saved" href="${escapeHtml(savedOutfitsUrl(wardrobe).href)}" data-outfit-tab="outfits">View saved outfits (${wardrobe.outfits.length})</a>
         ${generationStatus(wardrobe)}
       </section></div>`;
@@ -1274,47 +1382,54 @@
       items.searchParams.delete('view');
       const outfits = savedOutfitsUrl(wardrobe);
       return `<nav class="ycs-wardrobe-tabs" aria-label="Wardrobe views">
-        <a href="${escapeHtml(items.href)}" data-outfit-tab="items" ${state.outfitTab === 'items' ? 'aria-current="page"' : ''}>Wardrobe Items</a>
-        <a href="${escapeHtml(outfits.href)}" data-outfit-tab="outfits" ${state.outfitTab === 'outfits' ? 'aria-current="page"' : ''}>Saved Outfits (${wardrobe.outfits?.length || 0})</a>
+        <a href="${escapeHtml(items.href)}" data-outfit-tab="items" ${state.outfitTab === 'items' ? 'aria-current="page"' : ''}>Wardrobe Items (${wardrobe.items.length})</a>
+        <a href="${escapeHtml(outfits.href)}" data-outfit-tab="outfits" ${state.outfitTab === 'outfits' ? 'aria-current="page"' : ''}>Outfits (${summarizeWardrobeOutfits(wardrobe.items, wardrobe.outfits).outfits})</a>
       </nav>`;
     }
 
-    async function createSuggestedOutfits(wardrobe) {
+    async function createSuggestedOutfits(wardrobe, item) {
       const id = wardrobe.id;
       if (generatingOutfits.has(id)) return;
       generatingOutfits.add(id);
-      generationMessages.set(id, 'Creating outfits...');
+      generationMessages.set(id, item ? `Finding new ways to wear your ${item.description}...` : 'Creating outfit combinations...');
       render();
       let showOutfits = false;
       try {
-        const result = await apiPost({ action: 'generateOutfits', wardrobeId: id });
+        const result = await apiPost({ action: 'generateOutfits', wardrobeId: id, requiredItemId: item?.id }, AbortSignal.timeout(20000));
         if (result.wardrobe) {
           state.wardrobes = state.wardrobes.map((entry) => entry.id === id ? { ...entry, outfits: result.wardrobe.outfits } : entry);
         }
-        const added = result.created ? `${result.created} new outfit${result.created === 1 ? '' : 's'} created.` : '';
+        const added = result.created ? `${result.created} new outfit${result.created === 1 ? '' : 's'} created${item ? ' with your ' + item.description : ''}.` : '';
         let message = added;
         if (result.insufficient) message = 'Add a top and bottom or a dress to this wardrobe to start creating outfits.';
         else if (result.partial) message = [added, result.created == null ? 'Could not confirm which outfits were saved. Reload to check your saved outfits.' : 'Some outfits could not be saved. You can try again.'].filter(Boolean).join(' ');
-        else if (result.exhausted) message = [added, "You've explored all the available outfit combinations with these pieces. Add more clothing items to discover new outfits."].filter(Boolean).join(' ');
+        else if (result.exhausted && !item) message = [added, "You've explored all the available outfit combinations with these pieces. Add more clothing items to discover new outfits."].filter(Boolean).join(' ');
+        else if (item && !added) message = 'No additional outfit combinations were found for this item. Try adding another coordinating piece to your wardrobe.';
         generationMessages.set(id, message || 'Your saved outfits are up to date.');
         showOutfits = result.created > 0;
+        if (showOutfits) {
+          const view = usageView(wardrobe);
+          if (!item) view.item = '';
+          view.favorites = false;
+          view.pane = 'outfits';
+        }
       } catch {
         generationMessages.set(id, 'Could not finish creating outfits. Reload to check your saved outfits or try again.');
       } finally {
         generatingOutfits.delete(id);
         if (state.activeWardrobeId === id) {
-          if (showOutfits && !outfitIsDirty() && state.outfitTab !== 'outfits') setOutfitTab('outfits');
+          if (showOutfits && state.outfitTab !== 'outfits') setOutfitTab('outfits');
           else render();
           bodyEl.querySelector('[data-generation-status]')?.focus({ preventScroll: true });
         }
       }
     }
 
-    function savedOutfitCards(wardrobe) {
-      if (!wardrobe.outfits?.length) return `<div class="ycs-wardrobes__empty"><h2>Your favorite outfits, all in one place.</h2>
+    function savedOutfitCards(wardrobe, outfits) {
+      if (!outfits.length) return `<div class="ycs-wardrobes__empty"><h2>Your favorite outfits, all in one place.</h2>
         <p>Create outfits from your wardrobe and save the combinations you love so you can revisit them anytime.</p>
         <button type="button" class="ycs-wardrobes__button" data-outfit-tab="items">Build an Outfit</button></div>`;
-      return `<div class="ycs-wardrobe-collection">${wardrobe.outfits.map((outfit) => {
+      return `<div class="ycs-wardrobe-collection">${outfits.map((outfit) => {
         const pieces = resolveOutfitPieces(wardrobe, outfit);
         const id = escapeHtml(outfit.id);
         return `<article class="ycs-wardrobe-summary ycs-saved-outfit">
@@ -1324,10 +1439,10 @@
           </button>
           ${colorPreview(wardrobeColors({ items: pieces }), true)}
           ${savedOutfitPromptButton(wardrobe, outfit, pieces)}
+          <button type="button" class="ycs-usage-action ycs-usage-favorite" data-favorite-outfit="${id}" aria-pressed="${Boolean(outfit.favorite)}" aria-label="Favorite ${escapeHtml(outfit.name)}" title="Favorite" ${favoriteRequests.has(outfit.id) ? 'disabled' : ''}>${heartIcon}</button>
           <details class="ycs-wardrobe-menu"><summary aria-label="Manage ${escapeHtml(outfit.name)}">⋯</summary><div>
             <button type="button" data-open-outfit="${id}">Open Outfit</button>
             <button type="button" data-outfit-action="renameOutfit" data-outfit-id="${id}">Rename Outfit</button>
-            <button type="button" data-outfit-action="duplicateOutfit" data-outfit-id="${id}">Duplicate Outfit</button>
             <button type="button" data-outfit-action="deleteOutfit" data-outfit-id="${id}">Delete Outfit</button>
           </div></details>
         </article>`;
@@ -1621,7 +1736,7 @@
         .join('');
 
       if (state.outfitTab === 'outfits') {
-        bodyEl.innerHTML = outfitTabs(wardrobe) + (generationMessages.has(wardrobe.id) ? generationStatus(wardrobe) : '') + savedOutfitCards(wardrobe);
+        bodyEl.innerHTML = outfitTabs(wardrobe) + outfitDiscovery(wardrobe);
         return;
       }
 
@@ -1634,6 +1749,7 @@
         return;
       }
 
+      const usageCounts = summarizeWardrobeOutfits(wardrobe.items, wardrobe.outfits).counts;
       const rows = typeOrder.map((type) => {
         const items = filtered.filter((item) => item.itemType === type);
         if (filtering && !items.length) return '';
@@ -1647,7 +1763,7 @@
               <button type="button" class="ycs-wardrobe-category-add" data-ycs-add-item-type="${type}" aria-label="Add item to ${escapeHtml(typeLabels[type])}">+ Add Item</button>
             </div>
             <div class="ycs-wardrobes-row__track" data-ycs-row-track data-ycs-row-type="${type}"${items.length ? '' : ' data-empty-row'}>
-              ${items.map(cardMarkup).join('')}
+              ${items.map((item) => cardMarkup(item, usageCounts.get(item.id))).join('')}
             </div>
           </section>
         `;
@@ -1664,9 +1780,10 @@
       `;
     }
 
-    async function apiPost(payload) {
+    async function apiPost(payload, signal) {
       const response = await fetch(apiBase, {
         method: 'POST',
+        signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
@@ -2095,7 +2212,11 @@
           try {
             await apiPost({ action: 'deleteItem', wardrobeId: source?.id || '', itemId: id });
             unassignedItems = unassignedItems.filter((piece) => piece.id !== id);
-            for (const wardrobe of state.wardrobes) wardrobe.items = wardrobe.items.filter((piece) => piece.id !== id);
+            for (const wardrobe of state.wardrobes) {
+              wardrobe.items = wardrobe.items.filter((piece) => piece.id !== id);
+              for (const outfit of wardrobe.outfits) outfit.itemIds = outfit.itemIds.filter((pieceId) => pieceId !== id);
+            }
+            for (const slot of Object.keys(state.outfitSelections)) if (state.outfitSelections[slot] === id) delete state.outfitSelections[slot];
             render();
             setStatus('Item deleted.', false);
           } catch (error) {
@@ -2119,9 +2240,60 @@
       }
       const tab = event.target.closest('[data-outfit-tab]');
       const wardrobe = activeWardrobe();
-      if (wardrobe && event.target.closest('[data-generate-outfits]')) {
-        await createSuggestedOutfits(wardrobe);
+      const generate = event.target.closest('[data-generate-outfits]');
+      if (wardrobe && generate) {
+        const id = generate.dataset.generateOutfits;
+        const item = id && wardrobe.items.find((entry) => entry.id === id);
+        if (!id || item) await createSuggestedOutfits(wardrobe, item || undefined);
         return;
+      }
+      if (wardrobe) {
+        const view = usageView(wardrobe);
+        const usageItem = event.target.closest('[data-usage-item]');
+        const filter = event.target.closest('[data-usage-filter]');
+        const pane = event.target.closest('[data-usage-pane]');
+        const favorites = event.target.closest('[data-favorites-filter]');
+        const favorite = event.target.closest('[data-favorite-outfit]');
+        if (usageItem) {
+          const item = wardrobe.items.find(({ id }) => id === usageItem.dataset.usageItem);
+          if (!item) return;
+          view.item = item.id;
+          view.favorites = false;
+          view.pane = 'outfits';
+          if (state.outfitTab !== 'outfits') setOutfitTab('outfits');
+          else render();
+          bodyEl.querySelector('#ycs-outfit-results')?.focus();
+          if (usageItem.hasAttribute('data-usage-start') && !item.wishlist) await createSuggestedOutfits(wardrobe, item);
+          return;
+        }
+        if (filter || pane || favorites || event.target.closest('[data-clear-usage-item]')) {
+          if (filter) { view.usage = view.usage === filter.dataset.usageFilter ? 'all' : filter.dataset.usageFilter; view.pane = 'usage'; }
+          else if (pane) view.pane = pane.dataset.usagePane;
+          else if (favorites) view.favorites = favorites.dataset.favoritesFilter === 'favorites';
+          else view.item = '';
+          render();
+          bodyEl.querySelector(filter || (pane && view.pane === 'usage') ? '#ycs-item-usage' : '#ycs-outfit-results')?.focus();
+          return;
+        }
+        if (favorite) {
+          const outfit = wardrobe.outfits.find(({ id }) => id === favorite.dataset.favoriteOutfit);
+          if (!outfit || favoriteRequests.has(outfit.id)) return;
+          favoriteRequests.add(outfit.id);
+          favorite.disabled = true;
+          try {
+            const result = await apiPost({ action: 'favoriteOutfit', wardrobeId: wardrobe.id, outfitId: outfit.id, favorite: !outfit.favorite }, AbortSignal.timeout(15000));
+            Object.assign(outfit, result.outfit);
+          } catch { setStatus('Could not update favorites. Please try again.', true); }
+          finally {
+            favoriteRequests.delete(outfit.id);
+            if (activeWardrobe()?.id === wardrobe.id) {
+              render();
+              (Array.from(bodyEl.querySelectorAll('[data-favorite-outfit]')).find((button) => button.dataset.favoriteOutfit === outfit.id)
+                || bodyEl.querySelector('#ycs-outfit-results'))?.focus({ preventScroll: true });
+            }
+          }
+          return;
+        }
       }
       if (tab && wardrobe && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
         event.preventDefault();
@@ -2558,7 +2730,8 @@
       progress.textContent = request.action === 'deleteOutfit' ? 'Deleting outfit...' : 'Saving outfit...';
       modalMessage('');
       try {
-        const result = await apiPost({ ...request, name: form.elements.outfitName?.value, notes: form.elements.notes?.value });
+        const result = await apiPost({ ...request, name: form.elements.outfitName?.value, notes: form.elements.notes?.value },
+          request.action === 'deleteOutfit' ? AbortSignal.timeout(15000) : undefined);
         wardrobe.outfits = wardrobe.outfits || [];
         const index = wardrobe.outfits.findIndex((outfit) => outfit.id === request.outfitId);
         if (request.action === 'deleteOutfit') {
@@ -2575,7 +2748,9 @@
         const message = { deleteOutfit: 'Outfit deleted.', duplicateOutfit: 'Outfit duplicated.', renameOutfit: 'Outfit renamed.' };
         setStatus(message[request.action] || 'Outfit saved.', false);
       } catch (error) {
-        modalMessage(error.message || 'Could not save outfit. Try again.');
+        modalMessage(request.action === 'deleteOutfit'
+          ? 'Could not confirm deletion. Try Delete Outfit again or refresh to check your saved outfits.'
+          : error.message || 'Could not save outfit. Try again.');
       } finally {
         submit.disabled = false;
         cancel.disabled = false;
@@ -2796,6 +2971,13 @@
     }
 
     root.addEventListener('change', ({ target }) => {
+      const usageKey = target.dataset.usageSelect;
+      if (usageKey && activeWardrobe()) {
+        usageView(activeWardrobe())[usageKey] = target.value;
+        render();
+        bodyEl.querySelector(`[data-usage-select="${usageKey}"]`)?.focus({ preventScroll: true });
+        return;
+      }
       if (target.matches('[data-library-select]')) {
         if (target.checked) selectedLibraryItems.add(target.value);
         else selectedLibraryItems.delete(target.value);

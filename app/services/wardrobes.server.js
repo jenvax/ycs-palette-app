@@ -55,7 +55,7 @@ function airtableConfig() {
   };
 }
 
-async function airtableRequest({ method = "GET", tableName, recordId, searchParams, fields, records, performUpsert }) {
+async function airtableRequest({ method = "GET", tableName, recordId, searchParams, fields, records, performUpsert, signal }) {
   const { baseId, token, tableName: defaultTableName } = airtableConfig();
   if (!baseId || !token) {
     throw new AirtableRequestError("Missing Airtable configuration", { status: 500 });
@@ -71,6 +71,7 @@ async function airtableRequest({ method = "GET", tableName, recordId, searchPara
   const payload = fields ? { fields } : records ? { records, ...(performUpsert ? { performUpsert } : {}) } : null;
   const response = await fetch(url.toString(), {
     method,
+    signal,
     headers: {
       Authorization: `Bearer ${token}`,
       ...(payload ? { "Content-Type": "application/json" } : {})
@@ -337,6 +338,7 @@ function outfitFromRecord(record, validIds) {
     id: String(fields.ItemId || record.id),
     name: fields.Description || "Outfit",
     notes: typeof details?.notes === "string" ? details.notes : "",
+    favorite: details?.favorite === true,
     itemIds: Array.isArray(details?.itemIds)
       ? [...new Set(details.itemIds)].filter((id) => validIds.has(id))
       : [],
@@ -460,10 +462,10 @@ async function readWardrobe(ownerCustomerId, wardrobeId) {
   return wardrobeFromRecord(wardrobeRecord, items, records.filter((record) => record.fields?.RecordType === "outfit"));
 }
 
-const outfitActions = new Set(["createOutfit", "updateOutfit", "renameOutfit", "duplicateOutfit", "deleteOutfit"]);
+const outfitActions = new Set(["createOutfit", "updateOutfit", "renameOutfit", "duplicateOutfit", "deleteOutfit", "favoriteOutfit"]);
 const generating = new Map();
 
-async function generateOutfits(ownerCustomerId, wardrobeId) {
+async function generateOutfits(ownerCustomerId, wardrobeId, requiredId) {
   const key = JSON.stringify([ownerCustomerId, wardrobeId]);
   if (generating.has(key)) {
     throw Object.assign(new Error("Outfits are already being created for this wardrobe."), { status: 409 });
@@ -473,7 +475,10 @@ async function generateOutfits(ownerCustomerId, wardrobeId) {
     const { wardrobes } = await listWardrobes(ownerCustomerId);
     const wardrobe = wardrobes.find(({ id }) => id === wardrobeId);
     if (!wardrobe) throw Object.assign(new Error("Wardrobe not found"), { status: 404 });
-    const { combinations, insufficient, exhausted } = suggestOutfits(wardrobe.items, wardrobe.outfits);
+    const required = requiredId && wardrobe.items.find(({ id }) => id === requiredId);
+    if (requiredId && !required) throw Object.assign(new Error("Item not found in this wardrobe."), { status: 404 });
+    if (required?.wishlist) throw Object.assign(new Error("Mark this piece as owned before generating outfits with it."), { status: 400 });
+    const { combinations, insufficient, exhausted } = suggestOutfits(wardrobe.items, wardrobe.outfits, requiredId);
     if (!combinations.length) return { created: 0, insufficient, exhausted, wardrobe };
 
     const takenNames = new Set(wardrobe.outfits.map(({ name }) => name.toLowerCase()));
@@ -514,6 +519,21 @@ async function generateOutfits(ownerCustomerId, wardrobeId) {
 
 async function saveOutfit(ownerCustomerId, action, body) {
   const wardrobeId = cleanString(body.wardrobeId);
+  if (action === "deleteOutfit") {
+    const outfitId = cleanString(body.outfitId);
+    if (!wardrobeId || !outfitId) throw Object.assign(new Error("Choose an outfit to delete."), { status: 400 });
+    const searchParams = new URLSearchParams({ maxRecords: "1",
+      filterByFormula: `AND({RecordType}="outfit",{OwnerCustomerId}="${escapeFormulaValue(ownerCustomerId)}",{WardrobeId}="${escapeFormulaValue(wardrobeId)}",{ItemId}="${escapeFormulaValue(outfitId)}")`
+    });
+    const signal = AbortSignal.timeout(8000);
+    const { records = [] } = await airtableRequest({ searchParams, signal });
+    if (!records.length) await requireOwnedWardrobe(ownerCustomerId, wardrobeId);
+    else {
+      try { await airtableRequest({ method: "DELETE", recordId: records[0].id, signal }); }
+      catch (error) { if (error.status !== 404) throw error; }
+    }
+    return { success: true };
+  }
   const ownerRecords = await getOwnerRecords(ownerCustomerId);
   const records = ownerRecords.filter(({ fields }) => fields.WardrobeId === wardrobeId);
   if (!records.some((record) => record.fields?.RecordType === "wardrobe")) {
@@ -523,19 +543,22 @@ async function saveOutfit(ownerCustomerId, action, body) {
   if (action !== "createOutfit" && !existing) {
     throw Object.assign(new Error("Outfit not found"), { status: 404 });
   }
-  if (action === "deleteOutfit") {
-    await airtableRequest({ method: "DELETE", recordId: existing.id });
-    return { success: true };
-  }
 
+  const validIds = new Set(ownerRecords
+    .filter(({ fields }) => fields.RecordType === "item" && itemWardrobeIds(fields).includes(wardrobeId))
+    .map(({ fields }) => fields.ItemId));
+  if (action === "favoriteOutfit") {
+    let details;
+    try { details = JSON.parse(existing.fields.ColorsJson || "{}") || {}; } catch { details = {}; }
+    const record = await airtableRequest({ method: "PATCH", recordId: existing.id,
+      fields: { ColorsJson: JSON.stringify({ ...details, favorite: body.favorite === true }) } });
+    return { outfit: outfitFromRecord(record, validIds) };
+  }
   const name = cleanString(body.name);
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
   if (!name || name.length > 100 || notes.length > 1000) {
     throw Object.assign(new Error("Enter an outfit name up to 100 characters and notes up to 1,000 characters."), { status: 400 });
   }
-  const validIds = new Set(ownerRecords
-    .filter(({ fields }) => fields.RecordType === "item" && itemWardrobeIds(fields).includes(wardrobeId))
-    .map(({ fields }) => fields.ItemId));
   const now = new Date().toISOString();
   const fields = { Description: name, UpdatedAt: now };
   if (action !== "renameOutfit") {
@@ -544,8 +567,15 @@ async function saveOutfit(ownerCustomerId, action, body) {
     if (!Array.isArray(itemIds) || (!source && !itemIds.length) || itemIds.some((id) => !validIds.has(id))) {
       throw Object.assign(new Error("Choose items from this wardrobe before saving."), { status: 400 });
     }
-    // The existing JSON column stores an outfit's references on outfit records only.
-    fields.ColorsJson = JSON.stringify({ itemIds: [...new Set(itemIds)], notes: source ? source.notes : notes });
+    const signature = outfitSignature(itemIds);
+    const current = existing && outfitFromRecord(existing, validIds);
+    if (!(action === "updateOutfit" && outfitSignature(current.itemIds) === signature) &&
+        records.some((entry) => entry.fields.RecordType === "outfit" && entry.id !== (action === "updateOutfit" ? existing.id : null)
+          && outfitSignature(outfitFromRecord(entry, validIds).itemIds) === signature)) {
+      throw Object.assign(new Error("An outfit with these pieces already exists in this wardrobe."), { status: 409 });
+    }
+    fields.ColorsJson = JSON.stringify({ itemIds: [...new Set(itemIds)], notes: source ? source.notes : notes,
+      favorite: action === "updateOutfit" && current.favorite });
   }
   const creating = action === "createOutfit" || action === "duplicateOutfit";
   if (creating) {
@@ -567,10 +597,14 @@ export async function wardrobeResponse(request, ownerCustomerId) {
     const body = await request.json();
     const actionName = String(body.action || "").trim();
     if (actionName === "generateOutfits") {
-      return Response.json(await generateOutfits(ownerCustomerId, cleanString(body.wardrobeId)), { headers: responseHeaders });
+      return Response.json(await generateOutfits(ownerCustomerId, cleanString(body.wardrobeId), cleanString(body.requiredItemId)), { headers: responseHeaders });
     }
     if (outfitActions.has(actionName)) {
-      return Response.json(await saveOutfit(ownerCustomerId, actionName, body), { headers: responseHeaders });
+      const key = JSON.stringify([ownerCustomerId, cleanString(body.wardrobeId)]);
+      if (generating.has(key)) return Response.json({ error: "Another outfit change is in progress. Try again shortly." }, { status: 409, headers: responseHeaders });
+      generating.set(key, true);
+      try { return Response.json(await saveOutfit(ownerCustomerId, actionName, body), { headers: responseHeaders }); }
+      finally { generating.delete(key); }
     }
 
     if (actionName === "createWardrobe") {

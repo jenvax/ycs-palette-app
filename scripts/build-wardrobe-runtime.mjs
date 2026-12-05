@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 const assets = fileURLToPath(new URL("../shopify-theme/assets/", import.meta.url));
 await build({
   stdin: {
-    contents: ["ycs-garments", "ycs-outfit-composition", "ycs-wardrobe-colors", "ycs-outfit-prompt"]
+    contents: ["ycs-garments", "ycs-outfit-composition", "ycs-wardrobe-colors", "ycs-outfit-prompt", "ycs-outfit-usage"]
       .map((name) => `export * from "./${name}.js";`).join("\n"),
     resolveDir: assets
   },
