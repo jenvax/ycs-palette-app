@@ -11,7 +11,8 @@ const depthPanels = {
   "denim-jacket": "M29 41H43V45L36 48L29 45Z M57 41H71V45L64 48L57 45Z",
   loafers: "M70 67Q81 63 93 62L92 76H70Z",
   shoe: "M7 62Q23 66 54 65Q82 65 95 60L94 66Q81 72 57 71L8 69Z",
-  "tote-bag": "M18 49L17 83L23 84L23 50Z M82 49L83 83L77 84L77 50Z"
+  "tote-bag": "M18 49L17 83L23 84L23 50Z M82 49L83 83L77 84L77 50Z",
+  "zip-crossbody-bag": "M84 31L91 34Q94 38 92 45L86 77Q84 88 70 91Q77 86 79 75L85 37Z"
 };
 export const garmentLibrary = Object.freeze(Object.fromEntries(flats.map(
   ([category, id, name, outline, details]) => {
