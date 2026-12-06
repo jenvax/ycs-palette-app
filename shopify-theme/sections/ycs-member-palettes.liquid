@@ -858,7 +858,7 @@
                       Open Palette
                     </a>
 
-                    {% if is_trade %}
+                    {% if palette_access_string contains ',TRADE,' or palette_access_string contains ',YCS_ADMIN,' %}
                       <button
                         type="button"
                         class="ycs-palette-card__button ycs-palette-card__button--secondary"
