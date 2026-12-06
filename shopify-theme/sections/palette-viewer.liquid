@@ -186,7 +186,8 @@
     Draping Studio
   </a>
   {% unless has_paid_access %}
-    {% render 'ycs-draping-unlock-dialog' %}
+    {{ 'ycs-wardrobe-management.css' | asset_url | stylesheet_tag }}
+    {% render 'ycs-draping-introduction', question: 'Curious how the colors in this palette would look on you?' %}
   {% endunless %}
 {% endunless %}
         {% if is_admin %}
@@ -986,7 +987,7 @@
     openPhotoDrapingEl.href =
       `/pages/draping-studio?mode=personal&palette=${encodeURIComponent(paletteCode)}`;
   } else {
-    const unlockDialog = document.getElementById('ycs-draping-unlock');
+    const unlockDialog = document.getElementById('ycs-draping-introduction');
     if (unlockDialog && typeof unlockDialog.showModal === 'function') {
       openPhotoDrapingEl.setAttribute('aria-haspopup', 'dialog');
       openPhotoDrapingEl.addEventListener('click', (event) => {

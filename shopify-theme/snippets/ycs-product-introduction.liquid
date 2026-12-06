@@ -5,7 +5,7 @@
       <img src="{{ image_url | escape }}" alt="{{ image_alt | escape }}" loading="lazy" width="480" height="260">
     {% endif %}
     <h2 id="{{ dialog_id | escape }}-title">{{ title | escape }}</h2>
-    <p data-product-intro-question></p>
+    <p data-product-intro-question>{{ question | escape }}</p>
     <p>{{ description | escape }}</p>
     <div class="ycs-product-intro__actions">
       <a class="ycs-management-button" href="{{ product_url | escape }}" target="_top">{{ action_label | escape }}</a>
