@@ -6,9 +6,48 @@ import { wardrobeResponse } from "../app/services/wardrobes.server.js";
 import { outfitLayout, renderOutfitComposition } from "../shopify-theme/assets/ycs-outfit-composition.js";
 import { renderGarment } from "../shopify-theme/assets/ycs-garments.js";
 import { outfitSignature, suggestOutfits } from "../app/services/outfit-generation.server.js";
-import { summarizeWardrobeOutfits, readCapsuleMode, writeCapsuleMode } from "../shopify-theme/assets/ycs-outfit-usage.js";
+import { summarizeWardrobeOutfits, readCapsuleMode, writeCapsuleMode, wardrobeOverviewState, wardrobeStartingPoints } from "../shopify-theme/assets/ycs-outfit-usage.js";
 
 const types = ["top", "bottom", "dress_jumpsuit", "outer_layer", "shoe", "bag"];
+
+test("wardrobe overview adapts to real progress and picks a wardrobe ready for outfit generation", () => {
+  const empty = { id: "empty", items: [] };
+  const started = { id: "started", items: [{ itemType: "top" }, { itemType: "bottom", wishlist: true }] };
+  const ready = { id: "ready", items: [{ itemType: "dress_jumpsuit" }] };
+  assert.equal(wardrobeOverviewState(0, [], []).state, "new");
+  assert.equal(wardrobeOverviewState(1, [], []).action, "create");
+  assert.equal(wardrobeOverviewState(0, [empty], []).action, "add");
+  assert.equal(wardrobeOverviewState(2, [empty, started], []).action, "more");
+  assert.equal(wardrobeOverviewState(3, [empty, started, ready], []).action, "discover");
+  assert.equal(wardrobeOverviewState(3, [empty, started, ready], []).target.id, "ready");
+  assert.equal(wardrobeOverviewState(3, [ready], [{}]).state, "established");
+  assert.equal(wardrobeOverviewState(3, [ready], []).state, "starting");
+  assert.deepEqual(wardrobeStartingPoints.map(({ name }) => name), ["My Everyday Wardrobe", "My Travel Capsule", "My Seasonal Wardrobe", ""]);
+  assert.deepEqual(wardrobeStartingPoints.filter(({ capsule }) => capsule).map(({ id }) => id), ["travel"]);
+});
+
+test("overview renders a single welcome action, contextual progress, and favorite-first previews", async () => {
+  const theme = await readFile(new URL("../shopify-theme/snippets/ycs-wardrobe-workspace.liquid", import.meta.url), "utf8");
+  const markup = theme.slice(theme.indexOf("    function renderOverview("), theme.indexOf("    function renderCollection("));
+  const render = runInNewContext(markup + "\nrenderOverview", {
+    wardrobeOverviewState, collectionLink: (key) => key, renderGarment: () => "<svg></svg>",
+    renderOutfitComposition: () => "<svg></svg>", resolveOutfitPieces: () => [], escapeHtml: String,
+    wardrobeUrl: () => ({ href: "/wardrobe" }), outfitCountLabel: (count) => `${count} outfits`,
+    libraryOutfitCard: ({ outfit }) => outfit.name, itemColorSummary: () => ""
+  });
+  const empty = render(new Map(), [], []);
+  assert.match(empty, /More outfits\. Less guesswork\./);
+  assert.equal((empty.match(/data-onboarding-start/g) || []).length, 1);
+  assert.doesNotMatch(empty, /My Wardrobes|Create Your First Wardrobe/);
+  const wardrobe = { id: "trip", name: "Travel", items: [{ id: "dress", itemType: "dress_jumpsuit" }], outfits: [] };
+  assert.match(render(new Map(), [wardrobe], []), /data-onboarding-next="discover"/);
+  const plain = { wardrobe, outfit: { name: "Recent combination" } };
+  const favorite = { wardrobe, outfit: { name: "Favorite combination", favorite: true } };
+  assert.match(render(new Map(), [wardrobe], [plain]), /Recent Outfits/);
+  const favorites = render(new Map(), [wardrobe], [plain, favorite]);
+  assert.match(favorites, /Favorite Outfits.*Favorite combination/s);
+  assert.doesNotMatch(favorites, /Recent combination|Get Started/);
+});
 
 test("Item Usage renders the full list and live segment counts without a sticky or scrolling panel", async () => {
   const theme = await readFile(new URL("../shopify-theme/snippets/ycs-wardrobe-workspace.liquid", import.meta.url), "utf8");
