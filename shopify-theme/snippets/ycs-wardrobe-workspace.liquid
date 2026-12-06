@@ -1645,9 +1645,10 @@
         <div class="ycs-onboarding-dashboard-grid">${wardrobes.slice(0, 4).map(wardrobePreview).join('')}</div>
       </section>` : '';
       if (overview.state === 'starting') {
+        const nextLabels = { add: 'Add Items', more: 'Add More Pieces', discover: 'Discover Outfits' };
         const action = overview.action === 'create'
           ? '<button type="button" class="ycs-wardrobes__button" data-ycs-wardrobe-action="create-wardrobe">Create a Wardrobe</button>'
-          : `<button type="button" class="ycs-wardrobes__button" data-onboarding-target="${escapeHtml(target.id)}" data-onboarding-next="${overview.action}">${{ add: 'Add Items', more: 'Add More Pieces', discover: 'Discover Outfits' }[overview.action]}</button>`;
+          : `<button type="button" class="ycs-wardrobes__button" data-onboarding-target="${escapeHtml(target.id)}" data-onboarding-next="${overview.action}">${nextLabels[overview.action]}</button>`;
         return `<section class="ycs-onboarding-progress"><h2>Let's create your first outfits</h2>
           <p>You're on your way to building a wardrobe that works beautifully together.</p>
           <ol>${[[Boolean(wardrobes.length), 'Create a wardrobe'], [Boolean(items.size), 'Add your clothes'], [false, 'Discover your first outfits']].map(([done, label]) =>
