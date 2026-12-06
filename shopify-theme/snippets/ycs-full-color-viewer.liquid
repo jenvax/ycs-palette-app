@@ -1058,11 +1058,12 @@ if (favoriteBtn) {
     });
 
     closeBtn.addEventListener('click', function () {
-      if (window.parent !== window) {
-        window.parent.postMessage('ycs:close-color-viewer', location.origin);
-      } else {
-        page.hidden = true;
+      if (document.referrer && new URL(document.referrer).origin === location.origin) {
+        history.back();
+        return;
       }
+      page.hidden = true;
+      document.body.style.overflow = '';
     });
     openPhotoStudioBtn.addEventListener('click', () => {
       const color = colors[currentIndex];

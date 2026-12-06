@@ -1,5 +1,3 @@
-import { openColorOverlay } from './ycs-color-overlay.js';
-
 export async function personalColorsApi(params, data) {
     const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'personalColors', ...params }), data ? {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
@@ -115,9 +113,7 @@ export function startMyColors(bindColorPicker, managementEmptyState) {
     const params = new URLSearchParams({ from: 'my-colors', hex: color.hex, name: color.name || 'Color' });
     if (source === 'saved') params.set('personal', color.id);
     else params.set('palette', color.paletteCode);
-    openColorOverlay('/pages/color?' + params, { onChange: () => {
-      if (source === 'saved') load();
-    } });
+    location.assign('/pages/color?' + params);
   }
   let offset, timer, savedTotal, generation = 0;
   const heading = root.querySelector('[data-library-heading]');
