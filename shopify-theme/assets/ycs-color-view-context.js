@@ -1,0 +1,112 @@
+export function startColorViewContext(page, { renderGarment, createPersonalColorEditor, personalColorsApi, bindColorPicker }) {
+  const params = new URLSearchParams(location.search);
+  const personal = params.get('personal');
+  const fromColors = params.get('from') === 'my-colors';
+  const palette = params.get('palette');
+  if (!personal && !fromColors && !palette) return;
+  page.dataset.viewerContext = 'account';
+  const panel = page.querySelector('[data-viewer-context]');
+  const controls = panel.querySelector('[data-viewer-context-actions]');
+  const status = panel.querySelector('[data-viewer-context-status]');
+  const editor = page.querySelector('[data-color-editor]');
+  let current;
+  const { open } = editor ? createPersonalColorEditor(editor, bindColorPicker, (saved, { original }) => {
+    if (original) {
+      const origin = location.pathname + location.search;
+      const next = new URLSearchParams({ personal: saved.id, hex: saved.hex, name: saved.name || 'Color', origin });
+      location.assign('/pages/color?' + next);
+      return;
+    }
+    document.dispatchEvent(new CustomEvent('ycs:viewer-personal-color', { detail: saved }));
+  }) : {};
+  function button(label, action) {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'ycs-color-combos-btn';
+    node.textContent = label;
+    node.addEventListener('click', action);
+    return node;
+  }
+  let wardrobeData;
+  let generation = 0;
+  async function refreshItems() {
+    if (!current || page.dataset.viewerWardrobe !== 'true') return;
+    const request = ++generation;
+    const list = panel.querySelector('[data-viewer-items]');
+    const summary = list.querySelector('summary');
+    const grid = list.querySelector('[data-viewer-item-grid]');
+    list.hidden = false;
+    try {
+      wardrobeData ||= fetch('/apps/palette-data?action=wardrobes').then(async (response) => {
+        if (!response.ok) throw new Error('Could not load items.');
+        return response.json();
+      });
+      const data = await wardrobeData;
+      if (request !== generation) return;
+      const hex = current.hex.replace('#', '').toUpperCase();
+      const items = new Map([...(data.unassignedItems || []), ...(data.wardrobes || []).flatMap((entry) => entry.items)].map((item) => [item.id, item]));
+      const matching = [...items.values()].filter((item) => item.colors.some((color) => (color.hex || color.hexCode || '').replace('#', '').toUpperCase() === hex));
+      summary.textContent = `My Items in This Color (${matching.length})`;
+      grid.replaceChildren(...matching.slice(0, 4).map((item) => {
+        const preview = button('', () => document.dispatchEvent(new CustomEvent('ycs:edit-color-wardrobe-item', { detail: item })));
+        preview.innerHTML = renderGarment(item, { fitted: true });
+        const label = document.createElement('span');
+        label.textContent = item.description + (item.wishlist ? ' (Wish List)' : '');
+        preview.append(label);
+        return preview;
+      }));
+      const all = list.querySelector('a');
+      all.hidden = matching.length <= 4;
+      all.href = '/pages/my-wardrobes?collection=items&' + new URLSearchParams({ color: current.hex });
+      if (!matching.length) grid.textContent = "You haven't added any items in this color yet.";
+    } catch {
+      wardrobeData = null;
+      if (request === generation) grid.textContent = 'Could not load matching items.';
+    }
+  }
+  document.addEventListener('ycs:viewer-color-changed', ({ detail }) => {
+    current = detail;
+    panel.hidden = false;
+    status.textContent = '';
+    controls.replaceChildren();
+    if (personal && detail.id === personal && open) {
+      controls.append(button('Edit Color', () => open(current)));
+      const manage = document.createElement('details');
+      const label = document.createElement('summary');
+      label.textContent = 'Manage Color';
+      manage.append(label, button('Delete Color', async () => {
+        if (!window.confirm('Remove this color from My Saved Colors?')) return;
+        try {
+          await personalColorsApi({}, { operation: 'delete', id: personal });
+          location.assign('/pages/my-colors');
+        } catch (error) { status.textContent = error.message; }
+      }));
+      controls.append(manage);
+    } else if (palette && detail.paletteCode && detail.colorId && open && page.dataset.viewerWardrobe === 'true') {
+      controls.append(button('Customize This Color', () => open(current, 'customize')));
+    }
+    refreshItems();
+  });
+  document.addEventListener('ycs:wardrobe-item-added', () => { wardrobeData = null; refreshItems(); });
+  if (personal) {
+    let saved;
+    try { saved = JSON.parse(sessionStorage.getItem('ycs:viewer-saved-color') || 'null'); } catch { /* Optional session preview. */ }
+    (async () => {
+      let offset;
+      do {
+        const data = await personalColorsApi({ ...(offset ? { offset } : {}) });
+        const match = data.colors.find((color) => color.id === personal);
+        if (match) {
+          document.dispatchEvent(new CustomEvent('ycs:viewer-personal-color', { detail: match }));
+          return;
+        }
+        offset = data.offset;
+      } while (offset);
+      throw new Error('This saved color is no longer available.');
+    })().catch((error) => {
+      panel.hidden = false;
+      status.textContent = error.message;
+      if (saved?.id === personal && /^#[0-9a-f]{6}$/i.test(saved.hex)) page.style.background = saved.hex;
+    });
+  }
+}

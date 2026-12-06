@@ -181,10 +181,9 @@ export function createWardrobeGuide({ admin, body, escape, wardrobeUrl, render, 
       ${error ? `<p role="alert">${escape(error)} <button type="button" data-guide-retry>Retry</button></p>` : !catalog ? '<p role="status">Loading lessons...</p>' : ""}
       <section class="ycs-wardrobe-collection ycs-guide-module-grid" aria-label="Wardrobe Guide modules">
       ${modules.map((entry) => {
-        const published = (entry.lessons || []).filter(({ status, kind }) => status === "published" && kind !== "introduction").length;
         const open = catalog && (admin || entry.lessons.length > 0);
         const heading = `<span class="ycs-guide-eyebrow">Module ${entry.id}</span><h2>${escape(entry.title)}</h2>
-          <p>${escape(entry.description)}</p><small>${published} published ${published === 1 ? "lesson" : "lessons"}</small>`;
+          <p>${escape(entry.description)}</p>`;
         return `<article class="ycs-wardrobe-summary">${open
           ? link({ module: entry.id }, heading + '<span class="ycs-guide-link">Open Module &rarr;</span>', "ycs-guide-card")
           : `<div class="ycs-guide-card">${heading}<span>${catalog ? "Coming Soon" : ""}</span></div>`}</article>`;

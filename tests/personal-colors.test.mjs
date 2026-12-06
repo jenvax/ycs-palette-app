@@ -63,6 +63,12 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   assert.equal(duplicate.color.name, "Mine");
   assert.equal((await call("102", { operation: "delete", id: color.id })).status, 404);
   assert.equal((await call("101", { operation: "palette" })).status, 403);
+  const customize = (name) => personalColorsResponse(new Request("https://example.com", {
+    method: "POST", body: JSON.stringify({ operation: "customizePalette", hex: color.hex, name, origin: { paletteCode: "CWL" } })
+  }), "101", { ...io, paletteColor: async () => ({ name: "Original", hex: color.hex, paletteCode: "CWL", paletteColorId: "recOriginal" }) });
+  const customized = (await (await customize("New color")).json()).color;
+  assert.notEqual(customized.id, color.id);
+  assert.equal(customized.paletteColorId, "recOriginal");
   linked = 2;
   assert.equal((await call("101", { operation: "delete", id: color.id })).status, 409);
   const warning = await call("101", { operation: "edit", id: color.id, name: "Mine", hex: "#ABCDF0" });
@@ -71,6 +77,7 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   assert.equal((await call("101", { operation: "edit", id: color.id, name: "Mine", hex: "#ABCDF0", confirmedHex: color.hex })).status, 200);
   linked = 0;
   assert.equal((await call("101", { operation: "delete", id: color.id })).status, 200);
+  assert.equal((await call("101", { operation: "delete", id: customized.id })).status, 200);
   assert.deepEqual((await (await call("101")).json()).colors, []);
   assert.equal(imports, 2);
 });

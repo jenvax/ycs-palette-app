@@ -1812,7 +1812,6 @@ function updateFilterArrows() {
     if (!params.hex) return false;
 
     const swatches = Array.from(document.querySelectorAll('.ycs-drape-swatch'));
-    if (!swatches.length) return false;
 
     const exactMatch = swatches.find(function (btn) {
       const btnHex = normalizeHex(btn.dataset.hex || '');
@@ -1835,6 +1834,16 @@ function updateFilterArrows() {
       return true;
     }
 
+    if (HAS_DRAPING_STUDIO && urlParams.get('viewerColor') === '1' && /^#[0-9a-f]{6}$/i.test(params.hex)) {
+      drapePath.setAttribute('fill', params.hex);
+      syncDrapeStyleVars(params.hex);
+      selectedHex = params.hex;
+      const label = selectedColorEl?.querySelector('.ycs-selected-name');
+      if (label) label.textContent = params.colorName || 'Color';
+      swatches.forEach((swatch) => swatch.classList.remove('is-active'));
+      updateFavoriteButton();
+      return true;
+    }
     return false;
   }
 
@@ -1868,7 +1877,9 @@ function updateFilterArrows() {
     backBtn.addEventListener('click', function () {
       const returnUrl = getReturnUrl();
 
-      if (document.referrer && document.referrer.indexOf('/pages/') !== -1) {
+      if (urlParams.get('viewerColor') === '1' && /^\/pages\/(?:member-)?color\?/.test(returnUrl)) {
+        window.location.href = returnUrl;
+      } else if (document.referrer && document.referrer.indexOf('/pages/') !== -1) {
         window.history.back();
       } else {
         window.location.href = returnUrl;
@@ -2246,6 +2257,8 @@ function updateFilterArrows() {
     const initialPalette = paletteSelect ? paletteSelect.value : '';
     if (initialPalette) {
       renderSwatchesForPalette(initialPalette);
+    } else if (urlParams.get('viewerColor') === '1') {
+      applyDeepLinkedColor();
     }
   }
 

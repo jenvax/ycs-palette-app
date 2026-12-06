@@ -1417,7 +1417,17 @@ const isToolsReturnUrl =
   safeReturnUrl.includes('view=tools') ||
   safeReturnUrl.includes('view=catools') ||
   safeReturnUrl.includes('/pages/tools');
-const returnLabel = isToolsReturnUrl ? 'Tools' : 'My Color Palettes';
+const isColorViewerReturn = /^\/pages\/(?:member-)?color\?/.test(safeReturnUrl);
+const returnLabel = isColorViewerReturn ? 'Color Viewer' : isToolsReturnUrl ? 'Tools' : 'My Color Palettes';
+function carryViewerColor(query) {
+  const hex = (params.get('hex') || '').replace(/^#/, '');
+  if (!isColorViewerReturn || params.get('viewerColor') !== '1' || !/^[0-9a-f]{6}$/i.test(hex)) return;
+  query.set('viewerColor', '1');
+  query.set('hex', hex);
+  query.set('colorName', (params.get('colorName') || '').slice(0, 100));
+  query.set('returnUrl', safeReturnUrl);
+  if (params.get('palette')) query.set('palette', params.get('palette'));
+}
 const WORKFLOW = (params.get('workflow') || '').trim().toLowerCase() || '';
 const REQUESTED_PALETTE_CODE = (params.get('palette') || '').trim();
 const YCS_PALETTE_OPTIONS = [
@@ -1838,6 +1848,7 @@ function updateStartAnalysisLink() {
     }
 
     query.set('mode', 'personal');
+    carryViewerColor(query);
 
     if (REQUESTED_PALETTE_CODE) {
       query.set('palette', REQUESTED_PALETTE_CODE);
@@ -2202,6 +2213,7 @@ function updateMyPhotosDrapingLink(photoId) {
   if (!drapingLink) return;
 
   const query = new URLSearchParams({ view: 'draping-studio', mode: 'personal' });
+  carryViewerColor(query);
   if (photoId) query.set('photoId', photoId);
   query.set('photoSource', 'PersonalStudioPhotos');
   drapingLink.href = '/pages/draping-studio?' + query.toString();
@@ -2305,6 +2317,7 @@ personalLibraryEmptyEl.hidden = true;
       photoId: photoId,
       photoSource: 'PersonalStudioPhotos'
     });
+    carryViewerColor(drapeQuery);
 
     if (REQUESTED_PALETTE_CODE) {
       drapeQuery.set('palette', REQUESTED_PALETTE_CODE);

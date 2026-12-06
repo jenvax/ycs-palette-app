@@ -152,6 +152,17 @@ export async function personalColorsResponse(req, owner, { legacyColors, palette
       const color = await paletteColor(body);
       return json({ color: (await rememberItemColors(owner, [color]))[0] });
     }
+    if (body.operation === "customizePalette") {
+      const hex = normalizePersonalHex(body.hex);
+      if (!hex) return json({ error: "Enter a valid six-digit HEX color." }, 400);
+      const origin = await paletteColor(body.origin || {});
+      const now = new Date().toISOString();
+      const result = await request({ method: "POST", body: { records: [{ fields: {
+        ...storedFields(owner, { ...origin, hex, name: body.name }),
+        CreatedAt: now, UpdatedAt: now
+      } }] } });
+      return json({ color: asColor(result.records[0]) });
+    }
     if (body.operation === "custom") {
       const hex = normalizePersonalHex(body.hex);
       if (!hex) return json({ error: "Enter a valid six-digit HEX color." }, 400);
