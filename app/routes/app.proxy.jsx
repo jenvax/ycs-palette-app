@@ -467,30 +467,38 @@ async function requireSignedDirectoryCustomer(request, url) {
   return (await getSignedDirectoryActor(request, url)).id;
 }
 
+async function requireSignedWardrobeActor(url) {
+  const id = normalizeCustomerId(url.searchParams.get("logged_in_customer_id"));
+  if (!id || !verifyAppProxySignature(url, process.env.SHOPIFY_API_SECRET)) {
+    throw Object.assign(new Error("Please sign in to use Wardrobe Builder."), { status: 401 });
+  }
+  const data = await queryShopifyAdmin({
+    useStoredSession: false,
+    query: `query WardrobeCustomerAccess($id: ID!) { customer(id: $id) { tags } }`,
+    variables: { id: `gid://shopify/Customer/${id}` }
+  }).catch((cause) => {
+    throw Object.assign(new Error("Shopify customer tag lookup failed", { cause }), { status: 503 });
+  });
+  return requireWardrobeBeta({ id, tags: data?.customer?.tags || [] });
+}
+
 async function handleWardrobes(request, url) {
   try {
-    const actor = requireWardrobeBeta(await getSignedCustomerActor(request, url, "Please sign in to use Wardrobe Builder"));
+    const actor = await requireSignedWardrobeActor(url);
     return await wardrobeResponse(request, actor.id);
   } catch (error) {
-    if (error instanceof Response) {
-      return Response.json({ error: "Not available" }, { status: error.status >= 400 ? error.status : 401, headers: wardrobePrivateHeaders });
-    }
-    return Response.json({ error: "Not available" }, { status: error.status || 500, headers: wardrobePrivateHeaders });
+    const status = error.status === 401 || error.status === 403 ? error.status : 503;
+    if (status === 503) console.error("Wardrobe access lookup failed:", error.message);
+    const message = status === 401 ? "Please sign in to use Wardrobe Builder."
+      : status === 403 ? "Wardrobe Builder access is required."
+      : "Could not verify Wardrobe Builder access. Please try again.";
+    return Response.json({ error: message }, { status, headers: wardrobePrivateHeaders });
   }
 }
 
 async function handleWardrobeGuide(request, url) {
   try {
-    const id = normalizeCustomerId(url.searchParams.get("logged_in_customer_id"));
-    if (!id || !verifyAppProxySignature(url, process.env.SHOPIFY_API_SECRET)) {
-      return Response.json({ error: "Please sign in to use the Wardrobe Guide." }, { status: 401, headers: wardrobePrivateHeaders });
-    }
-    const data = await queryShopifyAdmin({
-      useStoredSession: false,
-      query: `query WardrobeGuideCustomerAccess($id: ID!) { customer(id: $id) { tags } }`,
-      variables: { id: `gid://shopify/Customer/${id}` }
-    });
-    const actor = requireWardrobeBeta({ id, tags: data?.customer?.tags || [] });
+    const actor = await requireSignedWardrobeActor(url);
     const admin = actor.tags.some((tag) => String(tag).trim().toUpperCase() === "YCS_ADMIN");
     const { wardrobeGuideResponse } = await import("../services/wardrobe-guide.server.js");
     return await wardrobeGuideResponse(request, { admin });

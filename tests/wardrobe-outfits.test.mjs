@@ -191,6 +191,9 @@ test("outfit CRUD, copy, owner isolation, live garment edits and removed referen
     method: "POST", body: JSON.stringify({ action, wardrobeId: "winter", ...body })
   }), owner);
   const get = async () => (await (await wardrobeResponse(new Request("https://example.test"), "admin")).json()).wardrobes.find((w) => w.id === "winter");
+  const firstVisit = await wardrobeResponse(new Request("https://example.test"), "new-customer");
+  assert.equal(firstVisit.status, 200);
+  assert.deepEqual(await firstVisit.json(), { wardrobes: [], unassignedItems: [] });
   const created = (await (await send("createWardrobe", { name: "Weekend", ownerCustomerId: "other" })).json()).wardrobe;
   assert.ok(created.id);
   assert.equal((await send("renameWardrobe", { wardrobeId: created.id, name: "Travel" }, "other")).status, 404);

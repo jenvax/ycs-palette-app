@@ -1573,6 +1573,11 @@
       renderOutfit: (pieces) => renderOutfitComposition(pieces, renderGarment, true)
     });
 
+    function firstWardrobeAction(kind) {
+      const item = kind === 'item';
+      return `<button type="button" class="ycs-wardrobes__button" ${item ? 'data-overview-add-item' : 'data-ycs-wardrobe-action="create-wardrobe"'}><span aria-hidden="true">+</span>&nbsp; Create Your First ${item ? 'Item' : 'Wardrobe'}</button>`;
+    }
+
     function renderOverview(itemCount, wardrobes, outfits) {
       const example = [
         ['top', 'sweater', '#1C696B'], ['bottom', 'pants', '#394D68'],
@@ -1596,7 +1601,10 @@
           <span class="ycs-home-card-icons" aria-hidden="true"><span class="ycs-home-card-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${icons[index]}</svg></span><span>&rarr;</span></span>
           <strong>${label}</strong>${wardrobesReady ? `<p>${count} ${noun}${count === 1 ? '' : 's'}</p>` : ''}<p>${description}</p>
         </a></article>`).join('');
-      return `<section class="ycs-guide-feature">
+      return `${wardrobesReady && (!itemCount || !wardrobes.length) ? `<section class="ycs-wardrobes__empty ycs-overview-section">
+        <h2>Make it yours</h2>
+        <div class="ycs-wardrobes-form__actions">${!itemCount ? firstWardrobeAction('item') : ''}${!wardrobes.length ? firstWardrobeAction('wardrobe') : ''}</div>
+      </section>` : ''}<section class="ycs-guide-feature">
         <div><span class="ycs-guide-eyebrow">Learn &amp; Explore</span>
           <h2>Create a color-coordinated wardrobe</h2>
           <p>Learn how to combine your colors, build a versatile wardrobe and create outfits you love.</p>${guideLink}</div>
@@ -1608,12 +1616,6 @@
       ${recent.length ? `<section class="ycs-overview-section">
         <div class="ycs-overview-section__head"><h2>Recently saved outfits</h2><a href="${collectionLink('outfits')}" data-wardrobe-collection>View All Outfits &rarr;</a></div>
         <div class="ycs-recent-outfits">${recent.map((entry) => libraryOutfitCard(entry)).join('')}</div>
-      </section>` : wardrobesReady && !itemCount ? `<section class="ycs-overview-section">
-        <h2>Make it yours</h2><p>Start with a favorite piece and build from there.</p>
-        <div class="ycs-wardrobes-form__actions">${guideLink}
-          <button type="button" class="ycs-wardrobes__button" data-overview-add-item>Add Your First Wardrobe Item</button>
-          ${wardrobes.length ? '' : '<button type="button" class="ycs-wardrobes__button ycs-wardrobes__button--secondary" data-ycs-wardrobe-action="create-wardrobe">Create Your First Wardrobe</button>'}
-        </div>
       </section>` : ''}`;
     }
 
@@ -1630,7 +1632,8 @@
         }
       }
       if (section === 'items') {
-        if (!items.size) return '<p>No wardrobe items yet.</p>';
+        if (!items.size) return `<section class="ycs-wardrobes__empty"><h2>No items yet</h2>
+          <p>You don't have any items created for your wardrobe yet.</p>${firstWardrobeAction('item')}</section>`;
         const entries = [...items.values()];
         for (const id of selectedLibraryItems) if (!items.has(id)) selectedLibraryItems.delete(id);
         const colors = orderWardrobeColors(wardrobeColors({ items: entries.map(({ item }) => item) }));
@@ -1752,7 +1755,7 @@
       createOutfit.hidden = !lookbook || !wardrobesReady;
       if (state.wardrobes.length) createOutfit.removeAttribute('data-ycs-wardrobe-action');
       else createOutfit.dataset.ycsWardrobeAction = 'create-wardrobe';
-      root.querySelector('[data-library-add]').hidden = !itemLibrary || !wardrobesReady;
+      root.querySelector('[data-library-add]').hidden = !itemLibrary || !wardrobesReady || !total;
       const activeSection = wardrobe ? 'wardrobes' : Object.hasOwn(titles, section) ? section : 'overview';
       root.querySelectorAll('.my-ycs-submenu [data-section]').forEach((link) => {
         const selected = link.dataset.section === activeSection;
@@ -1780,9 +1783,8 @@
               <strong>${escapeHtml(entry.name)}</strong><p>${entry.items.length} ${entry.items.length === 1 ? 'item' : 'items'} · ${entry.outfits?.length || 0} saved</p>
               ${colorPreview(wardrobeColors(entry).slice(0, 8))}
             </a>${wardrobeMenu(entry)}</article>`).join('')}</div>`
-          : `<div class="ycs-wardrobes__empty"><h2>Your colors. Your wardrobe. Your style.</h2>
-              <p>Create a virtual wardrobe using your personal colors, explore new color combinations and save outfits you love.</p>
-              <button type="button" class="ycs-wardrobes__button" data-ycs-wardrobe-action="create-wardrobe">Create My First Wardrobe</button></div>`;
+          : `<section class="ycs-wardrobes__empty"><h2>No wardrobes yet</h2>
+              <p>You haven't created any wardrobes yet.</p>${firstWardrobeAction('wardrobe')}</section>`;
         return;
       }
 
@@ -2415,7 +2417,7 @@
       }
       const firstItem = event.target.closest('[data-overview-add-item]');
       if (firstItem) {
-        history.pushState(null, '', collectionLink('items'));
+        if (new URLSearchParams(location.search).get('collection') !== 'items') history.pushState(null, '', collectionLink('items'));
         render();
         openNewItemModal('top', true);
         return;
