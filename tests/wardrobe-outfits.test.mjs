@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import { wardrobeResponse } from "../app/services/wardrobes.server.js";
 import { outfitLayout, renderOutfitComposition } from "../shopify-theme/assets/ycs-outfit-composition.js";
 import { renderGarment } from "../shopify-theme/assets/ycs-garments.js";
+import { garmentCardContent } from "../shopify-theme/assets/ycs-wardrobe-management.js";
 import { outfitSignature, suggestOutfits } from "../app/services/outfit-generation.server.js";
 import { summarizeWardrobeOutfits, readCapsuleMode, writeCapsuleMode, wardrobeOverviewState, wardrobeStartingPoints } from "../shopify-theme/assets/ycs-outfit-usage.js";
 
@@ -33,31 +34,35 @@ test("overview renders a single welcome action, contextual progress, and favorit
     wardrobeOverviewState, collectionLink: (key) => key, renderGarment: () => "<svg></svg>",
     renderOutfitComposition: () => "<svg></svg>", resolveOutfitPieces: () => [], escapeHtml: String,
     wardrobeUrl: () => ({ href: "/wardrobe" }), outfitCountLabel: (count) => `${count} outfits`,
-    libraryOutfitCard: ({ outfit }) => outfit.name, itemColorSummary: () => ""
+    libraryOutfitCard: ({ outfit }) => outfit.name, managementExample: () => "<svg></svg>", garmentCardContent
   });
   const empty = render(new Map(), [], []);
   assert.match(empty, /More outfits\. Less guesswork\./);
   assert.equal((empty.match(/data-onboarding-start/g) || []).length, 1);
   assert.doesNotMatch(empty, /My Wardrobes|Create Your First Wardrobe/);
   const wardrobe = { id: "trip", name: "Travel", items: [{ id: "dress", itemType: "dress_jumpsuit" }], outfits: [] };
-  assert.match(render(new Map(), [wardrobe], []), /data-onboarding-next="discover"/);
+  const itemsOnly = new Map([["dress", { item: { id: "dress", description: "Linen Dress" } }]]);
+  const start = render(itemsOnly, [], []);
+  assert.match(start, /Let's bring your wardrobe together.*Create a Wardrobe.*My Items.*Linen Dress/s);
+  assert.equal((start.match(/Create a Wardrobe/g) || []).length, 1);
+  assert.match(render(new Map(), [{ ...wardrobe, items: [] }], []), /Give your wardrobe a few pieces.*Add Items.*My Wardrobes/s);
+  assert.match(render(itemsOnly, [wardrobe], []), /data-onboarding-next="discover"/);
   const plain = { wardrobe, outfit: { name: "Recent combination" } };
   const favorite = { wardrobe, outfit: { name: "Favorite combination", favorite: true } };
   const noFavorites = render(new Map(), [wardrobe], [plain]);
-  assert.match(noFavorites, /No favorites yet/);
-  assert.doesNotMatch(noFavorites, /Recent combination/);
+  assert.match(noFavorites, /My Outfits.*Recent combination/s);
+  assert.doesNotMatch(noFavorites, /ycs-onboarding-progress|No favorites yet/);
   const favorites = render(new Map(), [wardrobe], [plain, favorite]);
-  assert.match(favorites, /Favorite Outfits.*Favorite combination/s);
-  assert.match(favorites, /Favorite Outfits.*data-overview-colors-list/s);
+  assert.match(favorites, /My Outfits.*Favorite combination.*Recent combination/s);
+  assert.match(favorites, /My Outfits.*data-overview-colors-list/s);
   assert.match(favorites, /ycs-wardrobe-summary-link/);
-  assert.doesNotMatch(favorites, /Recent combination|Get Started/);
-  assert.match(favorites, /Find more combinations you love/);
+  assert.doesNotMatch(favorites, /Get Started|Find more combinations you love/);
   const wardrobes = Array.from({ length: 6 }, (_, index) => ({ ...wardrobe, id: String(index), name: `Wardrobe ${index}` }));
   const items = new Map(Array.from({ length: 8 }, (_, index) => [index, { item: { id: String(index), description: `Item ${index}` } }]));
   const populated = render(items, wardrobes, [favorite, { ...favorite, outfit: { name: "Second favorite", favorite: true } }]);
   assert.equal((populated.match(/data-open-wardrobe=/g) || []).length, 4);
-  assert.equal((populated.match(/data-library-edit=/g) || []).length, 6);
-  assert.match(populated, /My Wardrobes.*Favorite Outfits.*My Colors.*Recently Added Items/s);
+  assert.equal((populated.match(/data-library-edit=/g) || []).length, 5);
+  assert.match(populated, /My Outfits.*My Wardrobes.*My Items.*My Colors.*Wardrobe Guide/s);
   assert.doesNotMatch(populated, /Find more combinations you love/);
 });
 

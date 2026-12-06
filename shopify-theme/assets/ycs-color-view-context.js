@@ -1,4 +1,4 @@
-export function startColorViewContext(page, { renderGarment, createPersonalColorEditor, personalColorsApi, bindColorPicker }) {
+export function startColorViewContext(page, { renderGarment, garmentCardContent, createPersonalColorEditor, personalColorsApi, bindColorPicker }) {
   const params = new URLSearchParams(location.search);
   const personal = params.get('personal');
   const fromColors = params.get('from') === 'my-colors';
@@ -6,7 +6,8 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
   if (!personal && !fromColors && !palette) return;
   page.dataset.viewerContext = 'account';
   const panel = page.querySelector('[data-viewer-context]');
-  const controls = panel.querySelector('[data-viewer-context-actions]');
+  const controls = page.querySelector('[data-viewer-context-actions]');
+  const overflow = page.querySelector('[data-viewer-overflow]');
   const status = panel.querySelector('[data-viewer-context-status]');
   const editor = page.querySelector('[data-color-editor]');
   let current, toastTimer;
@@ -37,7 +38,7 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
     if (!current || page.dataset.viewerWardrobe !== 'true') return;
     const request = ++generation;
     const list = panel.querySelector('[data-viewer-items]');
-    const summary = list.querySelector('summary');
+    const count = list.querySelector('[data-viewer-item-count]');
     const grid = list.querySelector('[data-viewer-item-grid]');
     list.hidden = false;
     try {
@@ -50,13 +51,13 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
       const hex = current.hex.replace('#', '').toUpperCase();
       const items = new Map([...(data.unassignedItems || []), ...(data.wardrobes || []).flatMap((entry) => entry.items)].map((item) => [item.id, item]));
       const matching = [...items.values()].filter((item) => item.colors.some((color) => (color.hex || color.hexCode || '').replace('#', '').toUpperCase() === hex));
-      summary.textContent = `My Items in This Color (${matching.length})`;
+      count.textContent = `${matching.length} ${matching.length === 1 ? 'item' : 'items'}`;
       grid.replaceChildren(...matching.slice(0, 4).map((item) => {
         const preview = button('', () => document.dispatchEvent(new CustomEvent('ycs:edit-color-wardrobe-item', { detail: item })));
-        preview.innerHTML = renderGarment(item, { fitted: true });
         const label = document.createElement('span');
-        label.textContent = item.description + (item.wishlist ? ' (Wish List)' : '');
-        preview.append(label);
+        label.textContent = item.description;
+        preview.innerHTML = garmentCardContent({ artwork: renderGarment(item, { fitted: true }), name: label.innerHTML,
+          badge: item.wishlist ? '<small>Wish List</small>' : '' });
         return preview;
       }));
       const all = list.querySelector('a');
@@ -74,12 +75,16 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
     status.textContent = '';
     delete status.dataset.success;
     controls.replaceChildren();
+    overflow.replaceChildren();
     if (page.dataset.viewerWardrobe !== 'true') return;
     if (detail.id && page.dataset.personalView === 'true' && open) {
       controls.append(button('Edit Color', () => open(current)));
       const manage = document.createElement('details');
+      manage.className = 'ycs-color-overflow';
       const label = document.createElement('summary');
-      label.textContent = 'Manage Color';
+      label.setAttribute('aria-label', 'Color options');
+      label.title = 'Color options';
+      label.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
       manage.append(label, button('Delete Color', async () => {
         if (!window.confirm('Remove this color from My Saved Colors?')) return;
         try {
@@ -88,7 +93,7 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
           page.querySelector('#ycs-color-close').click();
         } catch (error) { status.textContent = error.message; }
       }));
-      controls.append(manage);
+      overflow.append(manage);
     } else if (palette && detail.paletteCode && detail.colorId && open && page.dataset.viewerWardrobe === 'true') {
       controls.append(button('Customize This Color', () => open(current, 'customize')));
     }

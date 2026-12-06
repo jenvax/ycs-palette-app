@@ -47,10 +47,13 @@
               </svg>
             </button>
           {% endif %}
+          <div data-viewer-overflow></div>
         </div>
+        <p class="ycs-color-personal-label">Personal Color</p>
       </div>
 
       <div class="ycs-color-dock__actions">
+        <span data-viewer-context-actions></span>
         {% capture wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
         {% if wardrobe_access == 'true' %}
           <button type="button" class="ycs-color-combos-btn" id="ycs-open-wardrobe">Create an Item in This Color</button>
@@ -61,9 +64,8 @@
           <button type="button" class="ycs-color-combos-btn" id="ycs-open-photo-studio">Drape Yourself in This Color</button>
       </div>
       <div data-viewer-context hidden>
-        <div class="ycs-color-context-actions" data-viewer-context-actions></div>
         <details data-viewer-items hidden>
-          <summary>My Items in This Color</summary>
+          <summary><span>My Items in This Color</span><span data-viewer-item-count></span></summary>
           <div data-viewer-item-grid></div>
           <a hidden target="_top">View all items in this color</a>
         </details>
@@ -257,10 +259,24 @@
 <style>
   .ycs-color-page [data-viewer-context][hidden], .ycs-color-page [data-viewer-items][hidden] { display: none; }
   .ycs-color-page__nav a[hidden] { display: none; }
-  .ycs-color-page [data-viewer-context] { flex-basis: 100%; min-width: 0; }
+  .ycs-color-page [data-viewer-context] { min-width: 0; }
+  .ycs-color-page .ycs-color-dock__inner { display: grid; align-items: start; gap: 10px; border-radius: 8px; max-height: 65dvh; overflow: auto; }
+  .ycs-color-page .ycs-color-dock__actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+  .ycs-color-page .ycs-color-dock__actions .ycs-color-combos-btn { width: auto; min-height: 44px; max-width: 100%; white-space: normal; text-align: left; padding: 8px 13px; }
+  [data-viewer-context-actions] { display: contents; }
+  .ycs-color-personal-label { display: none; margin: 3px 0 0; color: #505868; font-size: 13px; }
+  [data-personal-view="true"] .ycs-color-personal-label { display: block; }
+  [data-viewer-overflow] { margin-left: auto; }
+  .ycs-color-overflow { position: relative; }
+  .ycs-color-overflow summary { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; cursor: pointer; list-style: none; }
+  .ycs-color-overflow summary::-webkit-details-marker { display: none; }
+  .ycs-color-overflow button { position: absolute; top: 100%; right: 0; z-index: 1; color: #a02347; }
+  [data-viewer-items]:not([hidden]) { border-top: 1px solid #12253f26; }
+  [data-viewer-items] summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 44px; }
+  [data-viewer-item-count] { color: #505868; }
+  .ycs-color-page .ycs-combo-drawer:not(.is-open) { visibility: hidden; }
+  .ycs-color-page:has(.ycs-combo-drawer.is-open) .ycs-color-dock { visibility: hidden; }
   .ycs-color-page { --my-ycs-violet: #5c31bd; --my-ycs-violet-strong: #6546ce; --my-ycs-border: #e7e3f0; --my-ycs-ink: #12253f; --my-ycs-sans: Poppins, Arial, sans-serif; }
-  .ycs-color-page[data-viewer-context] .ycs-color-dock__inner { flex-wrap: wrap; gap: 8px 16px; }
-  .ycs-color-context-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   [data-viewer-context] summary { cursor: pointer; padding: 6px 0; }
   [data-viewer-context-status][data-success] { position: fixed; inset: auto 0 calc(100% + 8px); width: fit-content; max-width: 100%; margin: auto; padding: 8px 12px; background: #fff; color: #214938; border-radius: 8px; box-shadow: 0 4px 16px #0002; }
   [data-viewer-context-status]:empty { display: none; }
@@ -273,8 +289,9 @@
   import { renderGarment } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
   import { createPersonalColorEditor, personalColorsApi } from {{ 'ycs-my-colors.js' | asset_url | json }};
   import { bindColorPicker } from {{ 'ycs-color-picker.js' | asset_url | json }};
+  import { garmentCardContent } from {{ 'ycs-wardrobe-management.js' | asset_url | json }};
   const page = document.querySelector('.ycs-color-page');
-  if (page) startColorViewContext(page, { renderGarment, createPersonalColorEditor, personalColorsApi, bindColorPicker });
+  if (page) startColorViewContext(page, { renderGarment, garmentCardContent, createPersonalColorEditor, personalColorsApi, bindColorPicker });
 </script>
 <script>
   document.addEventListener('DOMContentLoaded', async function () {
@@ -749,12 +766,15 @@ if (favoriteBtn) {
     function openDrawer() {
       drawer.classList.add('is-open');
       drawer.setAttribute('aria-hidden', 'false');
+      closeCombosTextBtn?.focus();
       document.body.style.overflow = 'hidden';
     }
 
     function closeDrawer() {
+      const wasOpen = drawer.classList.contains('is-open');
       drawer.classList.remove('is-open');
       drawer.setAttribute('aria-hidden', 'true');
+      if (wasOpen) openCombosBtn?.focus();
       document.body.style.overflow = 'hidden';
     }
 
