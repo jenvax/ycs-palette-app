@@ -21,7 +21,7 @@ import {
 } from "../services/color-analyst-directory.server.js";
 import { authenticate } from "../shopify.server";
 import crypto from "node:crypto";
-import { readLegacyWardrobeColors, wardrobeResponse } from "../services/wardrobes.server.js";
+import { countWardrobeColorReferences, wardrobeResponse } from "../services/wardrobes.server.js";
 import { normalizePersonalHex, personalColorsResponse } from "../services/personal-colors.server.js";
 import { shopifyAdminGraphQL as queryShopifyAdmin } from "../services/shopify-admin.server.js";
 import { requireWardrobeBeta, wardrobePrivateHeaders } from "../services/wardrobe-beta.server.js";
@@ -496,7 +496,7 @@ async function handlePersonalColors(request, url) {
   try {
     const owner = requireSignedCustomerId(url);
     return personalColorsResponse(request, owner, {
-      legacyColors: () => readLegacyWardrobeColors(owner),
+      countReferences: (id) => countWardrobeColorReferences(owner, id),
       async paletteColor(body) {
         const paletteCode = String(body.paletteCode || "").trim().toUpperCase();
         const tags = await readCurrentCustomerTags(owner);
@@ -1552,9 +1552,11 @@ export async function loader({ request }) {
     ? rawPaletteCode
     : rawPaletteCode.toUpperCase();
   const action = String(url.searchParams.get("action") || "").trim();
-  if (action === "wardrobePalette") {
+  if (action === "wardrobePalette" || action === "accountPalette") {
     try {
-      const actor = requireWardrobeBeta(await getSignedCustomerActor(request, url, "Please sign in to use Wardrobe Builder"));
+      const id = requireSignedCustomerId(url);
+      const actor = { id, tags: await readCurrentCustomerTags(id) };
+      if (action === "wardrobePalette") requireWardrobeBeta(actor);
       if (!PALETTE_TAGS.has(paletteCode) ||
           !actor.tags.some((tag) => String(tag).trim().toUpperCase() === paletteCode)) {
         return Response.json({ error: "This palette is not available to your account." }, { status: 403, headers: wardrobePrivateHeaders });
@@ -2302,7 +2304,7 @@ for (const customerPhotoRecord of customerPhotoRecords) {
           name: normalizeField(f["ColorName"]),
           hex: normalizeField(f["Hex"]),
           sortOrder: Number(normalizeField(f["SortOrder"])) || 999,
-          ...(action === "wardrobePalette" ? { colorId: record.id } : {}),
+          ...(["wardrobePalette", "accountPalette"].includes(action) ? { colorId: record.id } : {}),
           category: category || categories[0] || "Other",
           categories: categories,
           paletteCodes: normalizeField(f["PaletteCodes_Final_Manual"]),
@@ -2333,7 +2335,7 @@ for (const customerPhotoRecord of customerPhotoRecords) {
       palette: paletteCode,
       colors,
       marker: "FAVORITES_LIVE",
-    }, action === "wardrobePalette" ? { headers: wardrobePrivateHeaders } : undefined);
+    }, ["wardrobePalette", "accountPalette"].includes(action) ? { headers: wardrobePrivateHeaders } : undefined);
   } catch (error) {
     console.error(error);
     return Response.json(

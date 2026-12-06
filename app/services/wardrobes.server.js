@@ -4,17 +4,13 @@ import { garmentPatterns, resolveGarmentStyle, resolvePatternScale } from "../..
 import { wardrobePrivateHeaders } from "./wardrobe-beta.server.js";
 import { createHash } from "node:crypto";
 import { outfitSignature, suggestOutfits } from "./outfit-generation.server.js";
-import { rememberItemColors } from "./personal-colors.server.js";
+import { linkItemColors, readAccountColors, rememberItemColors, snapshotItemColors, withAccountColorWrite } from "./personal-colors.server.js";
 
-async function saveItemColors(owner, colors, enabled) {
+async function rememberSnapshots(owner, colors, enabled, requestedColors) {
   if (!enabled) return true;
-  try {
-    await rememberItemColors(owner, colors);
-    return true;
-  } catch (error) {
-    console.error("Could not remember item colors:", error.message);
-    return false;
-  }
+  const selected = new Set(cleanColors(requestedColors).filter((color) => color.personalColorId).map((color) => color.displayOrder));
+  try { await rememberItemColors(owner, colors.filter((color) => !selected.has(color.displayOrder))); return true; }
+  catch { return false; }
 }
 
 const WARDROBE_TABLE = "WardrobeItems";
@@ -251,7 +247,7 @@ function cleanColors(colors) {
       const paletteCode = cleanString(color.paletteCode) || "";
       const paletteColorId = cleanString(color.paletteColorId);
       if (!hexCode || !colorName) return null;
-      const key = `${hexCode}:${colorName}`;
+      const key = cleanString(color.personalColorId) || `${hexCode}:${colorName}`;
       if (seen.has(key)) return null;
       seen.add(key);
       return {
@@ -261,6 +257,7 @@ function cleanColors(colors) {
         hex: hexCode,
         hexCode,
         paletteCode,
+        ...(cleanString(color.personalColorId) ? { personalColorId: cleanString(color.personalColorId) } : {}),
         sourceType: paletteCode ? "palette" : "custom",
         ...(paletteCode && paletteColorId ? { paletteColorId } : {}),
         displayOrder: index
@@ -397,19 +394,37 @@ async function getOwnerRecords(ownerCustomerId) {
 
 async function listWardrobes(ownerCustomerId) {
   const records = await getOwnerRecords(ownerCustomerId);
-  return wardrobesFromRecords(records);
+  return wardrobesFromRecords(records, await linkedColorsFor(ownerCustomerId, records));
 }
 
+export async function countWardrobeColorReferences(owner, colorId) {
+  return new Set((await getOwnerRecords(owner))
+    .filter(({ fields }) => fields?.RecordType === "item" && parseAppearance(fields.ColorsJson).colors.some((color) => color.personalColorId === colorId))
+    .map(({ id, fields }) => fields.ItemId || id)).size;
+}
+
+async function linkedColorsFor(owner, records) {
+  const linked = records.some(({ fields }) => fields?.RecordType === "item" &&
+    parseAppearance(fields.ColorsJson).colors.some((color) => color.personalColorId));
+  return linked ? new Map((await readAccountColors(owner)).map((color) => [color.id, color])) : new Map();
+}
+
+function applyLinkedColors(item, library) {
+  return { ...item, colors: item.colors.map((color) => {
+    const saved = library.get(color.personalColorId);
+    return saved ? { ...color, name: saved.name || saved.hex, colorName: saved.name || saved.hex, hex: saved.hex, hexCode: saved.hex } : color;
+  }) };
+}
 export async function readLegacyWardrobeColors(ownerCustomerId) {
   return (await getOwnerRecords(ownerCustomerId))
     .filter(({ fields }) => fields?.RecordType === "item")
     .flatMap(({ fields }) => parseAppearance(fields.ColorsJson).colors);
 }
 
-function wardrobesFromRecords(records) {
+function wardrobesFromRecords(records, library = new Map()) {
   const wardrobeRecords = records.filter((record) => record.fields?.RecordType === "wardrobe");
   const itemRecords = records.filter((record) => record.fields?.RecordType === "item");
-  const items = itemRecords.map(itemFromRecord);
+  const items = itemRecords.map((record) => applyLinkedColors(itemFromRecord(record), library));
   const outfits = records.filter((record) => record.fields?.RecordType === "outfit");
   const wardrobes = wardrobeRecords
     .map((record) => wardrobeFromRecord(record, items, outfits))
@@ -473,9 +488,10 @@ async function readWardrobe(ownerCustomerId, wardrobeId) {
     requireOwnedWardrobe(ownerCustomerId, wardrobeId),
     getOwnerRecords(ownerCustomerId)
   ]);
+  const library = await linkedColorsFor(ownerCustomerId, records);
   const items = records
     .filter((record) => record.fields?.RecordType === "item")
-    .map(itemFromRecord);
+    .map((record) => applyLinkedColors(itemFromRecord(record), library));
 
   return wardrobeFromRecord(wardrobeRecord, items, records.filter((record) => record.fields?.RecordType === "outfit"));
 }
@@ -605,15 +621,20 @@ async function saveOutfit(ownerCustomerId, action, body) {
   return { outfit: outfitFromRecord(record, validIds) };
 }
 
-export async function wardrobeResponse(request, ownerCustomerId) {
+export async function wardrobeResponse(request, ownerCustomerId, lockedBody) {
   const responseHeaders = wardrobePrivateHeaders;
   try {
     if (request.method === "GET") {
       return Response.json(await listWardrobes(ownerCustomerId), { headers: responseHeaders });
     }
 
-    const body = await request.json();
+    const body = lockedBody ?? await request.json();
     const actionName = String(body.action || "").trim();
+    const linkColors = process.env.WARDROBE_LINKED_COLORS === "true" &&
+      Boolean(body.savePersonalColors || (Array.isArray(body.colors) && body.colors.some((color) => color?.personalColorId)));
+    if (!lockedBody && linkColors && ["createItem", "updateItem"].includes(actionName)) {
+      return withAccountColorWrite(ownerCustomerId, () => wardrobeResponse(request, ownerCustomerId, body));
+    }
     if (actionName === "generateOutfits") {
       return Response.json(await generateOutfits(ownerCustomerId, cleanString(body.wardrobeId), cleanString(body.requiredItemId),
         body.capsule === true), { headers: responseHeaders });
@@ -666,7 +687,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
         await airtableRequest({ method: "PATCH", records: batch });
         for (const { id, fields } of batch) Object.assign(recordsById.get(id).fields, fields);
       }
-      return Response.json({ ...wardrobesFromRecords(records), wardrobeName: target.fields.WardrobeName }, { headers: responseHeaders });
+      return Response.json({ ...wardrobesFromRecords(records, await linkedColorsFor(ownerCustomerId, records)), wardrobeName: target.fields.WardrobeName }, { headers: responseHeaders });
     }
 
     if (actionName === "renameWardrobe") {
@@ -713,7 +734,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const wardrobeId = wardrobeIds[0] || "";
       const description = cleanString(body.description);
       const itemType = cleanString(body.itemType);
-      const colors = cleanColors(body.colors);
+      let colors = cleanColors(body.colors);
 
       if (!description) return Response.json({ error: "Description is required" }, { status: 400, headers: responseHeaders });
       if (!ITEM_TYPES.has(itemType)) return Response.json({ error: "Choose an item type" }, { status: 400, headers: responseHeaders });
@@ -725,6 +746,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const itemId = requestId ? "witem_" + createHash("sha256").update(ownerCustomerId + ":" + requestId).digest("hex").slice(0, 32) : makeId("witem");
       const wardrobeName = String(wardrobe?.fields?.WardrobeName || "");
       await ensureWardrobeDisplayOrderField();
+      colors = linkColors ? await linkItemColors(ownerCustomerId, colors) : await snapshotItemColors(ownerCustomerId, colors);
       const fields = {
         RecordType: "item",
         OwnerCustomerId: ownerCustomerId,
@@ -741,7 +763,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const itemRecord = requestId
         ? (await airtableRequest({ method: "PATCH", records: [{ fields }], performUpsert: { fieldsToMergeOn: ["OwnerCustomerId", "ItemId"] } })).records[0]
         : await airtableRequest({ method: "POST", fields });
-      const colorsRemembered = await saveItemColors(ownerCustomerId, colors, body.savePersonalColors === true);
+      const colorsRemembered = await rememberSnapshots(ownerCustomerId, colors, !linkColors && body.savePersonalColors, body.colors);
       if (wardrobe && !body.savePersonalColors) await airtableRequest({
         method: "PATCH",
         recordId: wardrobe.id,
@@ -769,7 +791,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const itemId = cleanString(body.itemId);
       const description = cleanString(body.description);
       const itemType = cleanString(body.itemType);
-      const colors = cleanColors(body.colors);
+      let colors = cleanColors(body.colors);
 
       if (!itemId) return Response.json({ error: "Missing itemId" }, { status: 400, headers: responseHeaders });
       if (!description) return Response.json({ error: "Description is required" }, { status: 400, headers: responseHeaders });
@@ -784,6 +806,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       const nextIds = [...new Set((replacing ? body.wardrobeIds : [...existingIds, ...requestedIds]).map(cleanString).filter(Boolean))];
       await Promise.all(nextIds.filter((id) => !existingIds.includes(id)).map((id) => requireOwnedWardrobe(ownerCustomerId, id)));
       const appearance = parseAppearance(item.fields?.ColorsJson);
+      colors = linkColors ? await linkItemColors(ownerCustomerId, colors) : await snapshotItemColors(ownerCustomerId, colors);
       if (replacing || requestedIds.length) appearance.wardrobeIds = nextIds;
       const now = new Date().toISOString();
       const saved = await airtableRequest({
@@ -798,7 +821,7 @@ export async function wardrobeResponse(request, ownerCustomerId) {
         }
       });
 
-      const colorsRemembered = await saveItemColors(ownerCustomerId, colors, body.savePersonalColors === true);
+      const colorsRemembered = await rememberSnapshots(ownerCustomerId, colors, !linkColors && body.savePersonalColors, body.colors);
       return Response.json({ item: itemFromRecord(saved), colorsRemembered, wardrobe: wardrobeId && !body.savePersonalColors ? await readWardrobe(ownerCustomerId, wardrobeId) : null }, { headers: responseHeaders });
     }
 

@@ -7,21 +7,32 @@ export function bindColorPicker(hexInput, onPreview = () => {}) {
   pad.setAttribute('aria-hidden', 'true');
   const controls = document.createElement('div');
   controls.className = 'ycs-picker-controls';
-  const sliders = [['Hue', 360], ['Saturation', 100], ['Brightness', 100]].map(([name, max]) => {
+  const precision = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Fine-tune color';
+  precision.append(summary);
+  const preview = document.createElement('span');
+  preview.style.cssText = 'display:block;height:34px;border:1px solid #13263e33;border-radius:6px;';
+  preview.setAttribute('role', 'img');
+  const sliders = [['Hue', 360], ['Saturation', 100], ['Brightness', 100]].map(([name, max], index) => {
     const label = document.createElement('label');
     const input = document.createElement('input');
     input.type = 'range';
     input.max = max;
+    if (index === 0) input.style.cssText = 'appearance:none;min-height:18px;border-radius:999px;background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red);';
     label.append(name, input);
-    controls.append(label);
+    (index === 0 ? controls : precision).append(label);
     return input;
   });
+  controls.append(preview, precision);
   hexInput.closest('label').before(pad, controls);
   const [hue, saturation, brightness] = sliders;
   function draw() {
     pad.style.background = 'linear-gradient(transparent,#000),linear-gradient(90deg,#fff,hsl(' + hue.value + ' 100% 50%))';
     dot.style.left = saturation.value + '%';
     dot.style.top = (100 - brightness.value) + '%';
+    preview.style.backgroundColor = hexInput.value.startsWith('#') ? hexInput.value : '#' + hexInput.value;
+    preview.setAttribute('aria-label', 'Selected color ' + hexInput.value);
   }
   function update() {
     const h = Number(hue.value) / 60;

@@ -28,7 +28,7 @@ test("wardrobe overview adapts to real progress and picks a wardrobe ready for o
 
 test("overview renders a single welcome action, contextual progress, and favorite-first previews", async () => {
   const theme = await readFile(new URL("../shopify-theme/snippets/ycs-wardrobe-workspace.liquid", import.meta.url), "utf8");
-  const markup = theme.slice(theme.indexOf("    function renderOverview("), theme.indexOf("    function renderCollection("));
+  const markup = theme.slice(theme.indexOf("    function overviewColorsSection("), theme.indexOf("    function renderCollection("));
   const render = runInNewContext(markup + "\nrenderOverview", {
     wardrobeOverviewState, collectionLink: (key) => key, renderGarment: () => "<svg></svg>",
     renderOutfitComposition: () => "<svg></svg>", resolveOutfitPieces: () => [], escapeHtml: String,
@@ -43,10 +43,22 @@ test("overview renders a single welcome action, contextual progress, and favorit
   assert.match(render(new Map(), [wardrobe], []), /data-onboarding-next="discover"/);
   const plain = { wardrobe, outfit: { name: "Recent combination" } };
   const favorite = { wardrobe, outfit: { name: "Favorite combination", favorite: true } };
-  assert.match(render(new Map(), [wardrobe], [plain]), /Recent Outfits/);
+  const noFavorites = render(new Map(), [wardrobe], [plain]);
+  assert.match(noFavorites, /No favorites yet/);
+  assert.doesNotMatch(noFavorites, /Recent combination/);
   const favorites = render(new Map(), [wardrobe], [plain, favorite]);
   assert.match(favorites, /Favorite Outfits.*Favorite combination/s);
+  assert.match(favorites, /Favorite Outfits.*data-overview-colors-list/s);
+  assert.match(favorites, /ycs-wardrobe-summary-link/);
   assert.doesNotMatch(favorites, /Recent combination|Get Started/);
+  assert.match(favorites, /Find more combinations you love/);
+  const wardrobes = Array.from({ length: 6 }, (_, index) => ({ ...wardrobe, id: String(index), name: `Wardrobe ${index}` }));
+  const items = new Map(Array.from({ length: 8 }, (_, index) => [index, { item: { id: String(index), description: `Item ${index}` } }]));
+  const populated = render(items, wardrobes, [favorite, { ...favorite, outfit: { name: "Second favorite", favorite: true } }]);
+  assert.equal((populated.match(/data-open-wardrobe=/g) || []).length, 4);
+  assert.equal((populated.match(/data-library-edit=/g) || []).length, 6);
+  assert.match(populated, /My Wardrobes.*Favorite Outfits.*My Colors.*Recently Added Items/s);
+  assert.doesNotMatch(populated, /Find more combinations you love/);
 });
 
 test("Item Usage renders the full list and live segment counts without a sticky or scrolling panel", async () => {

@@ -9,6 +9,12 @@ test("normalizes valid hex and rejects malformed colors", () => {
 });
 
 test("imports unique colors once, keeps the customer's names, and isolates accounts", async (t) => {
+  const prior = process.env.WARDROBE_LINKED_COLORS;
+  process.env.WARDROBE_LINKED_COLORS = "true";
+  t.after(() => {
+    if (prior === undefined) delete process.env.WARDROBE_LINKED_COLORS;
+    else process.env.WARDROBE_LINKED_COLORS = prior;
+  });
   const rows = [];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const parsed = new URL(url);
@@ -43,8 +49,10 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
     return Response.json({ records });
   });
   let imports = 0;
+  let linked = 0;
   const io = {
     legacyColors: async () => { imports++; return [{ hex: "abcdEF", name: "Original" }, { hexCode: "#ABCDEF" }]; },
+    countReferences: async () => linked,
     paletteColor: async () => { throw Object.assign(new Error("Unavailable palette"), { status: 403 }); }
   };
   const call = (owner, data) => personalColorsResponse(new Request("https://example.com", data ? { method: "POST", body: JSON.stringify(data) } : {}), owner, io);
@@ -55,6 +63,13 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   assert.equal(duplicate.color.name, "Mine");
   assert.equal((await call("102", { operation: "delete", id: color.id })).status, 404);
   assert.equal((await call("101", { operation: "palette" })).status, 403);
+  linked = 2;
+  assert.equal((await call("101", { operation: "delete", id: color.id })).status, 409);
+  const warning = await call("101", { operation: "edit", id: color.id, name: "Mine", hex: "#ABCDF0" });
+  assert.equal(warning.status, 409);
+  assert.equal((await warning.json()).usage, 2);
+  assert.equal((await call("101", { operation: "edit", id: color.id, name: "Mine", hex: "#ABCDF0", confirmedHex: color.hex })).status, 200);
+  linked = 0;
   assert.equal((await call("101", { operation: "delete", id: color.id })).status, 200);
   assert.deepEqual((await (await call("101")).json()).colors, []);
   assert.equal(imports, 2);

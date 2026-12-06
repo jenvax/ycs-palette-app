@@ -52,6 +52,7 @@ function serialize(owner, operation) {
   queues.set(owner, task);
   return task.finally(() => { if (queues.get(owner) === task) queues.delete(owner); });
 }
+export const withAccountColorWrite = serialize;
 
 async function addMissing(owner, colors) {
   const unique = new Map();
@@ -93,14 +94,50 @@ export function rememberItemColors(owner, colors) {
   return serialize(owner, () => addMissing(owner, colors));
 }
 
-export async function personalColorsResponse(req, owner, { legacyColors, paletteColor } = {}) {
+export async function readAccountColors(owner) {
+  const colors = [];
+  let offset;
+  do {
+    const page = await list(owner, { offset });
+    colors.push(...page.colors);
+    offset = page.offset;
+  } while (offset);
+  return colors;
+}
+
+export async function linkItemColors(owner, colors) {
+  const library = await readAccountColors(owner);
+  const byId = new Map(library.map((color) => [color.id, color]));
+  for (const color of colors) {
+    if (color.personalColorId && !byId.has(color.personalColorId)) throw fail("Selected personal color is unavailable.", 409);
+  }
+  const unlinked = colors.filter((color) => !color.personalColorId);
+  const matched = new Map((await addMissing(owner, unlinked)).map((color) => [color.hex, color]));
+  return colors.map((color) => {
+    const saved = color.personalColorId ? byId.get(color.personalColorId) : matched.get(normalizePersonalHex(color.hex));
+    return saved ? { ...color, personalColorId: saved.id, hex: saved.hex, hexCode: saved.hex,
+      name: saved.name || saved.hex, colorName: saved.name || saved.hex } : color;
+  });
+}
+
+export async function snapshotItemColors(owner, colors) {
+  if (!colors.some((color) => color.personalColorId)) return colors;
+  const library = new Map((await readAccountColors(owner)).map((color) => [color.id, color]));
+  return colors.map(({ personalColorId, ...color }) => {
+    if (!personalColorId) return color;
+    const saved = library.get(personalColorId);
+    if (!saved) throw fail("A selected color was removed from My Colors. Choose another shade and try again.", 409);
+    return { ...color, hex: saved.hex, hexCode: saved.hex, name: saved.name || saved.hex, colorName: saved.name || saved.hex };
+  });
+}
+
+export async function personalColorsResponse(req, owner, { legacyColors, paletteColor, countReferences = async () => 0 } = {}) {
   const json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
   try {
     const url = new URL(req.url);
     const body = req.method === "POST" ? await req.json() : {};
     if (!["GET", "POST"].includes(req.method)) return json({ error: "Method not allowed" }, 405);
-    const migrated = await find(owner, '{RecordType}="initialized"');
-    if (!migrated) await serialize(owner, async () => {
+    if (legacyColors && !await find(owner, '{RecordType}="initialized"')) await serialize(owner, async () => {
       if (await find(owner, '{RecordType}="initialized"')) return;
       await addMissing(owner, await legacyColors());
       await request({ method: "PATCH", body: { records: [{ fields: { OwnerCustomerId: owner, RecordType: "initialized", Hex: "initialized" } }],
@@ -125,15 +162,23 @@ export async function personalColorsResponse(req, owner, { legacyColors, palette
       const existing = await find(owner, `AND({RecordType}="color",RECORD_ID()=${quote(body.id)})`);
       if (!existing) return json({ error: "Color not found." }, 404);
       if (body.operation === "delete") {
-        await request({ id: existing.id, method: "DELETE" });
+        const usage = await countReferences(existing.id);
+        if (usage) return json({ error: `This color is used in ${usage} ${usage === 1 ? "item" : "items"}.`, usage }, 409);
+        await request({ id: existing.id, method: "PATCH", body: { fields: { RecordType: "archived", UpdatedAt: new Date().toISOString() } } });
         return json({ deleted: true });
       }
       const Hex = normalizePersonalHex(body.hex);
       if (!Hex) return json({ error: "Enter a valid six-digit HEX color." }, 400);
-      const duplicate = await find(owner, `AND({RecordType}="color",{Hex}=${quote(Hex)})`);
-      if (duplicate && duplicate.id !== existing.id) return json({ error: "That shade is already saved in My Colors." }, 409);
+      if (Hex !== existing.fields.Hex) {
+        const usage = await countReferences(existing.id);
+        if (usage && process.env.WARDROBE_LINKED_COLORS !== "true") {
+          return json({ error: "Changing shades used by linked items is not available yet.", usage }, 409);
+        }
+        if (usage && body.confirmedHex !== existing.fields.Hex) {
+          return json({ error: "Updating this color also updates linked items and outfits.", usage, currentHex: existing.fields.Hex }, 409);
+        }
+      }
       const fields = { Hex, Name: String(body.name || "").trim().slice(0, 100), UpdatedAt: new Date().toISOString() };
-      if (Hex !== existing.fields.Hex) Object.assign(fields, { PaletteCode: "", PaletteColorId: "" });
       return json({ color: asColor(await request({ id: existing.id, method: "PATCH", body: { fields } })) });
     });
   } catch (error) {

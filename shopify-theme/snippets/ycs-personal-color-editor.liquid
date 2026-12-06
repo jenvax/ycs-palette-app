@@ -1,0 +1,26 @@
+<dialog data-color-editor aria-label="Personal color">
+  <form>
+    <h2 data-editor-title>Add Color</h2>
+    <label>HEX <input name="hex" required pattern="#?[0-9a-fA-F]{6}"></label>
+    <div class="ycs-editor-comparison" data-editor-comparison hidden>
+      <div><span data-original-color></span>Original</div>
+      <div><span data-updated-color></span>New Color</div>
+    </div>
+    <label>Color name (optional) <input name="name" maxlength="100"></label>
+    <p data-editor-status role="status"></p>
+    <div class="ycs-color-editor-actions">
+      <button type="button" class="ycs-management-button ycs-management-button--secondary" data-cancel-color>Cancel</button>
+      <button type="submit" class="ycs-management-button">Save Color</button>
+    </div>
+  </form>
+</dialog>
+<style>
+  [data-color-editor] { box-sizing: border-box; width: min(420px, calc(100% - 32px)); max-height: 85dvh; border: 1px solid var(--my-ycs-border); border-radius: 8px; padding: 20px; color: var(--my-ycs-ink); }
+  [data-color-editor]::backdrop { background: #13263e55; }
+  [data-color-editor] form, [data-color-editor] label { display: grid; gap: 8px; }
+  [data-color-editor] h2 { font-size: 20px; margin: 0 0 8px; }
+  [data-color-editor] input { width: 100%; min-width: 0; }
+  .ycs-color-editor-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+  .ycs-editor-comparison:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; text-align: center; }
+  .ycs-editor-comparison span { display: block; height: 32px; margin-bottom: 4px; border: 1px solid #13263e33; border-radius: 6px; }
+</style>
