@@ -66,6 +66,24 @@ test("overview renders a single welcome action, contextual progress, and favorit
   assert.doesNotMatch(populated, /Find more combinations you love/);
 });
 
+test("shared wardrobe header renders Add Item only for a populated My Items page", async () => {
+  const theme = await readFile(new URL("../shopify-theme/snippets/ycs-wardrobe-workspace.liquid", import.meta.url), "utf8");
+  const start = theme.indexOf("      const hasLibraryItems =");
+  const end = theme.indexOf(";", theme.indexOf("root.querySelector('[data-library-add]').hidden", start)) + 1;
+  const header = theme.slice(start, end);
+  for (const [itemLibrary, wardrobesReady, unassignedItems, wardrobes, hidden] of [
+    [false, true, [{}], [], true],
+    [true, false, [{}], [], true],
+    [true, true, [], [], true],
+    [true, true, [{}], [], false],
+    [true, true, [], [{ items: [{}] }], false]
+  ]) {
+    const button = {};
+    runInNewContext(header, { itemLibrary, wardrobesReady, unassignedItems, state: { wardrobes }, root: { querySelector: () => button } });
+    assert.equal(button.hidden, hidden);
+  }
+});
+
 test("Item Usage renders the full list and live segment counts without a sticky or scrolling panel", async () => {
   const theme = await readFile(new URL("../shopify-theme/snippets/ycs-wardrobe-workspace.liquid", import.meta.url), "utf8");
   const markup = theme.slice(theme.indexOf("    function outfitDiscovery("), theme.indexOf("    function generationStatus("));

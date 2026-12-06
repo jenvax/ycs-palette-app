@@ -2066,7 +2066,8 @@
       createOutfit.hidden = !lookbook || !wardrobesReady || !outfitCount;
       if (state.wardrobes.length) createOutfit.removeAttribute('data-ycs-wardrobe-action');
       else createOutfit.dataset.ycsWardrobeAction = 'create-wardrobe';
-      root.querySelector('[data-library-add]').hidden = !itemLibrary || !wardrobesReady || !total;
+      const hasLibraryItems = unassignedItems.length > 0 || state.wardrobes.some(({ items }) => items.length > 0);
+      root.querySelector('[data-library-add]').hidden = !itemLibrary || !wardrobesReady || !hasLibraryItems;
       const activeSection = wardrobe ? 'wardrobes' : Object.hasOwn(titles, section) ? section : 'overview';
       root.querySelectorAll('.my-ycs-submenu [data-section]').forEach((link) => {
         const selected = link.dataset.section === activeSection;
