@@ -50,7 +50,6 @@
         </div>
       </div>
 
-      <small id="ycs-color-source"></small>
       <div class="ycs-color-dock__actions">
         {% capture wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
         {% if wardrobe_access == 'true' %}
@@ -271,7 +270,6 @@
   .ycs-color-page[data-viewer-context] .ycs-color-dock__inner { flex-wrap: wrap; gap: 8px 16px; }
   .ycs-color-context-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   [data-viewer-context] summary { cursor: pointer; padding: 6px 0; }
-  #ycs-color-source { display: block; margin-block: 4px; color: #4b4350; }
   [data-viewer-context-status][data-success] { position: fixed; inset: auto 0 calc(100% + 8px); width: fit-content; max-width: 100%; margin: auto; padding: 8px 12px; background: #fff; color: #214938; border-radius: 8px; box-shadow: 0 4px 16px #0002; }
   [data-viewer-context-status]:empty { display: none; }
   [data-viewer-item-grid] { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -810,8 +808,6 @@ if (favoriteBtn) {
       comboVariantIndex = 0;
       renderColorCombos();
 
-      const source = personalId ? 'My Saved Colors' : paletteCode;
-      document.getElementById('ycs-color-source').textContent = [hex.toUpperCase(), source].filter(Boolean).join(' · ');
 
       if (colors.length <= 1) {
         prevBtn.style.display = 'none';
