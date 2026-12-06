@@ -3,6 +3,11 @@
 .ycs-item-card-name { display: block; min-width: 0; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .ycs-item-card-name > small { display: block; margin-top: 3px; }
 
+.ycs-library-actions { display: flex; justify-content: space-between; min-height: 44px; margin-top: auto; border-top: 1px solid #e7e3f0; }
+.ycs-library-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 4px; border: 0; background: transparent; color: var(--my-ycs-violet, #592eb3); font: inherit; font-size: 13px; cursor: pointer; }
+.ycs-library-actions .ycs-color-menu-danger { color: #615b67; }
+.ycs-library-actions .ycs-color-menu-danger:is(:hover, :focus-visible) { color: #a02347; }
+
 .ycs-color-delete-dialog { box-sizing: border-box; width: min(440px, calc(100% - 28px)); max-height: calc(100dvh - 28px); padding: 18px; border: 1px solid #e7e3f0; border-radius: 8px; color: var(--my-ycs-ink, #12253f); background: #fff; }
 .ycs-color-delete-dialog::backdrop { background: #13263e66; }
 .ycs-color-delete-dialog [hidden] { display: none !important; }

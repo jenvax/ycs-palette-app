@@ -1173,6 +1173,7 @@ const hasAccess =
     function mapYcsPaletteColor(color, index, paletteIndex, options = {}) {
       const baseSortOrder = Number(color.sortOrder || color.SortOrder) || index;
       return {
+        colorId: color.colorId || '',
         name: color.name || color.ColorName || '',
         hex: normalizeHex(color.hex || color.Hex || color.hexCode || color.HexCode),
         hexCode: normalizeHex(color.hex || color.Hex || color.hexCode || color.HexCode),
@@ -1189,7 +1190,8 @@ const hasAccess =
     }
 
     async function fetchYcsPaletteColors(paletteCodeToFetch, paletteIndex, options = {}) {
-      const colorsResponse = await fetch(`/apps/palette-data?palette=${encodeURIComponent(paletteCodeToFetch)}`, {
+      const ownedPalette = PALETTE_ACCESS.includes(',' + paletteCodeToFetch + ',') && /^[A-Z]{2,4}$/.test(paletteCodeToFetch);
+      const colorsResponse = await fetch(`/apps/palette-data?palette=${encodeURIComponent(paletteCodeToFetch)}` + (ownedPalette ? '&action=accountPalette' : ''), {
         credentials: 'same-origin'
       });
       const data = await colorsResponse.json();
@@ -1233,8 +1235,8 @@ const hasAccess =
       return normalized.charAt(0).toUpperCase() + normalized.slice(1);
     }
 
-    function colorUrl(hex, name) {
-      return `/pages/color?hex=${encodeURIComponent(String(hex).replace('#', ''))}&name=${encodeURIComponent(name)}&palette=${encodeURIComponent(paletteCode)}`;
+    function colorUrl(hex, name, colorId) {
+      return `/pages/color?hex=${encodeURIComponent(String(hex).replace('#', ''))}&name=${encodeURIComponent(name)}&palette=${encodeURIComponent(paletteCode)}` + (colorId ? '&colorId=' + encodeURIComponent(colorId) : '');
     }
 
     function getPaletteExportName() {
@@ -1728,7 +1730,7 @@ const hasAccess =
       return `
         <a
           class="ycs-swatch-link"
-          href="${colorUrl(color.hex, color.name)}"
+          href="${colorUrl(color.hex, color.name, color.colorId)}"
           data-color-hex="${color.hex}"
           data-color-name="${color.name}">
           <button

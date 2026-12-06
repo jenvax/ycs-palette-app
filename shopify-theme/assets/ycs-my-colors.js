@@ -1,4 +1,5 @@
-import { announceColorDeletion, colorHexKey, createColorDeletion, indexColorUsage, takeColorDeletion } from './ycs-color-deletion.js';
+import { announceColorDeletion, colorTrashIcon, createColorDeletion, indexColorUsage, takeColorDeletion } from './ycs-color-deletion.js';
+import { colorUsageItems, colorViewerParams, combinedColorCollection, filterSavedColors, paletteLabels } from './ycs-color-collection.js';
 
 export async function personalColorsApi(params, data) {
     const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'personalColors', ...params }), data ? {
@@ -15,8 +16,9 @@ export function createPersonalColorEditor(editor, bindColorPicker, onSave) {
   const comparison = form.querySelector('[data-editor-comparison]');
   const updated = form.querySelector('[data-updated-color]');
   const syncPicker = bindColorPicker(form.elements.hex, (hex) => { updated.style.backgroundColor = hex; });
-  let editing, original;
+  let editing, original, requestId;
   function open(color, mode = 'edit') {
+    requestId = crypto.randomUUID();
     original = mode === 'customize' ? color : null;
     editing = original ? null : color;
     form.querySelector('[data-editor-title]').textContent = original ? 'Customize This Color' : color ? 'Edit Color' : 'Add Color';
@@ -38,7 +40,7 @@ export function createPersonalColorEditor(editor, bindColorPicker, onSave) {
     button.disabled = true;
     editorStatus.textContent = 'Saving color...';
     try {
-      const payload = { operation: original ? 'customizePalette' : editing ? 'edit' : 'custom', id: editing?.id, hex: form.elements.hex.value, name: form.elements.name.value,
+      const payload = { operation: original ? 'customizePalette' : editing ? 'edit' : 'createColor', requestId, id: editing?.id, hex: form.elements.hex.value, name: form.elements.name.value,
         ...(original ? { origin: { paletteCode: original.paletteCode, paletteColorId: original.colorId, hex: original.hex, name: original.name } } : {}) };
       let result;
       try { result = await personalColorsApi({}, payload); }
@@ -78,18 +80,17 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   });
   const add = root.querySelector('[data-add-color]');
   const canUseItems = root.dataset.wardrobeAccess === 'true';
-  const paletteLabels = { CWL: 'Clear Warm Light', CWM: 'Clear Warm Medium', CWD: 'Clear Warm Deep', CCL: 'Clear Cool Light', CCM: 'Clear Cool Medium', CCD: 'Clear Cool Deep', SWL: 'Soft Warm Light', SWM: 'Soft Warm Medium', SWD: 'Soft Warm Deep', SCL: 'Soft Cool Light', SCM: 'Soft Cool Medium', SCD: 'Soft Cool Deep', LO: 'Light Olive', MO: 'Medium Olive', DO: 'Deep Olive', CWLG: 'Clear Warm Light for Gray Hair', CWMG: 'Clear Warm Medium for Gray Hair', CWDG: 'Clear Warm Deep for Gray Hair', SWLG: 'Soft Warm Light for Gray Hair', SWMG: 'Soft Warm Medium for Gray Hair', SWDG: 'Soft Warm Deep for Gray Hair' };
   const palettes = [...new Set(root.dataset.paletteTags?.split(',') || [])].filter((code) => Object.hasOwn(paletteLabels, code));
   for (const code of palettes) search.elements.palette.add(new Option(paletteLabels[code], code));
   let source = palettes.length ? 'palette' : 'saved';
   let usageAvailable = false;
   const paletteCache = new Map();
-  let usageIndex = { byId: new Map(), byHex: new Map() };
-  const itemsFor = (color) => (source === 'saved' ? usageIndex.byId.get(color.id) : usageIndex.byHex.get(colorHexKey(color.hex))) || new Map();
+  let usageIndex = indexColorUsage({});
+  const itemsFor = (color) => colorUsageItems(color, usageIndex) || new Map();
   function paintUsageLabel(label) {
-    const count = itemsFor({ id: label.dataset.colorUsageId, hex: label.dataset.colorUsageHex }).size;
+    const count = itemsFor({ id: label.dataset.colorUsageId, colorId: label.dataset.colorUsagePaletteId, kind: label.dataset.colorKind }).size;
     label.hidden = !usageAvailable;
-    label.textContent = count ? `${count} ${count === 1 ? 'item' : 'items'}` : source === 'saved' ? 'Unused' : '0 items';
+    label.textContent = count ? `${count} ${count === 1 ? 'item' : 'items'}` : 'Unused';
   }
   async function readUsage() {
     if (!canUseItems) return;
@@ -101,18 +102,20 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     } catch { /* The account library remains usable without wardrobe data. */ }
   }
   let usageReady = readUsage();
-  const { open } = createPersonalColorEditor(root.querySelector('[data-color-editor]'), bindColorPicker, () => load());
+  let savedRequest;
+  const { open } = createPersonalColorEditor(root.querySelector('[data-color-editor]'), bindColorPicker, () => {
+    savedRequest = null;
+    load();
+  });
   const savedViewKey = 'ycs:saved-color-deletion-view';
   function openColor(color) {
-    const params = new URLSearchParams({ from: 'my-colors', hex: color.hex, name: color.name || 'Color' });
-    if (source === 'saved') {
-      params.set('personal', color.id);
+    if (color.kind !== 'palette') {
       try {
-        const { q, sort, usage } = search.elements;
-        sessionStorage.setItem(savedViewKey, JSON.stringify({ q: q.value, sort: sort.value, usage: usage.value }));
+        const { q, sort, usage, colorSource } = search.elements;
+        sessionStorage.setItem(savedViewKey, JSON.stringify({ q: q.value, sort: sort.value, usage: usage.value, colorSource: colorSource.value }));
       } catch { /* Browsing preferences can stay in the current page. */ }
-    } else params.set('palette', color.paletteCode);
-    location.assign('/pages/color?' + params);
+    }
+    location.assign('/pages/color?' + colorViewerParams(color));
   }
   const deletion = createColorDeletion({ api: personalColorsApi, renderGarment,
     getItems: async (color) => (await usageReady, usageIndex.byId.get(color.id)?.values()),
@@ -135,6 +138,8 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     root.querySelector('[data-library-palette]').hidden = !original || palettes.length < 2;
     add.hidden = original;
     root.querySelector('[data-library-sort]').hidden = original;
+    root.querySelector('[data-library-color-source]').hidden = original;
+    root.querySelector('[data-library-description]').hidden = original;
     root.querySelector('[data-library-category]').hidden = !original || !palettes.length;
     root.querySelector('[data-no-palettes]').hidden = !original || Boolean(palettes.length);
     for (const button of root.querySelectorAll('[data-library-source]')) {
@@ -142,19 +147,32 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
       button.setAttribute('aria-pressed', String(active));
     }
   }
+  async function loadPalette(code) {
+    if (!paletteCache.has(code)) {
+      const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'accountPalette', palette: code }));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not open this palette.');
+      paletteCache.set(code, data.colors);
+    }
+    return paletteCache.get(code);
+  }
+  async function readSaved() {
+    let offset;
+    const colors = [];
+    do {
+      const page = await personalColorsApi(offset ? { offset } : {});
+      colors.push(...page.colors);
+      offset = page.offset;
+    } while (offset);
+    return colors;
+  }
   async function listCurrent(append) {
-    const { q, sort, palette, category, usage } = search.elements;
+    const { q, sort, palette, category, usage, colorSource } = search.elements;
     const filterUsage = (color) => !usage.value || Boolean(itemsFor(color).size) === (usage.value === 'used');
     if (source === 'palette') {
       const code = palette.value;
       if (!code) return { colors: [] };
-      if (!paletteCache.has(code)) {
-        const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'accountPalette', palette: code }));
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Could not open this palette.');
-        paletteCache.set(code, data.colors);
-      }
-      const colors = paletteCache.get(code);
+      const colors = await loadPalette(code);
       if (source !== 'palette' || palette.value !== code) return { colors: [] };
       const selectedCategory = category.value;
       const categories = [...new Set(colors.flatMap((color) => color.categories || []))];
@@ -162,20 +180,18 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
       if (categories.includes(selectedCategory)) category.value = selectedCategory;
       const term = q.value.trim().toLocaleLowerCase();
       return { colors: colors.filter((color) => (!category.value || color.categories?.includes(category.value)) &&
-        (!term || (color.name + ' ' + color.hex).toLocaleLowerCase().includes(term))).filter(filterUsage)
-        .map((color) => ({ ...color, paletteCode: code })) };
+        (!term || (color.name + ' ' + color.hex).toLocaleLowerCase().includes(term)))
+        .map((color) => ({ ...color, paletteCode: code, kind: 'palette' })).filter(filterUsage) };
     }
-    const params = { q: q.value, sort: sort.value };
-    const result = await personalColorsApi({ ...params, ...(append && offset ? { offset } : {}) });
-    if (usage.value) {
-      while (result.offset) {
-        const page = await personalColorsApi({ ...params, offset: result.offset });
-        result.colors.push(...page.colors);
-        result.offset = page.offset;
-      }
-      result.colors = result.colors.filter(filterUsage);
-    }
-    return result;
+    const saved = await (savedRequest ||= readSaved().catch((error) => { savedRequest = null; throw error; }));
+    const owned = await Promise.allSettled(palettes.filter((code) => usageIndex.paletteCodes.has(code))
+      .map(async (code) => [code, await loadPalette(code)]));
+    const complete = (!canUseItems || usageAvailable) && owned.every(({ status }) => status === 'fulfilled');
+    const combined = combinedColorCollection(saved, owned.filter(({ status }) => status === 'fulfilled').map(({ value }) => value), usageIndex);
+    const filtered = filterSavedColors(combined, { q: q.value, sort: sort.value, usage: usage.value, source: colorSource.value }, usageIndex);
+    const start = append ? offset : 0;
+    return { colors: filtered.slice(start, start + 48), offset: filtered.length > start + 48 ? start + 48 : undefined,
+      total: complete ? combined.length : undefined, partial: !complete };
   }
   async function load(append = false) {
     const current = ++generation;
@@ -184,6 +200,8 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     empty.hidden = true;
     status.textContent = 'Loading colors...';
     try {
+      await usageReady;
+      if (current !== generation) return;
       root.querySelector('[data-library-usage]').hidden = !usageAvailable;
       const result = await listCurrent(append);
       if (current !== generation) return;
@@ -200,50 +218,44 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         label.className = 'ycs-color-card__name';
         label.textContent = color.name || 'Unnamed color';
         const hex = document.createElement('small');
-        hex.dataset.colorUsageHex = color.hex;
+        hex.dataset.colorUsagePaletteId = color.colorId || '';
+        hex.dataset.colorKind = color.kind;
+        const colorSourceLabel = document.createElement('small');
+        colorSourceLabel.textContent = color.kind === 'palette' ? paletteLabels[color.paletteCode]
+          : color.kind === 'custom' ? 'Custom Color' : 'Saved Color';
         hex.dataset.colorUsageId = color.id || '';
         paintUsageLabel(hex);
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'ycs-color-card';
-        card.append(chip, label, hex);
+        card.append(chip, label, colorSourceLabel, hex);
         card.addEventListener('click', () => openColor(color));
-        const menu = document.createElement('details');
-        menu.className = 'ycs-color-card-menu';
-        const trigger = document.createElement('summary');
-        trigger.textContent = '⋯';
-        trigger.setAttribute('aria-label', 'Manage ' + label.textContent + ' ' + color.hex);
-        const options = document.createElement('div');
-        menu.append(trigger, options);
-        menu.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape' && menu.open) { menu.open = false; trigger.focus(); }
-        });
         li.append(card);
-        if (source === 'saved') li.append(menu);
-        if (source === 'saved') for (const [label, action, destructive] of [
-          ['Edit Color', open, false], ['Delete Color', deletion.open, true]
-        ]) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = label;
-          button.classList.toggle('ycs-color-menu-danger', destructive);
-          button.addEventListener('click', () => {
-            menu.open = false;
-            trigger.focus();
-            action(color);
-          });
-          options.append(button);
+        if (source === 'saved') {
+          const actions = document.createElement('div');
+          actions.className = 'ycs-library-actions ycs-color-card-actions';
+          if (color.kind !== 'palette') for (const [text, action, destructive] of [
+            ['Edit Color', open, false], ['Delete Color', deletion.open, true]
+          ]) {
+            const control = document.createElement('button');
+            control.type = 'button';
+            control.setAttribute('aria-label', text + ': ' + label.textContent);
+            control.title = text;
+            control.innerHTML = destructive ? colorTrashIcon : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 3 5 5L9 20l-6 1 1-6L16 3Zm-3 3 5 5"/></svg>Edit';
+            control.classList.toggle('ycs-color-menu-danger', destructive);
+            control.addEventListener('click', () => action(color));
+            actions.append(control);
+          }
+          li.append(actions);
         }
         results.append(li);
       }
-      empty.hidden = source !== 'saved' || Boolean(results.children.length || search.elements.q.value.trim() || search.elements.usage.value);
+      empty.hidden = source !== 'saved' || Boolean(result.partial || result.total || results.children.length || search.elements.q.value.trim() || search.elements.usage.value || search.elements.colorSource.value);
       search.hidden = !empty.hidden || (source === 'palette' && !palettes.length);
       add.hidden = source !== 'saved' || !empty.hidden;
-      if (source === 'saved' && !search.elements.q.value.trim() && !search.elements.usage.value) {
-        savedTotal = offset ? `${results.children.length}+` : results.children.length;
-      }
+      if (source === 'saved') savedTotal = result.total;
       updateHeading();
-      status.textContent = results.children.length || !empty.hidden || search.hidden ? '' :
+      status.textContent = result.partial ? 'Some palette colors could not be loaded. Try again shortly.' : results.children.length || !empty.hidden || search.hidden ? '' :
         search.elements.usage.value === 'used' ? 'No used colors match these filters.' :
         search.elements.usage.value === 'unused' ? 'No unused colors match these filters.' : 'No matching colors.';
     } catch (error) {
@@ -265,27 +277,16 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     source = button.dataset.librarySource;
     search.elements.q.value = '';
     search.elements.usage.value = '';
+    search.elements.colorSource.value = '';
     updateSource();
     load();
   }));
-  document.addEventListener('click', ({ target }) => {
-    results.querySelectorAll('details[open]').forEach((menu) => { if (!menu.contains(target)) menu.open = false; });
-  });
   more.addEventListener('click', () => load(true));
   add.addEventListener('click', () => open());
   root.querySelector('[data-first-color]').addEventListener('click', () => open());
-  async function refreshAfterDeletion() {
-    await load();
-    try {
-      let cursor, count = 0;
-      do {
-        const page = await personalColorsApi(cursor ? { offset: cursor } : {});
-        count += page.colors.length;
-        cursor = page.offset;
-      } while (cursor);
-      savedTotal = count;
-      updateHeading();
-    } catch { /* The collection has already been refreshed. */ }
+  function refreshAfterDeletion() {
+    savedRequest = null;
+    return load();
   }
   function receiveDeletion() {
     const color = takeColorDeletion();
@@ -294,7 +295,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     try {
       const savedView = JSON.parse(sessionStorage.getItem(savedViewKey) || 'null');
       sessionStorage.removeItem(savedViewKey);
-      if (savedView) for (const field of ['q', 'sort', 'usage']) search.elements[field].value = savedView[field];
+      if (savedView) for (const field of ['q', 'sort', 'usage', 'colorSource']) search.elements[field].value = savedView[field] || (field === 'sort' ? 'recent' : '');
     } catch { /* Keep current controls if storage is unavailable. */ }
     updateSource();
     announceColorDeletion(color);
@@ -304,10 +305,10 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   window.addEventListener('pageshow', (event) => {
     if (!event.persisted) return;
     usageReady = readUsage();
-    if (!receiveDeletion()) usageReady.then(() => {
-      if (search.elements.usage.value) load();
-      else results.querySelectorAll('[data-color-usage-hex]').forEach(paintUsageLabel);
-    });
+    if (!receiveDeletion()) {
+      savedRequest = null;
+      load();
+    }
   });
   updateSource();
   (async () => {
@@ -315,7 +316,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     await usageReady;
     if (usageAvailable) {
       root.querySelector('[data-library-usage]').hidden = false;
-      results.querySelectorAll('[data-color-usage-hex]').forEach(paintUsageLabel);
+      results.querySelectorAll('[data-color-usage-id]').forEach(paintUsageLabel);
     }
   })();
 }

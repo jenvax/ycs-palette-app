@@ -18,7 +18,8 @@ async function request({ id, method = "GET", params, body } = {}) {
 const ownerFilter = (owner) => `{OwnerCustomerId}=${quote(owner)}`;
 const asColor = ({ id, fields }) => ({
   id, hex: fields.Hex, name: fields.Name || "", paletteCode: fields.PaletteCode || "",
-  paletteColorId: fields.PaletteColorId || "", createdAt: fields.CreatedAt, updatedAt: fields.UpdatedAt
+  paletteColorId: fields.PaletteColorId || "", creationSource: fields.CreationSource || "",
+  createdAt: fields.CreatedAt, updatedAt: fields.UpdatedAt
 });
 
 async function list(owner, { offset, query, sort = "recent" } = {}) {
@@ -120,14 +121,38 @@ export async function linkItemColors(owner, colors) {
   });
 }
 
-export async function snapshotItemColors(owner, colors) {
+export async function snapshotItemColors(owner, colors, previousColors = []) {
+  const preserved = new Set(previousColors.map((color) => color.personalColorId).filter(Boolean));
   if (!colors.some((color) => color.personalColorId)) return colors;
   const library = new Map((await readAccountColors(owner)).map((color) => [color.id, color]));
   return colors.map(({ personalColorId, ...color }) => {
     if (!personalColorId) return color;
     const saved = library.get(personalColorId);
     if (!saved) throw fail("A selected color was removed from My Colors. Choose another shade and try again.", 409);
-    return { ...color, hex: saved.hex, hexCode: saved.hex, name: saved.name || saved.hex, colorName: saved.name || saved.hex };
+    const linked = preserved.has(personalColorId);
+    return { ...color, ...(linked ? { personalColorId } : {}), identityKind: linked ? "saved" : "snapshot",
+      hex: saved.hex, hexCode: saved.hex, name: saved.name || saved.hex, colorName: saved.name || saved.hex };
+  });
+}
+
+async function createIntentionalColor(owner, body, origin, source) {
+  const requestId = String(body.requestId || "");
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw fail("Invalid color creation request.", 400);
+  const hex = normalizePersonalHex(body.hex);
+  if (!hex) throw fail("Enter a valid six-digit HEX color.", 400);
+  return serialize(owner, async () => {
+    const existing = await find(owner, `{CreationRequestId}=${quote(requestId)}`);
+    if (existing) {
+      if (existing.fields.RecordType !== "color") throw fail("This color was already removed.", 409);
+      return asColor(existing);
+    }
+    const now = new Date().toISOString();
+    const fields = { ...storedFields(owner, { ...origin, hex, name: body.name }),
+      CreationSource: source, CreationRequestId: requestId, CreatedAt: now, UpdatedAt: now };
+    const result = await request({ method: "PATCH", body: {
+      records: [{ fields }], performUpsert: { fieldsToMergeOn: ["OwnerCustomerId", "CreationRequestId"] }
+    } });
+    return asColor(result.records[0]);
   });
 }
 
@@ -162,12 +187,16 @@ export async function personalColorsResponse(req, owner, { legacyColors, palette
       const hex = normalizePersonalHex(body.hex);
       if (!hex) return json({ error: "Enter a valid six-digit HEX color." }, 400);
       const origin = await paletteColor(body.origin || {}, { customize: true });
+      if (body.requestId) return json({ color: await createIntentionalColor(owner, body, origin, "customizePalette") });
       const now = new Date().toISOString();
       const result = await request({ method: "POST", body: { records: [{ fields: {
         ...storedFields(owner, { ...origin, hex, name: body.name }),
         CreatedAt: now, UpdatedAt: now
       } }] } });
       return json({ color: asColor(result.records[0]) });
+    }
+    if (body.operation === "createColor") {
+      return json({ color: await createIntentionalColor(owner, body, {}, body.source === "item" ? "item" : "library") });
     }
     if (body.operation === "custom") {
       const hex = normalizePersonalHex(body.hex);

@@ -1,8 +1,8 @@
 export const colorTrashIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg>';
-export const colorHexKey = (hex) => String(hex || '').trim().replace(/^#/, '').toUpperCase();
 
 export function indexColorUsage(data) {
-  const byId = new Map(), byHex = new Map();
+  const byId = new Map(), byPaletteId = new Map();
+  const paletteCodes = new Set();
   const items = new Map([...(data.unassignedItems || []), ...(data.wardrobes || []).flatMap((entry) => entry.items)].map((item) => [item.id, item]));
   const record = (map, key, item) => {
     if (!key) return;
@@ -11,9 +11,12 @@ export function indexColorUsage(data) {
   };
   for (const item of items.values()) for (const color of item.colors || []) {
     record(byId, color.personalColorId, item);
-    record(byHex, colorHexKey(color.hex || color.hexCode), item);
+    if (!color.personalColorId && color.paletteColorId && color.paletteCode && color.identityKind !== 'snapshot') {
+      record(byPaletteId, color.paletteColorId, item);
+      paletteCodes.add(color.paletteCode.toUpperCase());
+    }
   }
-  return { byId, byHex };
+  return { byId, byPaletteId, paletteCodes };
 }
 
 const deletionKey = 'ycs:deleted-personal-color';

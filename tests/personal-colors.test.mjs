@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizePersonalHex, personalColorsResponse } from "../app/services/personal-colors.server.js";
+import { normalizePersonalHex, personalColorsResponse, snapshotItemColors } from "../app/services/personal-colors.server.js";
 import { indexColorUsage } from "../shopify-theme/assets/ycs-color-deletion.js";
+import { combinedColorCollection, colorUsageItems, colorViewerParams, filterSavedColors } from "../shopify-theme/assets/ycs-color-collection.js";
 
 test("normalizes valid hex and rejects malformed colors", () => {
   assert.equal(normalizePersonalHex("  00aaFF "), "#00AAFF");
@@ -16,7 +17,29 @@ test("color usage uses saved identity and counts each assigned, unassigned, and 
   const usage = indexColorUsage({ wardrobes: [{ items: [patterned] }, { items: [patterned, separate] }], unassignedItems: [wish] });
   assert.deepEqual([...usage.byId.get("recSaved").keys()].sort(), ["patterned", "wish"]);
   assert.equal(usage.byId.get("recOther").size, 1);
-  assert.equal(usage.byHex.get("ABCDEF").size, 3);
+  assert.equal(usage.byPaletteId.size, 0);
+});
+
+test("the combined collection uses canonical IDs and preserves ambiguous same-HEX records", () => {
+  const ivory = { hex: "#FFF1F0", name: "Ivory", colorId: "recIvory" };
+  const sameHex = { hex: ivory.hex, name: "Ivory", id: "recCustom", creationSource: "customizePalette", paletteColorId: ivory.colorId };
+  const ambiguous = { hex: ivory.hex, name: "Ivory", id: "recRemembered", paletteColorId: ivory.colorId };
+  const original = { hex: ivory.hex, paletteCode: "CWM", paletteColorId: ivory.colorId };
+  const used = { id: "striped-item", colors: [original, { ...original, personalColorId: sameHex.id }, original] };
+  const legacy = { id: "legacy-item", colors: [{ hex: ivory.hex }, { ...original, identityKind: "snapshot" }] };
+  const index = indexColorUsage({ wardrobes: [{ items: [used] }, { items: [used] }], unassignedItems: [legacy] });
+  const combined = combinedColorCollection([sameHex, ambiguous], [["CWM", [ivory]], ["CWL", [ivory]]], index);
+  assert.deepEqual(combined.map(({ kind }) => kind), ["custom", "saved", "palette"]);
+  assert.equal(String(colorViewerParams(combined[2])), String(colorViewerParams({ ...ivory, kind: "palette", paletteCode: "CWM" })));
+  assert.equal(colorViewerParams(combined[2]).get("personal"), null);
+  assert.equal(colorViewerParams(combined[0]).get("personal"), sameHex.id);
+  assert.equal(colorUsageItems(combined[2], index).size, 1);
+  assert.equal(colorUsageItems({ ...ivory, kind: "palette", paletteCode: "CWL" }, index).size, 1);
+  assert.equal(colorUsageItems(combined[0], index).size, 1);
+  assert.equal(colorUsageItems(combined[1], index), undefined);
+  assert.deepEqual(filterSavedColors(combined, { q: "ivory", usage: "used", source: "palette" }, index), [combined[2]]);
+  assert.deepEqual(filterSavedColors(combined, { usage: "unused" }, index), [combined[1]]);
+  assert.equal(combinedColorCollection([sameHex, ambiguous], [["CWM", [ivory]]], indexColorUsage({})).length, 2);
 });
 
 test("imports unique colors once, keeps the customer's names, and isolates accounts", async (t) => {
@@ -35,9 +58,11 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
       let records = rows.filter((row) => row.fields.OwnerCustomerId === owner);
       const type = formula.match(/\{RecordType\}="([^"]+)"/)?.[1];
       const id = formula.match(/RECORD_ID\(\)="([^"]+)"/)?.[1];
+      const requestId = formula.match(/\{CreationRequestId\}="([^"]+)"/)?.[1];
       const hexes = [...formula.matchAll(/\{Hex\}="([^"]+)"/g)].map((entry) => entry[1]);
       if (type) records = records.filter((row) => row.fields.RecordType === type);
       if (id) records = records.filter((row) => row.id === id);
+      if (requestId) records = records.filter((row) => row.fields.CreationRequestId === requestId);
       if (hexes.length) records = records.filter((row) => hexes.includes(row.fields.Hex));
       return Response.json({ records });
     }
@@ -74,8 +99,12 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   assert.equal(duplicate.color.name, "Mine");
   assert.equal((await call("102", { operation: "delete", id: color.id })).status, 404);
   assert.equal((await call("101", { operation: "palette" })).status, 403);
+  const picked = { personalColorId: color.id, hex: color.hex };
+  assert.equal((await snapshotItemColors("101", [picked], [picked]))[0].personalColorId, color.id);
+  assert.equal((await snapshotItemColors("101", [picked]))[0].personalColorId, undefined);
+  const requestId = "60a0bad7-88ef-41f2-b4e4-8d53c719b36b";
   const customize = (name) => personalColorsResponse(new Request("https://example.com", {
-    method: "POST", body: JSON.stringify({ operation: "customizePalette", hex: color.hex, name, origin: { paletteCode: "CWL" } })
+    method: "POST", body: JSON.stringify({ operation: "customizePalette", requestId, hex: color.hex, name, origin: { paletteCode: "CWL" } })
   }), "101", { ...io, paletteColor: async (_source, authorization) => {
     assert.deepEqual(authorization, { customize: true });
     return { name: "Original", hex: color.hex, paletteCode: "CWL", paletteColorId: "recOriginal" };
@@ -83,6 +112,13 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   const customized = (await (await customize("New color")).json()).color;
   assert.notEqual(customized.id, color.id);
   assert.equal(customized.paletteColorId, "recOriginal");
+  assert.equal(customized.creationSource, "customizePalette");
+  assert.equal((await (await customize("New color")).json()).color.id, customized.id);
+  const intentionallyCreated = (await (await call("101", {
+    operation: "createColor", hex: color.hex, name: "My new color", source: "item", requestId: "3e0f9ef4-61c0-4c9e-902e-45d577414a7c"
+  })).json()).color;
+  assert.notEqual(intentionallyCreated.id, customized.id);
+  assert.equal(intentionallyCreated.creationSource, "item");
   const usage = (owner, id) => personalColorsResponse(new Request("https://example.com?usageId=" + id), owner, io);
   linked = 1;
   assert.deepEqual(await (await usage("101", color.id)).json(), { usage: 1 });
@@ -101,6 +137,6 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   assert.equal((await call("101", { operation: "delete", id: color.id })).status, 200);
   assert.equal((await usage("101", color.id)).status, 404);
   assert.equal((await call("101", { operation: "delete", id: customized.id })).status, 200);
-  assert.deepEqual((await (await call("101")).json()).colors, []);
+  assert.deepEqual((await (await call("101")).json()).colors.map(({ id }) => id), [intentionallyCreated.id]);
   assert.equal(imports, 2);
 });

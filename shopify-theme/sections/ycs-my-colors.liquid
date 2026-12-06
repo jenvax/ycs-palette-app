@@ -12,13 +12,14 @@
       <button type="button" data-library-source="saved" aria-pressed="false">My Saved Colors</button>
     </div>
     <header class="ycs-management-header ycs-color-library-heading">
-      <div><h2 data-library-heading></h2><p data-library-total aria-live="polite"></p></div>
+      <div><h2 data-library-heading></h2><p data-library-description hidden>Explore colors you've used and colors you've created.</p><p data-library-total aria-live="polite"></p></div>
       <label class="ycs-management-toolbar" data-library-palette hidden><select name="palette" form="ycs-color-library-search" aria-label="Digital palette"></select></label>
       <button type="button" class="ycs-management-button" data-add-color hidden>+ Create Color</button>
     </header>
     <form id="ycs-color-library-search" class="ycs-management-toolbar" data-color-search hidden>
       <input type="search" name="q" placeholder="Search colors..." aria-label="Search colors">
       <label data-library-sort><select name="sort" aria-label="Sort colors"><option value="recent">Most recent</option><option value="name">Name</option><option value="hex">HEX</option></select></label>
+      <label data-library-color-source hidden><select name="colorSource" aria-label="Color source"><option value="">All Color Sources</option><option value="palette">Palette Colors</option><option value="custom">Custom Colors</option></select></label>
       <label data-library-category hidden><select name="category" aria-label="Color category"></select></label>
       <label data-library-usage hidden><select name="usage" aria-label="Color usage"><option value="">All Colors</option><option value="used">Used</option><option value="unused">Unused</option></select></label>
     </form>
@@ -55,20 +56,13 @@
   [data-my-colors] .ycs-color-card { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 4px; padding: 0; border: 0; background: transparent; text-align: left; color: var(--my-ycs-ink); overflow-wrap: anywhere; cursor: pointer; }
   .ycs-color-card__swatch { width: 100%; aspect-ratio: 1.6; border: 1px solid #13263e33; border-radius: 6px; }
   .ycs-color-card__name { font-weight: 500; }
-  [data-color-results] li:has(.ycs-color-card-menu) .ycs-color-card__name { padding-right: 34px; }
+  [data-color-results] > li { display: flex; flex-direction: column; }
+  .ycs-color-card-actions:empty { visibility: hidden; }
   .ycs-color-card small { color: var(--my-ycs-text); }
   .ycs-color-sources { display: flex; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--my-ycs-border); margin-bottom: 20px; }
   .ycs-color-sources button { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 8px 0; min-height: 44px; color: var(--my-ycs-text); font: inherit; font-weight: 500; cursor: pointer; }
   .ycs-color-sources button[aria-pressed="true"] { color: var(--my-ycs-violet); border-bottom-color: var(--my-ycs-violet); }
   .ycs-color-sources button:focus-visible, .ycs-color-card:focus-visible { outline: 2px solid var(--my-ycs-violet); outline-offset: 2px; }
-  .ycs-color-card-menu { position: absolute; right: 6px; bottom: 5px; }
-  .ycs-color-card-menu summary { display: grid; min-width: 44px; min-height: 44px; place-items: center; cursor: pointer; list-style: none; }
-  .ycs-color-card-menu summary::-webkit-details-marker { display: none; }
-  .ycs-color-card-menu[open] { z-index: 1; }
-  .ycs-color-card-menu div { position: absolute; right: 0; bottom: 100%; display: grid; width: max-content; padding: 4px; border: 1px solid var(--my-ycs-border); border-radius: 8px; background: #fff; box-shadow: 0 4px 16px #13263e22; }
-  .ycs-color-card-menu button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 4px; text-align: left; background: transparent; color: var(--my-ycs-ink); font: inherit; cursor: pointer; }
-  .ycs-color-card-menu button:is(:hover, :focus-visible) { background: var(--my-ycs-subnav, #f5f1fb); }
-  .ycs-color-card-menu .ycs-color-menu-danger { color: #a02347; }
   @media (max-width: 1080px) { [data-color-results] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 760px) { [data-color-results] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 540px) { [data-color-results] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -49,7 +49,7 @@
           {% endif %}
           <div data-viewer-delete></div>
         </div>
-        <p class="ycs-color-personal-label">Personal Color</p>
+        <p class="ycs-color-source-label" data-viewer-source></p>
       </div>
 
       <div class="ycs-color-dock__actions">
@@ -264,8 +264,8 @@
   .ycs-color-page .ycs-color-dock__actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
   .ycs-color-page .ycs-color-dock__actions .ycs-color-combos-btn { width: auto; min-height: 44px; max-width: 100%; white-space: normal; text-align: left; padding: 8px 13px; }
   [data-viewer-context-actions] { display: contents; }
-  .ycs-color-personal-label { display: none; margin: 3px 0 0; color: #505868; font-size: 13px; }
-  [data-personal-view="true"] .ycs-color-personal-label { display: block; }
+  .ycs-color-source-label { margin: 3px 0 0; color: #505868; font-size: 13px; }
+  .ycs-color-source-label:empty { display: none; }
   [data-viewer-delete] { margin-left: auto; }
   .ycs-color-trash { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: #615b67; cursor: pointer; }
   .ycs-color-trash:is(:hover, :focus-visible) { background: #fff4f5; color: #a02347; }
@@ -815,6 +815,8 @@ if (favoriteBtn) {
 
       page.style.background = hex;
       nameEl.textContent = name;
+      if (openWardrobeBtn) openWardrobeBtn.disabled = !personalId && Boolean(paletteCode) &&
+        paletteAccessString.includes(',' + paletteCode + ',') && /^[A-Z]{2,4}$/.test(paletteCode) && !color.colorId;
       comboVariantIndex = 0;
       renderColorCombos();
 
@@ -962,7 +964,10 @@ if (favoriteBtn) {
         }));
 
         const currentHexNormalized = normalizeHex(`#${urlHex}`);
-        const matchedIndex = colors.findIndex(color => normalizeHex(color.hex) === currentHexNormalized);
+        const colorId = params.get('colorId');
+        const matches = colors.filter((color) => normalizeHex(color.hex) === currentHexNormalized && color.name === urlName);
+        const matchedIndex = colorId ? colors.findIndex((color) => color.colorId === colorId)
+          : matches.length === 1 ? colors.indexOf(matches[0]) : -1;
 
         if (matchedIndex >= 0) {
           currentIndex = matchedIndex;
@@ -1082,7 +1087,10 @@ if (favoriteBtn) {
       const hex = normalizeHex(color?.hex || '#' + urlHex);
       const selection = new URLSearchParams({ hex, name });
       if (personalId) selection.set('personal', personalId);
-      else if (paletteCode) selection.set('palette', paletteCode);
+      else if (paletteCode) {
+        selection.set('palette', paletteCode);
+        if (color?.colorId) selection.set('colorId', color.colorId);
+      }
       if (fromColors) selection.set('from', 'my-colors');
       const query = new URLSearchParams({
         mode: 'personal', hex, colorName: name,

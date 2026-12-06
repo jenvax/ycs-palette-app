@@ -139,7 +139,7 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
     return Response.json({ records });
   });
   const get = () => wardrobeResponse(new Request("https://example.test"), "admin").then((r) => r.json());
-  const save = (body) => wardrobeResponse(new Request("https://example.test", { method: "POST", body: JSON.stringify(body) }), "admin");
+  const save = (body, options) => wardrobeResponse(new Request("https://example.test", { method: "POST", body: JSON.stringify(body) }), "admin", undefined, options);
   const initial = (await get()).wardrobes[0].items[0];
   assert.equal(initial.garmentStyle, "t-shirt");
   assert.equal(initial.pattern, "color-block");
@@ -155,6 +155,21 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
   assert.match(renderGarment(item), /patternTransform="scale\(1.5\)"/);
   assert.equal(item.colors[0].hex, "#00515B");
   assert.equal(item.colors[1].paletteColorId, "recColor");
+  const typed = await save({ ...body, action: "createItem", colorIdentityVersion: 2, savePersonalColors: true,
+    colors: [paletteColor, { ...paletteColor, paletteColorId: "recSecondIvory" }] }, {
+    validatePalette: async (color) => {
+      assert.equal(color.paletteCode, "CCL");
+      return { name: "Verified Ivory", hex: color.hex, paletteCode: color.paletteCode, paletteColorId: color.paletteColorId };
+    }
+  });
+  assert.equal(typed.status, 200);
+  const typedItem = (await typed.json()).item;
+  assert.deepEqual(typedItem.colors.map(({ paletteColorId, identityKind, name }) => [paletteColorId, identityKind, name]), [
+    ["recColor", "palette", "Verified Ivory"], ["recSecondIvory", "palette", "Verified Ivory"]
+  ]);
+  assert.equal((await save({ ...body, action: "createItem", colorIdentityVersion: 2 }, {
+    validatePalette: async () => { throw Object.assign(new Error("Palette not owned"), { status: 403 }); }
+  })).status, 403);
   assert.equal((await save({ ...body, action: "updateItem", itemId: item.id, wardrobeId: "another" })).status, 404);
   const assignment = { ...body, action: "updateItem", itemId: item.id, description: "Shared sweater" };
   assert.equal((await save({ ...assignment, addToWardrobeIds: ["second", "missing"] })).status, 404);
@@ -204,5 +219,5 @@ test("wardrobe writes round-trip garment choices, primary color and existing pal
   assert.equal(catalog.unassignedItems.length, 0);
   assert.deepEqual(new Set(catalog.wardrobes.find(({ name }) => name === "Travel").items.map(({ id }) => id)),
     new Set([item.id, looseId]));
-  assert.equal(records.filter(({ fields }) => fields.RecordType === "item").length, 3);
+  assert.equal(records.filter(({ fields }) => fields.RecordType === "item").length, 4);
 });

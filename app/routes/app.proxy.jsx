@@ -492,34 +492,41 @@ async function requireSignedWardrobeActor(url) {
   return requireWardrobeBeta({ id, tags: await readCurrentCustomerTags(id) });
 }
 
+async function resolveOwnedPaletteColor(owner, body, { customize = false, tags = null } = {}) {
+  const paletteCode = String(body.paletteCode || "").trim().toUpperCase();
+  tags ||= await readCurrentCustomerTags(owner);
+  if (customize) requireWardrobeBeta({ id: owner, tags });
+  if (!PALETTE_TAGS.has(paletteCode) || !tags.some((tag) => tag.trim().toUpperCase() === paletteCode)) {
+    throw Object.assign(new Error("This palette is not available to your account."), { status: 403 });
+  }
+  const id = String(body.paletteColorId || "");
+  const hex = normalizePersonalHex(body.hex);
+  if (id ? !/^rec[a-z0-9]+$/i.test(id) : !hex) {
+    throw Object.assign(new Error("Invalid palette color."), { status: 400 });
+  }
+  const records = await fetchAllAirtableRecords({
+    baseId: process.env.AIRTABLE_BASE_ID,
+    tableName: process.env.AIRTABLE_TABLE_NAME || "Colors",
+    token: process.env.AIRTABLE_TOKEN,
+    formula: id ? `RECORD_ID()="${id}"` : `UPPER(SUBSTITUTE({Hex},"#",""))="${hex.slice(1)}"`
+  });
+  const record = records.find(({ id, fields }) =>
+    (!body.paletteColorId || body.paletteColorId === id) &&
+    (body.paletteColorId || !body.name || body.name === normalizeField(fields.ColorName)) &&
+    String(fields.PaletteCodes_Final_Manual || "").split(",").some((code) => code.trim().toUpperCase() === paletteCode)
+  );
+  if (!record) throw Object.assign(new Error("Color not found in this palette."), { status: 404 });
+  const canonicalHex = normalizePersonalHex(normalizeField(record.fields.Hex));
+  if (!canonicalHex) throw Object.assign(new Error("Palette color is unavailable."), { status: 422 });
+  return { hex: canonicalHex, name: normalizeField(record.fields.ColorName), paletteCode, paletteColorId: record.id };
+}
+
 async function handlePersonalColors(request, url) {
   try {
     const owner = requireSignedCustomerId(url);
     return personalColorsResponse(request, owner, {
       countReferences: (id) => countWardrobeColorReferences(owner, id),
-      async paletteColor(body, { customize = false } = {}) {
-        const paletteCode = String(body.paletteCode || "").trim().toUpperCase();
-        const tags = await readCurrentCustomerTags(owner);
-        if (customize) requireWardrobeBeta({ id: owner, tags });
-        if (!PALETTE_TAGS.has(paletteCode) || !tags.some((tag) => tag.trim().toUpperCase() === paletteCode)) {
-          throw Object.assign(new Error("This palette is not available to your account."), { status: 403 });
-        }
-        const hex = normalizePersonalHex(body.hex);
-        if (!hex) throw Object.assign(new Error("Invalid palette color."), { status: 400 });
-        const records = await fetchAllAirtableRecords({
-          baseId: process.env.AIRTABLE_BASE_ID,
-          tableName: process.env.AIRTABLE_TABLE_NAME || "Colors",
-          token: process.env.AIRTABLE_TOKEN,
-          formula: `UPPER(SUBSTITUTE({Hex},"#",""))="${hex.slice(1)}"`
-        });
-        const record = records.find(({ id, fields }) =>
-          (!body.paletteColorId || body.paletteColorId === id) &&
-          (!body.name || body.name === normalizeField(fields.ColorName)) &&
-          String(fields.PaletteCodes_Final_Manual || "").split(",").some((code) => code.trim().toUpperCase() === paletteCode)
-        );
-        if (!record) throw Object.assign(new Error("Color not found in this palette."), { status: 404 });
-        return { hex, name: normalizeField(record.fields.ColorName), paletteCode, paletteColorId: record.id };
-      }
+      paletteColor: (body, options) => resolveOwnedPaletteColor(owner, body, options)
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: error.status || 503, headers: wardrobePrivateHeaders });
@@ -529,7 +536,9 @@ async function handlePersonalColors(request, url) {
 async function handleWardrobes(request, url) {
   try {
     const actor = await requireSignedWardrobeActor(url);
-    return await wardrobeResponse(request, actor.id);
+    return await wardrobeResponse(request, actor.id, undefined, {
+      validatePalette: (color) => resolveOwnedPaletteColor(actor.id, color, { tags: actor.tags })
+    });
   } catch (error) {
     const status = error.status === 401 || error.status === 403 ? error.status : 503;
     if (status === 503) console.error("Wardrobe access lookup failed:", error.message);

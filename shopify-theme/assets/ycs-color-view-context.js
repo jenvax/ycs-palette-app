@@ -1,4 +1,5 @@
-import { announceColorDeletion, colorHexKey, colorTrashIcon, createColorDeletion, indexColorUsage, rememberColorDeletion } from './ycs-color-deletion.js';
+import { announceColorDeletion, colorTrashIcon, createColorDeletion, indexColorUsage, rememberColorDeletion } from './ycs-color-deletion.js';
+import { isIntentionalColor, paletteLabels } from './ycs-color-collection.js';
 
 export function startColorViewContext(page, { renderGarment, garmentCardContent, createPersonalColorEditor, personalColorsApi, bindColorPicker }) {
   const params = new URLSearchParams(location.search);
@@ -54,6 +55,10 @@ export function startColorViewContext(page, { renderGarment, garmentCardContent,
     if (!current || page.dataset.viewerWardrobe !== 'true') return;
     const request = ++generation;
     const list = panel.querySelector('[data-viewer-items]');
+    if (page.dataset.personalView !== 'true' && !current.colorId) {
+      list.hidden = true;
+      return;
+    }
     const count = list.querySelector('[data-viewer-item-count]');
     const grid = list.querySelector('[data-viewer-item-grid]');
     list.hidden = false;
@@ -61,7 +66,7 @@ export function startColorViewContext(page, { renderGarment, garmentCardContent,
       const usage = await wardrobeUsage();
       if (request !== generation) return;
       const personalView = page.dataset.personalView === 'true';
-      const matching = [...((personalView ? usage.byId.get(current.id) : usage.byHex.get(colorHexKey(current.hex)))?.values() || [])];
+      const matching = [...((personalView ? usage.byId.get(current.id) : usage.byPaletteId.get(current.colorId))?.values() || [])];
       count.textContent = `${matching.length} ${matching.length === 1 ? 'item' : 'items'}`;
       grid.replaceChildren(...matching.slice(0, 4).map((item) => {
         const preview = button('', () => document.dispatchEvent(new CustomEvent('ycs:edit-color-wardrobe-item', { detail: item })));
@@ -73,7 +78,7 @@ export function startColorViewContext(page, { renderGarment, garmentCardContent,
       }));
       const all = list.querySelector('a');
       all.hidden = matching.length <= 4;
-      all.href = '/pages/my-wardrobes?collection=items&' + new URLSearchParams(personalView ? { personalColor: current.id } : { color: current.hex });
+      all.href = '/pages/my-wardrobes?collection=items&' + new URLSearchParams(personalView ? { personalColor: current.id } : { paletteColor: current.colorId });
       if (!matching.length) grid.textContent = "You haven't added any items in this color yet.";
     } catch {
       wardrobeData = null;
@@ -82,6 +87,10 @@ export function startColorViewContext(page, { renderGarment, garmentCardContent,
   }
   document.addEventListener('ycs:viewer-color-changed', ({ detail }) => {
     current = detail;
+    const sourceLabel = page.querySelector('[data-viewer-source]');
+    sourceLabel.textContent = page.dataset.personalView === 'true'
+      ? isIntentionalColor(detail) ? 'Custom Color' : 'Saved Color'
+      : detail.colorId && paletteLabels[detail.paletteCode] ? paletteLabels[detail.paletteCode] + ' Digital Color Palette' : '';
     panel.hidden = false;
     status.textContent = '';
     delete status.dataset.success;

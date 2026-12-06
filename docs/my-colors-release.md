@@ -12,6 +12,29 @@ Do not expose the table to customers. Signed Shopify proxy requests determine
 the owner independently of product access. Existing initialization markers
 can remain. Library reads no longer trigger a legacy wardrobe import.
 
+## Typed color development preview
+
+Use a separate development base with two additional single-line text fields
+on `PersonalColors`: `CreationSource` and `CreationRequestId`. Do not populate
+these fields on existing records. The explicit creation paths use a UUID
+request key rather than HEX to identify retries. Marking a color as custom
+requires known creation provenance, not palette metadata.
+
+The v2 wardrobe item payload validates new original palette IDs and stores
+one identity per slot in the existing appearance JSON. It preserves existing
+saved-color links on edit but does not establish new live custom links. New
+item selections from My Saved Colors use a name/HEX snapshot during this phase.
+Item saves no longer automatically create personal palette copies. My Saved
+Colors combines existing personal records with verified, currently accessible
+palette colors referenced by items; its usage counts do not infer associations
+from HEX.
+
+Do not deploy this preview or add fields to the production base without
+approval. Deploy compatible backend readers and write validation before the
+theme. If the theme must roll back, keep a backend that preserves existing
+personal IDs and tolerates typed slots; never roll back to a writer that
+silently drops links. Do not run a legacy data migration as part of this release.
+
 ## Linked colors rollout
 
 Keep `WARDROBE_LINKED_COLORS` unset for the initial browsing release. Item

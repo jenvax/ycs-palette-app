@@ -954,8 +954,6 @@
   #ycs-wardrobes .ycs-library-labels a { max-width: 100%; padding: 3px 5px; border-radius: 4px; background: #f1edf7; color: #514862; font-size: 11px; }
   #ycs-wardrobes .ycs-library-item-outfits { min-height: 0; color: #592eb3; font-size: 12px; align-self: flex-start; padding: 4px 0; }
   #ycs-wardrobes span.ycs-library-item-outfits { color: #615b67; }
-  #ycs-wardrobes .ycs-library-actions { display: flex; justify-content: space-between; margin-top: auto; border-top: 1px solid #e7e3f0; }
-  #ycs-wardrobes .ycs-library-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 4px; border: 0; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
   #ycs-wardrobes .ycs-library-actions :is([data-library-edit], [data-library-outfit]) { color: #592eb3; }
   #ycs-wardrobes .ycs-library-actions :is([data-library-delete], [data-lookbook-delete]) { color: #615b67; }
   #ycs-wardrobes .ycs-library-actions :is([data-library-delete], [data-lookbook-delete]):is(:hover, :focus-visible) { color: #bd3155; }
@@ -1914,16 +1912,18 @@
         });
         const colorQuery = new URLSearchParams(location.search);
         const personalColorFilter = colorQuery.get('personalColor');
+        const paletteColorFilter = colorQuery.get('paletteColor');
         const exactColorFilter = normalizeHex(colorQuery.get('color'));
         const entries = [...items.values()].filter(({ item }) => item.colors.some((color) =>
           personalColorFilter ? color.personalColorId === personalColorFilter :
+            paletteColorFilter ? !color.personalColorId && color.identityKind !== 'snapshot' && color.paletteColorId === paletteColorFilter :
             exactColorFilter ? normalizeHex(color.hex || color.hexCode) === exactColorFilter : true));
         for (const id of selectedLibraryItems) if (!items.has(id)) selectedLibraryItems.delete(id);
         const colors = orderWardrobeColors(wardrobeColors({ items: entries.map(({ item }) => item) }));
         const available = new Set(colors.map(({ hex }) => hex));
         for (const hex of libraryColors) if (!available.has(hex)) libraryColors.delete(hex);
         const visible = new Set(filterWardrobeItems(entries.map(({ item }) => item), libraryColors).map(({ id }) => id));
-        const externalColor = Boolean(personalColorFilter || exactColorFilter);
+        const externalColor = Boolean(personalColorFilter || paletteColorFilter || exactColorFilter);
         const filters = `<div class="ycs-library-filters ycs-management-toolbar"><div class="ycs-library-filter-row">
           <input type="search" data-library-search aria-label="Search item names" placeholder="Search items" value="${escapeHtml(librarySearch)}">
           <select data-library-wardrobe aria-label="Filter by wardrobe"><option value="">All Wardrobes</option>
@@ -2237,6 +2237,13 @@
       state.outfitForm = null;
     });
 
+    function matchesColorSwatch(color, swatch) {
+      const { paletteColor: hex, paletteColorId, personalColorId } = swatch.dataset;
+      if (personalColorId) return color.personalColorId === personalColorId;
+      if (paletteColorId) return !color.personalColorId && color.identityKind !== 'snapshot' && color.paletteColorId === paletteColorId;
+      return !color.paletteColorId && !color.personalColorId && normalizeHex(color.hex) === hex;
+    }
+
     function renderColorPills() {
       const list = modalBodyEl.querySelector('[data-ycs-wardrobe-color-list]');
       if (!list) return;
@@ -2249,7 +2256,7 @@
         </span>
       `).join('');
       modalBodyEl.querySelectorAll('[data-palette-color]').forEach((button) => {
-        const selected = state.editingColors.some((color) => normalizeHex(color.hex) === button.dataset.paletteColor);
+        const selected = state.editingColors.some((color) => matchesColorSwatch(color, button));
         button.setAttribute('aria-pressed', String(selected));
         button.querySelector('[data-palette-check]').hidden = !selected;
       });
@@ -3203,7 +3210,7 @@
       const swatch = event.target.closest('[data-palette-color]');
       if (swatch) {
         const { paletteColor: hex, paletteName: name, paletteCode, paletteColorId, personalColorId } = swatch.dataset;
-        const index = state.editingColors.findIndex((color) => personalColorId ? color.personalColorId === personalColorId : normalizeHex(color.hex) === hex);
+        const index = state.editingColors.findIndex((color) => matchesColorSwatch(color, swatch));
         if (index === -1) {
           if (state.pattern === 'solid') state.editingColors = [];
           state.editingColors.push({ name, hex, paletteCode, paletteColorId, personalColorId, sourceType: paletteCode ? 'palette' : 'custom' });
@@ -3234,12 +3241,8 @@
           modalMessage('Choose a color or enter a valid six-digit hex value.');
           return;
         }
-        if (state.editingColors.some((color) => normalizeHex(color.hex) === hex)) {
-          modalMessage('That color is already selected.');
-          return;
-        }
         if (state.pattern === 'solid') state.editingColors = [];
-        state.editingColors.push({ name, hex, paletteCode: '', sourceType: 'custom' });
+        state.editingColors.push({ name, hex, paletteCode: '', sourceType: 'custom', creationRequestId: crypto.randomUUID() });
         state.customColorPreview = '';
         form.elements.newColorName.value = '';
         modalMessage('');
@@ -3546,6 +3549,7 @@
           wardrobeId: wardrobe?.id || '',
           wardrobeIds: new FormData(form).getAll('wardrobeIds'),
           savePersonalColors: true,
+          colorIdentityVersion: 2,
           ...(isCreate ? { clientRequestId: state.itemRequestId } : {}),
           description: form.elements.description.value,
           wishlist: form.elements.wishlist.checked,
@@ -3565,6 +3569,12 @@
               (outfits || []).some(({ itemIds }) => itemIds.includes(payload.itemId)));
             if (affected && !window.confirm('This item will no longer appear in saved outfits in the unchecked wardrobes. Continue?')) return;
           }
+        }
+        for (const color of state.editingColors) {
+          if (!color.creationRequestId || color.personalColorId) continue;
+          const { color: savedColor } = await personalColorsApi({}, { operation: 'createColor', source: 'item',
+            hex: color.hex, name: color.name, requestId: color.creationRequestId });
+          color.personalColorId = savedColor.id;
         }
         const result = await apiPost(payload);
         const saved = result.item;
