@@ -22,8 +22,11 @@ requires known creation provenance, not palette metadata.
 
 The v2 wardrobe item payload validates new original palette IDs and stores
 one identity per slot in the existing appearance JSON. It preserves existing
-saved-color links on edit but does not establish new live custom links. New
-item selections from My Saved Colors use a name/HEX snapshot during this phase.
+saved-color links on edit and links explicit selections of intentionally created
+custom colors. Ambiguous older saved colors still use snapshots for new
+selections. No existing snapshots are relinked automatically. Set
+`WARDROBE_CUSTOM_COLOR_LINKING=false` to pause new custom links and edits to
+in-use custom colors without dropping links already stored.
 Item saves no longer automatically create personal palette copies. My Saved
 Colors combines existing personal records with verified, currently accessible
 palette colors referenced by items; its usage counts do not infer associations

@@ -1178,7 +1178,7 @@
   } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
   import { createWardrobeGuide } from {{ 'ycs-wardrobe-guide-reader.js' | asset_url | json }};
   import { bindColorPicker } from {{ 'ycs-color-picker.js' | asset_url | json }};
-  import { createPersonalColorEditor, personalColorsApi } from {{ 'ycs-my-colors.js' | asset_url | json }};
+  import { createPersonalColorEditor, personalColorsApi, readColorEditRevision } from {{ 'ycs-my-colors.js' | asset_url | json }};
   import { managementEmptyState, garmentCardContent } from {{ 'ycs-wardrobe-management.js' | asset_url | json }};
   import { announceColorDeletion, takeColorDeletion } from {{ 'ycs-color-deletion.js' | asset_url | json }};
 
@@ -3779,7 +3779,17 @@
       loadOverviewColors();
       announceColorDeletion(color);
     }
-    window.addEventListener('pageshow', (event) => { if (event.persisted) refreshDeletedColor(); });
+    let colorEditRevision = readColorEditRevision();
+    window.addEventListener('pageshow', (event) => {
+      if (!event.persisted) return;
+      refreshDeletedColor();
+      const revision = readColorEditRevision();
+      if (revision === colorEditRevision) return;
+      colorEditRevision = revision;
+      recentPersonalColors = null;
+      personalColorCount = undefined;
+      loadWardrobes();
+    });
     refreshDeletedColor();
 
     const initial = root.wardrobeInitial;

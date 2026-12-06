@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizePersonalHex, personalColorsResponse, snapshotItemColors } from "../app/services/personal-colors.server.js";
-import { indexColorUsage } from "../shopify-theme/assets/ycs-color-deletion.js";
-import { combinedColorCollection, colorUsageItems, colorViewerParams, filterSavedColors } from "../shopify-theme/assets/ycs-color-collection.js";
+import { combinedColorCollection, colorUsageItems, colorViewerParams, filterSavedColors, indexColorUsage } from "../shopify-theme/assets/ycs-color-identity.js";
 
 test("normalizes valid hex and rejects malformed colors", () => {
   assert.equal(normalizePersonalHex("  00aaFF "), "#00AAFF");
@@ -119,6 +118,20 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   })).json()).color;
   assert.notEqual(intentionallyCreated.id, customized.id);
   assert.equal(intentionallyCreated.creationSource, "item");
+  const live = await snapshotItemColors("101", [picked, { ...picked, personalColorId: intentionallyCreated.id }], [], true);
+  assert.equal(live[0].personalColorId, undefined);
+  assert.equal(live[1].personalColorId, intentionallyCreated.id);
+  linked = 2;
+  const recolor = { operation: "edit", id: intentionallyCreated.id, hex: "#123456", name: "Updated shade" };
+  const confirmation = await call("101", recolor);
+  assert.equal(confirmation.status, 409);
+  const { usage: affected, currentHex, currentVersion } = await confirmation.json();
+  assert.equal(affected, 2);
+  assert.equal((await call("101", { ...recolor, confirmedHex: currentHex, confirmedUsage: 1, confirmedVersion: currentVersion })).status, 409);
+  assert.equal((await call("101", { ...recolor, confirmedHex: currentHex, confirmedUsage: affected, confirmedVersion: currentVersion })).status, 200);
+  const refreshed = await snapshotItemColors("101", [live[1]], [live[1]], true);
+  assert.equal(refreshed[0].hex, "#123456");
+  assert.equal((await call("101", { operation: "delete", id: intentionallyCreated.id })).status, 409);
   const usage = (owner, id) => personalColorsResponse(new Request("https://example.com?usageId=" + id), owner, io);
   linked = 1;
   assert.deepEqual(await (await usage("101", color.id)).json(), { usage: 1 });

@@ -1,5 +1,5 @@
-import { announceColorDeletion, colorTrashIcon, createColorDeletion, indexColorUsage, rememberColorDeletion } from './ycs-color-deletion.js';
-import { isIntentionalColor, paletteLabels } from './ycs-color-collection.js';
+import { announceColorDeletion, colorTrashIcon, createColorDeletion, rememberColorDeletion } from './ycs-color-deletion.js';
+import { indexColorUsage, isIntentionalColor, paletteLabels } from './ycs-color-identity.js';
 
 export function startColorViewContext(page, { renderGarment, garmentCardContent, createPersonalColorEditor, personalColorsApi, bindColorPicker }) {
   const params = new URLSearchParams(location.search);
@@ -15,6 +15,7 @@ export function startColorViewContext(page, { renderGarment, garmentCardContent,
   const editor = page.querySelector('[data-color-editor]');
   let current, toastTimer;
   const { open } = editor ? createPersonalColorEditor(editor, bindColorPicker, (saved, { original }) => {
+    wardrobeData = null;
     document.dispatchEvent(new CustomEvent('ycs:viewer-personal-color', { detail: saved }));
     if (original) {
       status.dataset.success = 'true';

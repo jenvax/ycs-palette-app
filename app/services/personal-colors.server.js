@@ -121,7 +121,13 @@ export async function linkItemColors(owner, colors) {
   });
 }
 
-export async function snapshotItemColors(owner, colors, previousColors = []) {
+function isIntentionalColor(record) {
+  return ["library", "item", "customizePalette"].includes(record?.creationSource);
+}
+
+export const customColorLinkingEnabled = () => process.env.WARDROBE_CUSTOM_COLOR_LINKING !== "false";
+
+export async function snapshotItemColors(owner, colors, previousColors = [], allowNewLinks = false) {
   const preserved = new Set(previousColors.map((color) => color.personalColorId).filter(Boolean));
   if (!colors.some((color) => color.personalColorId)) return colors;
   const library = new Map((await readAccountColors(owner)).map((color) => [color.id, color]));
@@ -129,7 +135,7 @@ export async function snapshotItemColors(owner, colors, previousColors = []) {
     if (!personalColorId) return color;
     const saved = library.get(personalColorId);
     if (!saved) throw fail("A selected color was removed from My Colors. Choose another shade and try again.", 409);
-    const linked = preserved.has(personalColorId);
+    const linked = preserved.has(personalColorId) || (allowNewLinks && isIntentionalColor(saved));
     return { ...color, ...(linked ? { personalColorId } : {}), identityKind: linked ? "saved" : "snapshot",
       hex: saved.hex, hexCode: saved.hex, name: saved.name || saved.hex, colorName: saved.name || saved.hex };
   });
@@ -215,16 +221,20 @@ export async function personalColorsResponse(req, owner, { legacyColors, palette
       }
       const Hex = normalizePersonalHex(body.hex);
       if (!Hex) return json({ error: "Enter a valid six-digit HEX color." }, 400);
-      if (Hex !== existing.fields.Hex) {
+      const Name = String(body.name || "").trim().slice(0, 100);
+      const intentional = isIntentionalColor(asColor(existing));
+      if (Hex !== existing.fields.Hex || (intentional && Name !== (existing.fields.Name || ""))) {
         const usage = await countReferences(existing.id);
-        if (usage && process.env.WARDROBE_LINKED_COLORS !== "true") {
-          return json({ error: "Changing shades used by linked items is not available yet.", usage }, 409);
+        if (usage && !(intentional ? customColorLinkingEnabled() : process.env.WARDROBE_LINKED_COLORS === "true")) {
+          return json({ error: "Changing this color while it is used by linked items is not available.", usage }, 409);
         }
-        if (usage && body.confirmedHex !== existing.fields.Hex) {
-          return json({ error: "Updating this color also updates linked items and outfits.", usage, currentHex: existing.fields.Hex }, 409);
+        const version = existing.fields.UpdatedAt || existing.fields.CreatedAt || "";
+        if (usage && (body.confirmedHex !== existing.fields.Hex ||
+          (intentional && (body.confirmedUsage !== usage || body.confirmedVersion !== version)))) {
+          return json({ error: "Updating this color also updates linked items and outfits.", usage, currentHex: existing.fields.Hex, currentVersion: version }, 409);
         }
       }
-      const fields = { Hex, Name: String(body.name || "").trim().slice(0, 100), UpdatedAt: new Date().toISOString() };
+      const fields = { Hex, Name, UpdatedAt: new Date().toISOString() };
       return json({ color: asColor(await request({ id: existing.id, method: "PATCH", body: { fields } })) });
     });
   } catch (error) {

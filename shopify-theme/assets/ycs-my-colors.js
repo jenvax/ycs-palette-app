@@ -1,5 +1,5 @@
-import { announceColorDeletion, colorTrashIcon, createColorDeletion, indexColorUsage, takeColorDeletion } from './ycs-color-deletion.js';
-import { colorUsageItems, colorViewerParams, combinedColorCollection, filterSavedColors, paletteLabels } from './ycs-color-collection.js';
+import { announceColorDeletion, colorTrashIcon, createColorDeletion, takeColorDeletion } from './ycs-color-deletion.js';
+import { colorUsageItems, colorViewerParams, combinedColorCollection, filterSavedColors, indexColorUsage, paletteLabels } from './ycs-color-identity.js';
 
 export async function personalColorsApi(params, data) {
     const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'personalColors', ...params }), data ? {
@@ -8,6 +8,10 @@ export async function personalColorsApi(params, data) {
     const result = await response.json();
     if (!response.ok) throw Object.assign(new Error(result.error || 'Could not load My Colors.'), { result });
     return result;
+}
+
+export function readColorEditRevision() {
+  try { return sessionStorage.getItem('ycs:color-edit-revision'); } catch { return null; }
 }
 
 export function createPersonalColorEditor(editor, bindColorPicker, onSave) {
@@ -45,13 +49,16 @@ export function createPersonalColorEditor(editor, bindColorPicker, onSave) {
       let result;
       try { result = await personalColorsApi({}, payload); }
       catch (error) {
-        const { usage, currentHex } = error.result || {};
+        const { usage, currentHex, currentVersion } = error.result || {};
         if (!usage || !currentHex) throw error;
         if (!window.confirm(`Update this color in ${usage} ${usage === 1 ? 'item' : 'items'} and any outfits containing them?${editing.paletteCode ? ' Your original Digital Color Palette will not change.' : ''}`)) {
           editorStatus.textContent = '';
           return;
         }
-        result = await personalColorsApi({}, { ...payload, confirmedHex: currentHex });
+        result = await personalColorsApi({}, { ...payload, confirmedHex: currentHex, confirmedUsage: usage, confirmedVersion: currentVersion });
+      }
+      if (editing) {
+        try { sessionStorage.setItem('ycs:color-edit-revision', crypto.randomUUID()); } catch { /* Optional cache invalidation. */ }
       }
       editor.close();
       onSave(result.color, { original });

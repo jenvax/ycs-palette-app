@@ -4,7 +4,7 @@ import { garmentPatterns, resolveGarmentStyle, resolvePatternScale } from "../..
 import { wardrobePrivateHeaders } from "./wardrobe-beta.server.js";
 import { createHash } from "node:crypto";
 import { outfitSignature, suggestOutfits } from "./outfit-generation.server.js";
-import { linkItemColors, readAccountColors, rememberItemColors, snapshotItemColors, withAccountColorWrite } from "./personal-colors.server.js";
+import { customColorLinkingEnabled, linkItemColors, readAccountColors, rememberItemColors, snapshotItemColors, withAccountColorWrite } from "./personal-colors.server.js";
 
 async function rememberSnapshots(owner, colors, enabled, requestedColors) {
   if (!enabled) return true;
@@ -638,7 +638,7 @@ async function prepareColorSlots(owner, colors, previous, validatePalette) {
     const current = await validatePalette(color);
     return { ...color, ...current, hexCode: current.hex, colorName: current.name };
   }));
-  return snapshotItemColors(owner, resolved, previous);
+  return snapshotItemColors(owner, resolved, previous, customColorLinkingEnabled());
 }
 
 export async function wardrobeResponse(request, ownerCustomerId, lockedBody, options = {}) {
@@ -653,7 +653,8 @@ export async function wardrobeResponse(request, ownerCustomerId, lockedBody, opt
     const typedColors = body.colorIdentityVersion === 2;
     const linkColors = !typedColors && process.env.WARDROBE_LINKED_COLORS === "true" &&
       Boolean(body.savePersonalColors || (Array.isArray(body.colors) && body.colors.some((color) => color?.personalColorId)));
-    if (!lockedBody && linkColors && ["createItem", "updateItem"].includes(actionName)) {
+    const hasPersonalSelection = Array.isArray(body.colors) && body.colors.some((color) => color?.personalColorId);
+    if (!lockedBody && (linkColors || (typedColors && hasPersonalSelection)) && ["createItem", "updateItem"].includes(actionName)) {
       return withAccountColorWrite(ownerCustomerId, () => wardrobeResponse(request, ownerCustomerId, body, options));
     }
     if (actionName === "generateOutfits") {

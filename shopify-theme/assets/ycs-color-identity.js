@@ -1,5 +1,24 @@
 export const paletteLabels = { CWL: 'Clear Warm Light', CWM: 'Clear Warm Medium', CWD: 'Clear Warm Deep', CCL: 'Clear Cool Light', CCM: 'Clear Cool Medium', CCD: 'Clear Cool Deep', SWL: 'Soft Warm Light', SWM: 'Soft Warm Medium', SWD: 'Soft Warm Deep', SCL: 'Soft Cool Light', SCM: 'Soft Cool Medium', SCD: 'Soft Cool Deep', LO: 'Light Olive', MO: 'Medium Olive', DO: 'Deep Olive', CWLG: 'Clear Warm Light for Gray Hair', CWMG: 'Clear Warm Medium for Gray Hair', CWDG: 'Clear Warm Deep for Gray Hair', SWLG: 'Soft Warm Light for Gray Hair', SWMG: 'Soft Warm Medium for Gray Hair', SWDG: 'Soft Warm Deep for Gray Hair' };
 
+export function indexColorUsage(data) {
+  const byId = new Map(), byPaletteId = new Map();
+  const paletteCodes = new Set();
+  const items = new Map([...(data.unassignedItems || []), ...(data.wardrobes || []).flatMap((entry) => entry.items)].map((item) => [item.id, item]));
+  const record = (map, key, item) => {
+    if (!key) return;
+    if (!map.has(key)) map.set(key, new Map());
+    map.get(key).set(item.id, item);
+  };
+  for (const item of items.values()) for (const color of item.colors || []) {
+    record(byId, color.personalColorId, item);
+    if (!color.personalColorId && color.paletteColorId && color.paletteCode && color.identityKind !== 'snapshot') {
+      record(byPaletteId, color.paletteColorId, item);
+      paletteCodes.add(color.paletteCode.toUpperCase());
+    }
+  }
+  return { byId, byPaletteId, paletteCodes };
+}
+
 export function isIntentionalColor(color) {
   return ['library', 'item', 'customizePalette'].includes(color.creationSource);
 }
