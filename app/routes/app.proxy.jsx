@@ -21,7 +21,8 @@ import {
 } from "../services/color-analyst-directory.server.js";
 import { authenticate } from "../shopify.server";
 import crypto from "node:crypto";
-import { wardrobeResponse } from "../services/wardrobes.server.js";
+import { readLegacyWardrobeColors, wardrobeResponse } from "../services/wardrobes.server.js";
+import { normalizePersonalHex, personalColorsResponse } from "../services/personal-colors.server.js";
 import { shopifyAdminGraphQL as queryShopifyAdmin } from "../services/shopify-admin.server.js";
 import { requireWardrobeBeta, wardrobePrivateHeaders } from "../services/wardrobe-beta.server.js";
 
@@ -467,11 +468,15 @@ async function requireSignedDirectoryCustomer(request, url) {
   return (await getSignedDirectoryActor(request, url)).id;
 }
 
-async function requireSignedWardrobeActor(url) {
+function requireSignedCustomerId(url) {
   const id = normalizeCustomerId(url.searchParams.get("logged_in_customer_id"));
   if (!id || !verifyAppProxySignature(url, process.env.SHOPIFY_API_SECRET)) {
-    throw Object.assign(new Error("Please sign in to use Wardrobe Builder."), { status: 401 });
+    throw Object.assign(new Error("Please sign in to My YCS."), { status: 401 });
   }
+  return id;
+}
+
+async function readCurrentCustomerTags(id) {
   const data = await queryShopifyAdmin({
     useStoredSession: false,
     query: `query WardrobeCustomerAccess($id: ID!) { customer(id: $id) { tags } }`,
@@ -479,7 +484,45 @@ async function requireSignedWardrobeActor(url) {
   }).catch((cause) => {
     throw Object.assign(new Error("Shopify customer tag lookup failed", { cause }), { status: 503 });
   });
-  return requireWardrobeBeta({ id, tags: data?.customer?.tags || [] });
+  return data?.customer?.tags || [];
+}
+
+async function requireSignedWardrobeActor(url) {
+  const id = requireSignedCustomerId(url);
+  return requireWardrobeBeta({ id, tags: await readCurrentCustomerTags(id) });
+}
+
+async function handlePersonalColors(request, url) {
+  try {
+    const owner = requireSignedCustomerId(url);
+    return personalColorsResponse(request, owner, {
+      legacyColors: () => readLegacyWardrobeColors(owner),
+      async paletteColor(body) {
+        const paletteCode = String(body.paletteCode || "").trim().toUpperCase();
+        const tags = await readCurrentCustomerTags(owner);
+        if (!PALETTE_TAGS.has(paletteCode) || !tags.some((tag) => tag.trim().toUpperCase() === paletteCode)) {
+          throw Object.assign(new Error("This palette is not available to your account."), { status: 403 });
+        }
+        const hex = normalizePersonalHex(body.hex);
+        if (!hex) throw Object.assign(new Error("Invalid palette color."), { status: 400 });
+        const records = await fetchAllAirtableRecords({
+          baseId: process.env.AIRTABLE_BASE_ID,
+          tableName: process.env.AIRTABLE_TABLE_NAME || "Colors",
+          token: process.env.AIRTABLE_TOKEN,
+          formula: `UPPER(SUBSTITUTE({Hex},"#",""))="${hex.slice(1)}"`
+        });
+        const record = records.find(({ id, fields }) =>
+          (!body.paletteColorId || body.paletteColorId === id) &&
+          (!body.name || body.name === normalizeField(fields.ColorName)) &&
+          String(fields.PaletteCodes_Final_Manual || "").split(",").some((code) => code.trim().toUpperCase() === paletteCode)
+        );
+        if (!record) throw Object.assign(new Error("Color not found in this palette."), { status: 404 });
+        return { hex, name: normalizeField(record.fields.ColorName), paletteCode, paletteColorId: record.id };
+      }
+    });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: error.status || 503, headers: wardrobePrivateHeaders });
+  }
 }
 
 async function handleWardrobes(request, url) {
@@ -1501,6 +1544,7 @@ function clientPaletteAccessHtml(access, token, branding = {}) {
 
 export async function loader({ request }) {
   const url = new URL(request.url);
+  if (url.searchParams.get("action") === "personalColors") return handlePersonalColors(request, url);
   if (url.searchParams.get("action") === "wardrobeGuide") return handleWardrobeGuide(request, url);
   if (url.searchParams.get("action") === "wardrobes") return handleWardrobes(request, url);
   const rawPaletteCode = String(url.searchParams.get("palette") || "").trim();
@@ -2339,6 +2383,7 @@ async function fetchMemberDrapingHistoryMap({ baseId, token }) {
 export async function action({ request }) {
   const url = new URL(request.url);
   const actionName = String(url.searchParams.get("action") || "").trim();
+  if (actionName === "personalColors") return handlePersonalColors(request, url);
   if (actionName === "wardrobeGuide") return handleWardrobeGuide(request, url);
   if (actionName === "wardrobes") return handleWardrobes(request, url);
 

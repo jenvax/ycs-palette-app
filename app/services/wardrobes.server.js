@@ -4,6 +4,18 @@ import { garmentPatterns, resolveGarmentStyle, resolvePatternScale } from "../..
 import { wardrobePrivateHeaders } from "./wardrobe-beta.server.js";
 import { createHash } from "node:crypto";
 import { outfitSignature, suggestOutfits } from "./outfit-generation.server.js";
+import { rememberItemColors } from "./personal-colors.server.js";
+
+async function saveItemColors(owner, colors, enabled) {
+  if (!enabled) return true;
+  try {
+    await rememberItemColors(owner, colors);
+    return true;
+  } catch (error) {
+    console.error("Could not remember item colors:", error.message);
+    return false;
+  }
+}
 
 const WARDROBE_TABLE = "WardrobeItems";
 const DISPLAY_ORDER_FIELD = "DisplayOrder";
@@ -388,6 +400,12 @@ async function listWardrobes(ownerCustomerId) {
   return wardrobesFromRecords(records);
 }
 
+export async function readLegacyWardrobeColors(ownerCustomerId) {
+  return (await getOwnerRecords(ownerCustomerId))
+    .filter(({ fields }) => fields?.RecordType === "item")
+    .flatMap(({ fields }) => parseAppearance(fields.ColorsJson).colors);
+}
+
 function wardrobesFromRecords(records) {
   const wardrobeRecords = records.filter((record) => record.fields?.RecordType === "wardrobe");
   const itemRecords = records.filter((record) => record.fields?.RecordType === "item");
@@ -691,7 +709,8 @@ export async function wardrobeResponse(request, ownerCustomerId) {
     }
 
     if (actionName === "createItem") {
-      const wardrobeId = cleanString(body.wardrobeId);
+      const wardrobeIds = [...new Set((Array.isArray(body.wardrobeIds) ? body.wardrobeIds : [body.wardrobeId]).map(cleanString).filter(Boolean))];
+      const wardrobeId = wardrobeIds[0] || "";
       const description = cleanString(body.description);
       const itemType = cleanString(body.itemType);
       const colors = cleanColors(body.colors);
@@ -700,35 +719,37 @@ export async function wardrobeResponse(request, ownerCustomerId) {
       if (!ITEM_TYPES.has(itemType)) return Response.json({ error: "Choose an item type" }, { status: 400, headers: responseHeaders });
       if (!colors.length) return Response.json({ error: "Select at least one color" }, { status: 400, headers: responseHeaders });
 
-      const wardrobe = wardrobeId ? await requireOwnedWardrobe(ownerCustomerId, wardrobeId) : null;
+      const [wardrobe] = await Promise.all(wardrobeIds.map((id) => requireOwnedWardrobe(ownerCustomerId, id)));
       const now = new Date().toISOString();
-      const itemId = makeId("witem");
+      const requestId = /^[a-z0-9-]{16,80}$/i.test(body.clientRequestId || "") ? body.clientRequestId : "";
+      const itemId = requestId ? "witem_" + createHash("sha256").update(ownerCustomerId + ":" + requestId).digest("hex").slice(0, 32) : makeId("witem");
       const wardrobeName = String(wardrobe?.fields?.WardrobeName || "");
       await ensureWardrobeDisplayOrderField();
-      const itemRecord = await airtableRequest({
-        method: "POST",
-        fields: {
-          RecordType: "item",
-          OwnerCustomerId: ownerCustomerId,
-          WardrobeId: wardrobeId,
-          WardrobeName: wardrobeName,
-          ItemId: itemId,
-          Description: description,
-          ItemType: itemType,
-          ColorsJson: serializeAppearance(body, itemType, colors),
-          [DISPLAY_ORDER_FIELD]: Date.now(),
-          CreatedAt: now,
-          UpdatedAt: now
-        }
-      });
-      if (wardrobe) await airtableRequest({
+      const fields = {
+        RecordType: "item",
+        OwnerCustomerId: ownerCustomerId,
+        WardrobeId: wardrobeId,
+        WardrobeName: wardrobeName,
+        ItemId: itemId,
+        Description: description,
+        ItemType: itemType,
+        ColorsJson: serializeAppearance(body, itemType, colors, { wardrobeIds }),
+        [DISPLAY_ORDER_FIELD]: Date.now(),
+        CreatedAt: now,
+        UpdatedAt: now
+      };
+      const itemRecord = requestId
+        ? (await airtableRequest({ method: "PATCH", records: [{ fields }], performUpsert: { fieldsToMergeOn: ["OwnerCustomerId", "ItemId"] } })).records[0]
+        : await airtableRequest({ method: "POST", fields });
+      const colorsRemembered = await saveItemColors(ownerCustomerId, colors, body.savePersonalColors === true);
+      if (wardrobe && !body.savePersonalColors) await airtableRequest({
         method: "PATCH",
         recordId: wardrobe.id,
         fields: { UpdatedAt: now }
       });
 
       return Response.json(
-        { item: itemFromRecord(itemRecord), wardrobe: wardrobe ? await readWardrobe(ownerCustomerId, wardrobeId) : null },
+        { item: itemFromRecord(itemRecord), colorsRemembered, wardrobe: wardrobe && !body.savePersonalColors ? await readWardrobe(ownerCustomerId, wardrobeId) : null },
         { headers: responseHeaders }
       );
     }
@@ -777,7 +798,8 @@ export async function wardrobeResponse(request, ownerCustomerId) {
         }
       });
 
-      return Response.json({ item: itemFromRecord(saved), wardrobe: wardrobeId ? await readWardrobe(ownerCustomerId, wardrobeId) : null }, { headers: responseHeaders });
+      const colorsRemembered = await saveItemColors(ownerCustomerId, colors, body.savePersonalColors === true);
+      return Response.json({ item: itemFromRecord(saved), colorsRemembered, wardrobe: wardrobeId && !body.savePersonalColors ? await readWardrobe(ownerCustomerId, wardrobeId) : null }, { headers: responseHeaders });
     }
 
     if (actionName === "reorderItems") {

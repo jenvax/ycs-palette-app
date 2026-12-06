@@ -118,6 +118,10 @@
       </div>
 
       <div class="ycs-color-dock__actions">
+        {% if customer %}
+          <button type="button" class="ycs-color-combos-btn" id="ycs-save-personal-color">Save to My Colors</button>
+          <span id="ycs-personal-color-status" role="status"></span>
+        {% endif %}
         {% capture wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
         <button type="button" class="ycs-color-combos-btn" id="ycs-open-wardrobe">
           Add a Wardrobe Item
@@ -407,6 +411,52 @@ const hasPaidDrapingAccess =
       upsellModal.classList.remove('is-open');
       upsellModal.setAttribute('aria-hidden', 'true');
     }
+
+    const personalColorButton = document.getElementById('ycs-save-personal-color');
+    const personalColorStatus = document.getElementById('ycs-personal-color-status');
+    let personalColorRequest = 0;
+    async function updatePersonalColorButton(hex) {
+      if (!personalColorButton) return;
+      const request = ++personalColorRequest;
+      personalColorButton.hidden = !paletteCode || !hex;
+      personalColorButton.disabled = false;
+      personalColorButton.textContent = 'Save to My Colors';
+      personalColorStatus.textContent = '';
+      if (personalColorButton.hidden) return;
+      try {
+        const response = await fetch('/apps/palette-data?action=personalColors&hex=' + encodeURIComponent(hex));
+        const result = await response.json();
+        if (request === personalColorRequest && response.ok && result.color) {
+          personalColorButton.disabled = true;
+          personalColorButton.textContent = 'Saved to My Colors';
+        }
+      } catch { /* Saving remains available if the status check fails. */ }
+    }
+
+    personalColorButton?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      const request = ++personalColorRequest;
+      const status = personalColorStatus;
+      const color = colors[currentIndex] || {};
+      button.disabled = true;
+      status.textContent = 'Saving color...';
+      try {
+        const response = await fetch('/apps/palette-data?action=personalColors', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ operation: 'palette', paletteCode,
+            name: color.name || urlName, hex: normalizeHex(color.hex || '#' + urlHex),
+            paletteColorId: color.colorId || '' })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not save color.');
+        if (request === personalColorRequest) {
+          button.textContent = 'Saved to My Colors';
+          status.textContent = 'Saved to My Colors.';
+        }
+      } catch (error) {
+        if (request === personalColorRequest) { status.textContent = error.message; button.disabled = false; }
+      }
+    });
 
     function openWardrobeItem() {
       const unlock = document.getElementById('ycs-wardrobe-unlock');
@@ -890,6 +940,7 @@ if (favoriteBtn) {
       }
 
       updateFavoriteButtonForCurrentColor();
+      updatePersonalColorButton(hex);
     }
 
     function showNextColor() {
@@ -1077,9 +1128,10 @@ if (favoriteBtn) {
     }
 
     openWardrobeBtn?.addEventListener('click', openWardrobeItem);
-    document.addEventListener('ycs:wardrobe-item-added', function () {
+    document.addEventListener('ycs:wardrobe-item-added', function ({ detail }) {
       const feedback = document.getElementById('ycs-wardrobe-feedback');
-      if (feedback) feedback.textContent = 'Item added.';
+      if (feedback) feedback.textContent = detail?.colorsRemembered === false ? 'Item added, but My Colors could not be updated.' : 'Item added.';
+      updatePersonalColorButton(normalizeHex(colors[currentIndex]?.hex || '#' + urlHex));
     });
 
     if (shuffleBtn) {

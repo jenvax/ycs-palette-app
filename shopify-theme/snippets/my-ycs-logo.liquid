@@ -12,7 +12,7 @@
   {% assign ycs_menu_section = 'tools' %}
 {% elsif ycs_menu_path == '/pages/my-palettes' %}
   {% assign ycs_menu_section = 'owned-palettes' %}
-{% elsif ycs_menu_path contains 'palette' or ycs_menu_path contains '/member-color' %}
+{% elsif ycs_menu_path contains 'palette' or ycs_menu_path contains '/member-color' or ycs_menu_path == '/pages/my-colors' %}
   {% assign ycs_menu_section = 'create' %}
 {% elsif ycs_menu_path contains '/directory' %}
   {% assign ycs_menu_section = 'directory' %}
@@ -30,7 +30,7 @@
   {% assign ycs_submenu_section = 'my-photos' %}
 {% elsif ycs_menu_path contains '/draping-studio' %}
   {% assign ycs_submenu_section = 'draping-studio' %}
-{% elsif ycs_menu_path contains 'palette' or ycs_menu_path contains '/member-color' %}
+{% elsif ycs_menu_path contains 'palette' or ycs_menu_path contains '/member-color' or ycs_menu_path == '/pages/my-colors' %}
   {% assign ycs_submenu_section = 'palettes' %}
 {% elsif ycs_menu_path == '/pages/tools' %}
   {% assign ycs_submenu_section = 'tools' %}
@@ -110,6 +110,7 @@
         <span class="my-ycs-submenu__label">Palettes</span>
         <a href="/pages/ycs-color-palettes"{% if ycs_menu_path == '/pages/ycs-color-palettes' %} class="is-active" aria-current="page"{% endif %}>YCS Color Palettes</a>
         <a href="/pages/my-custom-palettes"{% if ycs_menu_path == '/pages/my-custom-palettes' %} class="is-active" aria-current="page"{% endif %}>My Custom Palettes</a>
+        {% if customer %}<a href="/pages/my-colors"{% if ycs_menu_path == '/pages/my-colors' %} class="is-active" aria-current="page"{% endif %}>My Colors</a>{% endif %}
       {% else %}
         <span class="my-ycs-submenu__label">Tools</span>
         <a href="/pages/tools-clients"{% if ycs_submenu_section == 'clients' %} class="is-active" aria-current="page"{% endif %}>My Clients</a>
