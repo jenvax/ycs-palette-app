@@ -805,14 +805,29 @@
   #ycs-wardrobes .ycs-onboarding-welcome .ycs-onboarding-reassurance { margin: 8px 0 0; color: #505868; font-size: 13px; }
   #ycs-wardrobes .ycs-onboarding-visual { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
   #ycs-wardrobes .ycs-onboarding-visual > * { flex: 1 1 0; min-width: 0; max-width: 145px; height: 100px; }
-  #ycs-wardrobes .ycs-onboarding-welcome .ycs-onboarding-visual > * { height: 160px; }
+  #ycs-wardrobes .ycs-onboarding-welcome h2 { font-size: 32px; line-height: 1.15; margin: 0 0 10px; }
+  #ycs-wardrobes .ycs-onboarding-outfits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+  #ycs-wardrobes .ycs-onboarding-hero-art { width: 100%; max-width: 420px; justify-self: center; }
+  #ycs-wardrobes .ycs-onboarding-hero-art .ycs-outfit-composition { --board-limit: 174px; height: 174px; }
   #ycs-wardrobes .ycs-onboarding-steps, #ycs-wardrobes .ycs-onboarding-dashboard-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); padding: 0; margin: 0; }
-  #ycs-wardrobes .ycs-onboarding-steps { list-style: none; }
-  #ycs-wardrobes .ycs-onboarding-steps li { border-top: 1px solid #e7e3f0; padding-top: 8px; }
-  #ycs-wardrobes .ycs-onboarding-steps h3 { font-size: 16px; margin: 4px 0; color: #12253f; }
+  #ycs-wardrobes .ycs-onboarding-steps { list-style: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #ycs-wardrobes .ycs-onboarding-step-art { display: grid; place-items: center; height: 150px; padding: 10px; border-radius: 8px; background: #f6f5f2; }
+  #ycs-wardrobes .ycs-onboarding-step-art .ycs-outfit-composition { --board-limit: 130px; height: 130px; }
+  #ycs-wardrobes .ycs-onboarding-step-art .ycs-onboarding-outfits { width: 100%; max-width: 280px; }
+  #ycs-wardrobes .ycs-onboarding-customize { display: grid; grid-template-columns: minmax(0, 105px) auto; align-items: center; gap: 12px; }
+  #ycs-wardrobes .ycs-onboarding-customize > svg { width: 100%; height: 104px; }
+  #ycs-wardrobes .ycs-onboarding-swatches { display: grid; grid-template-columns: repeat(2, 18px); gap: 6px; }
+  #ycs-wardrobes .ycs-onboarding-swatches span { width: 18px; height: 18px; border: 1px solid #12253f26; border-radius: 50%; }
+  #ycs-wardrobes .ycs-onboarding-piece-grid { display: grid; grid-template-columns: repeat(2, 52px); grid-auto-rows: 52px; gap: 6px; }
+  #ycs-wardrobes .ycs-onboarding-piece-grid > span { display: grid; place-items: center; border: 1px solid #e7e3f0; border-radius: 6px; background: #fff; }
+  #ycs-wardrobes .ycs-onboarding-piece-grid svg { width: 100%; height: 45px; }
+  #ycs-wardrobes .ycs-onboarding-step-label { display: block; margin-top: 8px; color: var(--my-ycs-violet, #5c31bd); font-size: 11px; font-weight: 700; }
+  #ycs-wardrobes .ycs-onboarding-steps h3 { font-size: 16px; font-weight: 600; margin: 3px 0; color: #12253f; }
   #ycs-wardrobes .ycs-onboarding-steps p, #ycs-wardrobes .ycs-onboarding-guide p { margin: 0; color: #505868; }
   #ycs-wardrobes .ycs-onboarding-guide, #ycs-wardrobes .ycs-onboarding-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
   #ycs-wardrobes .ycs-onboarding-guide { border-top: 1px solid #e7e3f0; padding-block: 12px; justify-content: space-between; }
+  #ycs-wardrobes .ycs-onboarding-guide a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--my-ycs-violet, #5c31bd); font-weight: 600; }
+  #ycs-wardrobes .ycs-onboarding-guide svg { flex: none; }
   #ycs-wardrobes .ycs-onboarding-progress { background: #f4effa; padding: 14px; border-radius: 8px; color: #12253f; }
   #ycs-wardrobes .ycs-onboarding-progress h2 { font-size: 20px; margin: 0 0 6px; }
   #ycs-wardrobes .ycs-onboarding-progress ol { display: flex; flex-wrap: wrap; gap: 8px 26px; }
@@ -822,7 +837,11 @@
   #ycs-wardrobes .ycs-onboarding-option { border: 1px solid #e7e3f0; border-radius: 8px; gap: 3px; }
   #ycs-wardrobes .ycs-onboarding-option span { color: #505868; }
   #ycs-wardrobes .ycs-onboarding-option:hover, #ycs-wardrobes .ycs-onboarding-item:hover { background: #f0ebff; }
-  @media (max-width: 560px) { #ycs-wardrobes .ycs-guide-feature.ycs-onboarding-welcome { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+  @media (max-width: 620px) {
+    #ycs-wardrobes .ycs-guide-feature.ycs-onboarding-welcome, #ycs-wardrobes .ycs-onboarding-steps { grid-template-columns: minmax(0, 1fr); }
+    #ycs-wardrobes .ycs-onboarding-welcome h2 { font-size: 26px; }
+    #ycs-wardrobes .ycs-onboarding-hero-art .ycs-outfit-composition { --board-limit: 132px; height: 132px; }
+  }
   #ycs-wardrobes .ycs-overview-section h2 { margin: 0 0 10px; color: #12253f; font-size: 18px; }
   #ycs-wardrobes .ycs-overview-section__head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   #ycs-wardrobes .ycs-recent-outfits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -1604,31 +1623,33 @@
       const overview = wardrobeOverviewState(items.size, wardrobes, outfits);
       const guideResource = `<section class="ycs-overview-section ycs-onboarding-guide">
         <div><h2>Want a little guidance?</h2><p>Learn how to combine your colors and build a versatile wardrobe.</p></div>
-        <a href="${collectionLink('guide')}" data-wardrobe-collection>Explore the Wardrobe Guide &rarr;</a>
+        <a href="${collectionLink('guide')}" data-wardrobe-collection><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C9 3 5 3 3 4v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-1-9 2Zm0 0v15"/></svg>Explore the Wardrobe Guide &rarr;</a>
       </section>`;
       if (overview.state === 'new') {
         const piece = (itemType, garmentStyle, hex) => ({ itemType, garmentStyle, colors: [{ hex, name: hex }] });
         const sweater = piece('top', 'sweater', '#1C696B');
         const pants = piece('bottom', 'pants', '#394D68');
         const bag = piece('bag', 'handbag', '#AB6339');
-        const dress = piece('dress_jumpsuit', 'dress', '#8F475C');
+        const shirt = piece('top', 'linen-button-shirt', '#E9D7BC');
         const shoes = piece('shoe', 'ankle-boots', '#684B42');
-        const outfitsPreview = () => [ [sweater, pants, bag, shoes], [dress, bag, shoes] ]
+        const outfitsPreview = () => [ [sweater, pants, shoes], [shirt, pants, bag, shoes] ]
           .map((pieces) => renderOutfitComposition(pieces, renderGarment, true)).join('');
         const steps = [
-          ['Add your clothes', 'Choose clothing illustrations and customize them with the colors of your own pieces.', () => [sweater, pants, shoes].map((entry) => renderGarment(entry, { fitted: true })).join('')],
-          ['Build a wardrobe', 'Group your pieces into everyday, seasonal or travel wardrobes.', () => [sweater, pants, dress, bag].map((entry) => renderGarment(entry, { fitted: true })).join('')],
-          ['Discover outfits', 'Create your own combinations or let the Wardrobe Builder discover new ones for you.', outfitsPreview]
+          ['Add your clothes', 'Choose clothing illustrations and customize them with the colors of your own pieces.', () =>
+            `<div class="ycs-onboarding-customize">${renderGarment(sweater, { fitted: true })}<div class="ycs-onboarding-swatches">${['#1C696B', '#E9D7BC', '#8F475C', '#394D68'].map((hex) => `<span style="background:${hex}"></span>`).join('')}</div></div>`],
+          ['Build a wardrobe', 'Group your pieces into everyday, seasonal or travel wardrobes.', () =>
+            `<div class="ycs-onboarding-piece-grid">${[shirt, pants, bag, shoes].map((entry) => `<span>${renderGarment(entry, { fitted: true })}</span>`).join('')}</div>`],
+          ['Discover outfits', 'Create your own combinations or let the Wardrobe Builder discover new ones for you.', () => `<div class="ycs-onboarding-outfits">${outfitsPreview()}</div>`]
         ];
         return `<section class="ycs-guide-feature ycs-onboarding-welcome">
-          <div><span class="ycs-guide-eyebrow">Welcome to your wardrobe</span><h2>More outfits. Less guesswork.</h2>
+          <div><h2>More outfits. Less guesswork.</h2>
           <p>Discover how beautifully your clothes can work together. Create color-coordinated outfits, plan travel capsules and make the most of the pieces you already own.</p>
           <button type="button" class="ycs-wardrobes__button" data-onboarding-start>Get Started</button>
           <p class="ycs-onboarding-reassurance">Start with just a few favorite pieces.</p></div>
-          <div class="ycs-onboarding-visual" aria-hidden="true">${outfitsPreview()}</div>
+          <div class="ycs-onboarding-outfits ycs-onboarding-hero-art" aria-hidden="true">${outfitsPreview()}</div>
         </section>
-        <section class="ycs-overview-section"><h2>How it works</h2><ol class="ycs-onboarding-steps">${steps.map(([title, copy, art]) =>
-          `<li><div class="ycs-onboarding-visual" aria-hidden="true">${art()}</div><h3>${title}</h3><p>${copy}</p></li>`).join('')}</ol></section>${guideResource}`;
+        <section class="ycs-overview-section"><h2>How it works</h2><ol class="ycs-onboarding-steps">${steps.map(([title, copy, art], index) =>
+          `<li><div class="ycs-onboarding-step-art" aria-hidden="true">${art()}</div><span class="ycs-onboarding-step-label">STEP ${index + 1}</span><h3>${title}</h3><p>${copy}</p></li>`).join('')}</ol></section>${guideResource}`;
       }
 
       const target = overview.target;
