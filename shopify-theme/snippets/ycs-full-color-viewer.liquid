@@ -7,62 +7,6 @@
 {% if palette_access_string contains ',YCS_ADMIN,' %}
   {% assign is_color_viewer_admin = true %}
 {% endif %}
-{% assign is_trade_july_cohort = false %}
-{% assign trade_july_cohort_expires_at = '2026-08-25 00:00:00 -0400' | date: '%s' %}
-{% assign trade_sept_cohort_expires_at = '2026-10-20 00:00:00 -0400' | date: '%s' %}
-{% assign current_timestamp = 'now' | date: '%s' %}
-{% if palette_access_string contains ',TRADEJULYCOHORT,' and current_timestamp < trade_july_cohort_expires_at %}
-  {% assign is_trade_july_cohort = true %}
-{% endif %}
-{% assign is_trade_sept_cohort = false %}
-{% if palette_access_string contains ',TRADESEPTCOHORT,' and current_timestamp < trade_sept_cohort_expires_at %}
-  {% assign is_trade_sept_cohort = true %}
-{% endif %}
-
-{% assign is_guided_tool = false %}
-{% assign is_guided_training = false %}
-{% if customer and palette_access_string contains ',GUIDED,' %}
-  {% for ycs_customer_tag in customer.tags %}
-    {% assign ycs_guided_tag = ycs_customer_tag | upcase | strip %}
-    {% if ycs_guided_tag contains 'GUIDED_TOOL_EXPIRES_' %}
-      {% assign ycs_guided_tool_raw = ycs_guided_tag | remove: 'GUIDED_TOOL_EXPIRES_' %}
-      {% if ycs_guided_tool_raw.size == 8 %}
-        {% assign ycs_guided_tool_year = ycs_guided_tool_raw | slice: 0, 4 %}
-        {% assign ycs_guided_tool_month = ycs_guided_tool_raw | slice: 4, 2 %}
-        {% assign ycs_guided_tool_day = ycs_guided_tool_raw | slice: 6, 2 %}
-        {% assign ycs_guided_tool_expires_at = ycs_guided_tool_year | append: '-' | append: ycs_guided_tool_month | append: '-' | append: ycs_guided_tool_day | append: ' 23:59:59 -0400' | date: '%s' %}
-        {% if current_timestamp <= ycs_guided_tool_expires_at %}
-          {% assign is_guided_tool = true %}
-        {% endif %}
-      {% endif %}
-    {% endif %}
-    {% if ycs_guided_tag contains 'GUIDED_TRAINING_EXPIRES_' %}
-      {% assign ycs_guided_training_raw = ycs_guided_tag | remove: 'GUIDED_TRAINING_EXPIRES_' %}
-      {% if ycs_guided_training_raw.size == 8 %}
-        {% assign ycs_guided_training_year = ycs_guided_training_raw | slice: 0, 4 %}
-        {% assign ycs_guided_training_month = ycs_guided_training_raw | slice: 4, 2 %}
-        {% assign ycs_guided_training_day = ycs_guided_training_raw | slice: 6, 2 %}
-        {% assign ycs_guided_training_expires_at = ycs_guided_training_year | append: '-' | append: ycs_guided_training_month | append: '-' | append: ycs_guided_training_day | append: ' 23:59:59 -0400' | date: '%s' %}
-        {% if current_timestamp <= ycs_guided_training_expires_at %}
-          {% assign is_guided_training = true %}
-        {% endif %}
-      {% endif %}
-    {% endif %}
-  {% endfor %}
-{% endif %}
-{% assign has_color_analysis_tools_access = false %}
-{% if palette_access_string contains ',YCS_ADMIN,' or palette_access_string contains ',TRADE,' or palette_access_string contains ',CATOOL,' or palette_access_string contains ',YCSPRO,' or palette_access_string contains ',DIYCATOOL,' or palette_access_string contains ',FREEDIYCATOOL,' %}
-  {% assign has_color_analysis_tools_access = true %}
-{% endif %}
-{% if is_trade_july_cohort %}
-  {% assign has_color_analysis_tools_access = true %}
-{% endif %}
-{% if is_trade_sept_cohort %}
-  {% assign has_color_analysis_tools_access = true %}
-{% endif %}
-{% if is_guided_tool or member_context %}
-  {% assign has_color_analysis_tools_access = true %}
-{% endif %}
 <!-- LIVE COLOR VIEWER -->
 <div
   class="ycs-color-page"
@@ -74,21 +18,6 @@
   data-is-style-masters="{% if palette_access_string contains ',VIP,' %}true{% else %}false{% endif %}"
   data-app-base-url="https://ycs-palette-app.vercel.app"
 >
-  <nav class="ycs-color-page__nav" aria-label="Palette navigation">
-    <a href="/pages/my-colors" data-viewer-back hidden>&larr; My Colors</a>
-    {% if member_context %}
-      <a href="/pages/my-ycs">My YCS</a>
-      <a href="/pages/ycs-color-palettes">YCS Color Palettes</a>
-    {% elsif has_color_analysis_tools_access %}
-      <a href="{{ routes.account_url }}">My Account</a>
-      <a href="/pages/my-palettes?view=catools">Tools</a>
-    {% else %}
-      <a href="/pages/my-palettes">My Color Palettes</a>
-    {% endif %}
-    {% if is_color_viewer_admin %}
-      <a href="/pages/my-wardrobes">My Wardrobes</a>
-    {% endif %}
-  </nav>
 
   <button type="button" class="ycs-color-close" id="ycs-color-close" aria-label="Close">✕</button>
 
@@ -121,11 +50,12 @@
         </div>
       </div>
 
+      <small id="ycs-color-source"></small>
       <div class="ycs-color-dock__actions">
         {% capture wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
-        <button type="button" class="ycs-color-combos-btn" id="ycs-open-wardrobe">
-          Add a Wardrobe Item
-        </button>
+        {% if wardrobe_access == 'true' %}
+          <button type="button" class="ycs-color-combos-btn" id="ycs-open-wardrobe">Create an Item in This Color</button>
+        {% endif %}
           <button type="button" class="ycs-color-combos-btn" id="ycs-open-combos" style="display:none;">
             See Color Combos
           </button>
@@ -136,7 +66,7 @@
         <details data-viewer-items hidden>
           <summary>My Items in This Color</summary>
           <div data-viewer-item-grid></div>
-          <a hidden>View all items in this color</a>
+          <a hidden target="_top">View all items in this color</a>
         </details>
         <p data-viewer-context-status role="status"></p>
       </div>
@@ -157,8 +87,6 @@
   {% if wardrobe_access == 'true' %}
     {% render 'ycs-wardrobe-workspace', item_modal_only: true %}
     <span class="visually-hidden" id="ycs-wardrobe-feedback" role="status"></span>
-  {% else %}
-    {% render 'ycs-wardrobe-unlock-dialog' %}
   {% endif %}
 
   <section class="ycs-combo-drawer" id="ycs-combo-drawer" aria-hidden="true">
@@ -343,6 +271,8 @@
   .ycs-color-page[data-viewer-context] .ycs-color-dock__inner { flex-wrap: wrap; gap: 8px 16px; }
   .ycs-color-context-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   [data-viewer-context] summary { cursor: pointer; padding: 6px 0; }
+  #ycs-color-source { display: block; margin-block: 4px; color: #4b4350; }
+  [data-viewer-context-status][data-success] { position: fixed; inset: auto 0 calc(100% + 8px); width: fit-content; max-width: 100%; margin: auto; padding: 8px 12px; background: #fff; color: #214938; border-radius: 8px; box-shadow: 0 4px 16px #0002; }
   [data-viewer-context-status]:empty { display: none; }
   [data-viewer-item-grid] { display: flex; gap: 6px; flex-wrap: wrap; }
   [data-viewer-item-grid] button { display: grid; width: min(110px, 45%); white-space: normal; overflow-wrap: anywhere; }
@@ -395,24 +325,12 @@ const hasPaidDrapingAccess =
     const params = new URLSearchParams(window.location.search);
     const urlHex = (params.get('hex') || 'FFFFFF').replace('#', '').trim().toUpperCase();
     const urlName = params.get('name') || 'Color';
-    const personalId = params.get('personal');
+    let personalId = params.get('personal');
     const paletteCode = personalId ? '' : (params.get('palette') || '').toUpperCase().trim();
     const fromColors = params.get('from') === 'my-colors';
-    const originValue = params.get('origin') || '';
-    const origin = /^\/pages\/(?:member-)?color\?/.test(originValue) ? originValue : '';
     const viewerPath = {{ request.path | json }};
     page.dataset.viewerWardrobe = {{ wardrobe_access | strip | json }};
-    if (fromColors || personalId) {
-      closeBtn.setAttribute('aria-label', 'Back to My Colors');
-      const back = page.querySelector('[data-viewer-back]');
-      for (const link of back.parentElement.querySelectorAll('a')) link.hidden = link !== back;
-      if (origin) {
-        back.href = origin;
-        back.textContent = '← Back to Palette';
-        closeBtn.setAttribute('aria-label', 'Back to Palette');
-      }
-      if (/^[a-f0-9]{6}$/i.test(urlHex)) page.style.backgroundColor = '#' + urlHex;
-    }
+    page.dataset.personalView = String(Boolean(personalId));
 
     const openPhotoStudioBtn = document.getElementById('ycs-open-photo-studio');
     const drapingIntroduction = document.getElementById('ycs-draping-introduction');
@@ -457,16 +375,11 @@ const hasPaidDrapingAccess =
     }
 
     function openWardrobeItem() {
-      const unlock = document.getElementById('ycs-wardrobe-unlock');
-      if (unlock) {
-        unlock.showModal();
-        return;
-      }
       const color = colors[currentIndex] || {};
       document.dispatchEvent(new CustomEvent('ycs:open-wardrobe-item', { detail: {
         name: color.name || urlName,
         hex: normalizeHex(color.hex || `#${urlHex}`),
-        paletteCode,
+        paletteCode: personalId ? '' : paletteCode,
         personalColorId: personalId || '',
         paletteColorId: color.colorId || color.id || ''
       } }));
@@ -864,7 +777,7 @@ if (favoriteBtn) {
 
       const selectedColor = colors[currentIndex];
 
-      if (!selectedColor || !paletteCode) {
+      if (!selectedColor || !paletteCode || personalId) {
         openCombosBtn.style.display = 'none';
         combosGrid.innerHTML = '';
         return;
@@ -885,7 +798,7 @@ if (favoriteBtn) {
 
       openCombosBtn.style.display = '';
     }
-    function applyColor(pushUrl) {
+    function applyColor() {
   const color = colors[currentIndex];
   if (!color) return;
 
@@ -897,20 +810,8 @@ if (favoriteBtn) {
       comboVariantIndex = 0;
       renderColorCombos();
 
-      sessionStorage.setItem('ycsPaletteIndex', String(currentIndex));
-
-      let nextUrl = paletteCode
-        ? `${viewerPath}?hex=${encodeURIComponent(hex.replace('#', ''))}&name=${encodeURIComponent(name)}&palette=${encodeURIComponent(paletteCode)}`
-        : `${viewerPath}?hex=${encodeURIComponent(hex.replace('#', ''))}&name=${encodeURIComponent(name)}`;
-      if (fromColors) nextUrl += '&from=my-colors';
-      if (personalId) nextUrl += '&personal=' + encodeURIComponent(personalId);
-      if (origin) nextUrl += '&origin=' + encodeURIComponent(origin);
-
-      if (pushUrl) {
-        window.history.pushState({ index: currentIndex }, '', nextUrl);
-      } else {
-        window.history.replaceState({ index: currentIndex }, '', nextUrl);
-      }
+      const source = personalId ? 'My Saved Colors' : paletteCode;
+      document.getElementById('ycs-color-source').textContent = [hex.toUpperCase(), source].filter(Boolean).join(' · ');
 
       if (colors.length <= 1) {
         prevBtn.style.display = 'none';
@@ -1008,6 +909,9 @@ if (favoriteBtn) {
         }
 
         updateFavoriteButtonForCurrentColor();
+        if (window.parent !== window) window.parent.postMessage({
+          type: 'ycs:favorite-changed', hex, isFavorite: result.isFavorite
+        }, location.origin);
       } catch (error) {
         console.error('toggleFavorite failed:', error);
 
@@ -1145,28 +1049,19 @@ if (favoriteBtn) {
           applyColor(true);
           closeDrawer();
         } else {
-          const nextUrl = paletteCode
-            ? `${viewerPath}?hex=${encodeURIComponent(hex)}&name=${encodeURIComponent(name)}&palette=${encodeURIComponent(paletteCode)}`
-            : `${viewerPath}?hex=${encodeURIComponent(hex)}&name=${encodeURIComponent(name)}`;
-
-          window.location.href = nextUrl;
+          colors.push({ hex: '#' + hex, name });
+          currentIndex = colors.length - 1;
+          applyColor();
+          closeDrawer();
         }
       }
     });
 
     closeBtn.addEventListener('click', function () {
-      if (fromColors || personalId) {
-        window.location.assign(origin || '/pages/my-colors');
-        return;
-      }
-      const returnUrl = sessionStorage.getItem('ycsPaletteReturnUrl');
-
-      if (document.referrer && document.referrer.includes(viewerPath)) {
-        window.history.back();
-      } else if (returnUrl) {
-        window.location.href = returnUrl;
+      if (window.parent !== window) {
+        window.parent.postMessage('ycs:close-color-viewer', location.origin);
       } else {
-        window.location.href = {{ member_context | default: false | json }} ? '/pages/ycs-color-palettes' : '/pages/my-palettes';
+        page.hidden = true;
       }
     });
     openPhotoStudioBtn.addEventListener('click', () => {
@@ -1177,11 +1072,16 @@ if (favoriteBtn) {
         drapingIntroduction.showModal();
         return;
       }
+      const hex = normalizeHex(color?.hex || '#' + urlHex);
+      const selection = new URLSearchParams({ hex, name });
+      if (personalId) selection.set('personal', personalId);
+      else if (paletteCode) selection.set('palette', paletteCode);
+      if (fromColors) selection.set('from', 'my-colors');
       const query = new URLSearchParams({
-        mode: 'personal', hex: normalizeHex(color?.hex || '#' + urlHex),
-        colorName: name, returnUrl: location.pathname + location.search, viewerColor: '1'
+        mode: 'personal', hex, colorName: name,
+        returnUrl: viewerPath + '?' + selection, viewerColor: '1'
       });
-      if (paletteCode) query.set('palette', paletteCode);
+      if (paletteCode && !personalId) query.set('palette', paletteCode);
       location.assign('/pages/my-photos?' + query);
     });
     page.addEventListener('touchstart', function (e) {
@@ -1219,42 +1119,21 @@ if (favoriteBtn) {
       }
     });
 
-    window.addEventListener('popstate', function () {
-      const popParams = new URLSearchParams(window.location.search);
-      const popHex = (popParams.get('hex') || '').replace('#', '').trim().toUpperCase();
-      const popName = popParams.get('name') || '';
-
-      const foundIndex = colors.findIndex(color => {
-        const colorHex = String(color.hex || '').replace('#', '').trim().toUpperCase();
-        const colorName = String(color.name || '');
-        return colorHex === popHex && colorName === popName;
-      });
-
-      if (foundIndex >= 0) {
-        currentIndex = foundIndex;
-        applyColor(false);
-      }
+    document.addEventListener('ycs:viewer-personal-color', ({ detail }) => {
+      personalId = detail.id;
+      page.dataset.personalView = 'true';
+      colors = [detail];
+      currentIndex = 0;
+      if (favoriteBtn) favoriteBtn.style.display = 'none';
+      closeDrawer();
+      applyColor();
     });
 
     if (personalId) {
-      if (favoriteBtn) favoriteBtn.hidden = true;
-      if (openCombosBtn) openCombosBtn.style.display = 'none';
-      if (openWardrobeBtn) openWardrobeBtn.hidden = true;
+      if (favoriteBtn) favoriteBtn.style.display = 'none';
       prevBtn.style.display = nextBtn.style.display = 'none';
-      document.addEventListener('ycs:viewer-personal-color', ({ detail }) => {
-        colors = [detail];
-        currentIndex = 0;
-        if (openWardrobeBtn && page.dataset.viewerWardrobe === 'true') {
-          openWardrobeBtn.hidden = false;
-          openWardrobeBtn.textContent = 'Create an Item in This Color';
-        }
-        applyColor(false);
-      });
+      if (/^[a-f0-9]{6}$/i.test(urlHex)) page.style.backgroundColor = '#' + urlHex;
       return;
-    }
-    if (fromColors && openWardrobeBtn) {
-      openWardrobeBtn.hidden = page.dataset.viewerWardrobe !== 'true';
-      openWardrobeBtn.textContent = 'Create an Item in This Color';
     }
     applyColor(false);
     await loadFavorites();

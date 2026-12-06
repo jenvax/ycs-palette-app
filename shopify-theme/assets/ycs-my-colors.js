@@ -1,3 +1,5 @@
+import { openColorOverlay } from './ycs-color-overlay.js';
+
 export async function personalColorsApi(params, data) {
     const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'personalColors', ...params }), data ? {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
@@ -80,16 +82,6 @@ export function startMyColors(bindColorPicker, managementEmptyState) {
   const palettes = [...new Set(root.dataset.paletteTags?.split(',') || [])].filter((code) => Object.hasOwn(paletteLabels, code));
   for (const code of palettes) search.elements.palette.add(new Option(paletteLabels[code], code));
   let source = palettes.length ? 'palette' : 'saved';
-  let restored;
-  try {
-    restored = JSON.parse(sessionStorage.getItem('ycs:colors-return') || 'null');
-    sessionStorage.removeItem('ycs:colors-return');
-  } catch { /* Optional browsing state. */ }
-  if (restored) {
-    source = restored.source === 'palette' ? 'palette' : 'saved';
-    if (palettes.includes(restored.palette)) search.elements.palette.value = restored.palette;
-    for (const field of ['q', 'sort', 'usage']) search.elements[field].value = restored[field] || (field === 'sort' ? 'recent' : '');
-  }
   let usageAvailable = false;
   const paletteCache = new Map();
   let usageByHex = new Map();
@@ -123,15 +115,9 @@ export function startMyColors(bindColorPicker, managementEmptyState) {
     const params = new URLSearchParams({ from: 'my-colors', hex: color.hex, name: color.name || 'Color' });
     if (source === 'saved') params.set('personal', color.id);
     else params.set('palette', color.paletteCode);
-    try {
-      sessionStorage.setItem('ycs:colors-return', JSON.stringify({
-        source, palette: search.elements.palette.value, q: search.elements.q.value,
-        sort: search.elements.sort.value, usage: search.elements.usage.value,
-        category: search.elements.category.value, scroll: window.scrollY, count: results.children.length
-      }));
-      if (source === 'saved') sessionStorage.setItem('ycs:viewer-saved-color', JSON.stringify(color));
-    } catch { /* Core navigation works without storage. */ }
-    location.assign('/pages/color?' + params);
+    openColorOverlay('/pages/color?' + params, { onChange: () => {
+      if (source === 'saved') load();
+    } });
   }
   let offset, timer, savedTotal, generation = 0;
   const heading = root.querySelector('[data-library-heading]');
@@ -171,7 +157,7 @@ export function startMyColors(bindColorPicker, managementEmptyState) {
       }
       const colors = paletteCache.get(code);
       if (source !== 'palette' || palette.value !== code) return { colors: [] };
-      const selectedCategory = category.value || restored?.category;
+      const selectedCategory = category.value;
       const categories = [...new Set(colors.flatMap((color) => color.categories || []))];
       category.replaceChildren(new Option('All Categories', ''), ...categories.map((name) => new Option(name, name)));
       if (categories.includes(selectedCategory)) category.value = selectedCategory;
@@ -287,18 +273,7 @@ export function startMyColors(bindColorPicker, managementEmptyState) {
   root.querySelector('[data-first-color]').addEventListener('click', () => open());
   updateSource();
   (async () => {
-    if (restored?.usage) await usageReady;
     await load();
-    if (restored) {
-      while (offset && results.children.length < restored.count) {
-        const previous = offset;
-        await load(true);
-        if (previous === offset) break;
-      }
-      const scroll = restored.scroll;
-      restored = null;
-      requestAnimationFrame(() => window.scrollTo(0, scroll));
-    }
     await usageReady;
     if (usageAvailable) {
       root.querySelector('[data-library-usage]').hidden = false;

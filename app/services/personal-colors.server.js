@@ -155,7 +155,7 @@ export async function personalColorsResponse(req, owner, { legacyColors, palette
     if (body.operation === "customizePalette") {
       const hex = normalizePersonalHex(body.hex);
       if (!hex) return json({ error: "Enter a valid six-digit HEX color." }, 400);
-      const origin = await paletteColor(body.origin || {});
+      const origin = await paletteColor(body.origin || {}, { customize: true });
       const now = new Date().toISOString();
       const result = await request({ method: "POST", body: { records: [{ fields: {
         ...storedFields(owner, { ...origin, hex, name: body.name }),

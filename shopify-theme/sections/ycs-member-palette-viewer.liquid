@@ -1997,25 +1997,22 @@ const hasAccess =
       }).join('');
     }
 
-    function attachSwatchClickHandlers(flatColors) {
+    function attachSwatchClickHandlers() {
       document.querySelectorAll('.ycs-swatch-link').forEach(link => {
         link.addEventListener('click', function (event) {
           if (event.target.closest('.ycs-fav-btn')) return;
 
-          sessionStorage.setItem('paletteScroll', String(window.scrollY));
-          sessionStorage.setItem('ycsLastColorHex', this.dataset.colorHex || '');
-          sessionStorage.setItem('ycsLastColorName', this.dataset.colorName || '');
-
-          const clickedHex = this.dataset.colorHex;
-          const clickedName = this.dataset.colorName;
-
-          const clickedIndex = flatColors.findIndex(color =>
-            color.hex === clickedHex && color.name === clickedName
-          );
-
-          sessionStorage.setItem('ycsPaletteColors', JSON.stringify(flatColors));
-          sessionStorage.setItem('ycsPaletteIndex', String(clickedIndex));
-          sessionStorage.setItem('ycsPaletteReturnUrl', window.location.pathname + window.location.search);
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const href = this.href;
+          import({{ 'ycs-color-overlay.js' | asset_url | json }}).then(({ openColorOverlay }) => {
+            openColorOverlay(href, { onFavorite: ({ hex, isFavorite }) => {
+              if (isFavorite) favoriteHexes.add(normalizeHex(hex));
+              else favoriteHexes.delete(normalizeHex(hex));
+              syncFavoritesIntoColors();
+              rerenderCurrentView();
+            } });
+          }).catch(() => location.assign(href));
         });
       });
     }

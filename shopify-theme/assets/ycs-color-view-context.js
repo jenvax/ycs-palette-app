@@ -9,15 +9,19 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
   const controls = panel.querySelector('[data-viewer-context-actions]');
   const status = panel.querySelector('[data-viewer-context-status]');
   const editor = page.querySelector('[data-color-editor]');
-  let current;
+  let current, toastTimer;
   const { open } = editor ? createPersonalColorEditor(editor, bindColorPicker, (saved, { original }) => {
-    if (original) {
-      const origin = location.pathname + location.search;
-      const next = new URLSearchParams({ personal: saved.id, hex: saved.hex, name: saved.name || 'Color', origin });
-      location.assign('/pages/color?' + next);
-      return;
-    }
     document.dispatchEvent(new CustomEvent('ycs:viewer-personal-color', { detail: saved }));
+    if (original) {
+      status.dataset.success = 'true';
+      status.textContent = 'Color added to My Saved Colors.';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        if (status.dataset.success) status.textContent = '';
+        delete status.dataset.success;
+      }, 4500);
+    }
+    if (window.parent !== window) window.parent.postMessage('ycs:personal-color-changed', location.origin);
   }) : {};
   function button(label, action) {
     const node = document.createElement('button');
@@ -68,8 +72,10 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
     current = detail;
     panel.hidden = false;
     status.textContent = '';
+    delete status.dataset.success;
     controls.replaceChildren();
-    if (personal && detail.id === personal && open) {
+    if (page.dataset.viewerWardrobe !== 'true') return;
+    if (detail.id && page.dataset.personalView === 'true' && open) {
       controls.append(button('Edit Color', () => open(current)));
       const manage = document.createElement('details');
       const label = document.createElement('summary');
@@ -77,8 +83,9 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
       manage.append(label, button('Delete Color', async () => {
         if (!window.confirm('Remove this color from My Saved Colors?')) return;
         try {
-          await personalColorsApi({}, { operation: 'delete', id: personal });
-          location.assign('/pages/my-colors');
+          await personalColorsApi({}, { operation: 'delete', id: detail.id });
+          if (window.parent !== window) window.parent.postMessage('ycs:personal-color-changed', location.origin);
+          page.querySelector('#ycs-color-close').click();
         } catch (error) { status.textContent = error.message; }
       }));
       controls.append(manage);
@@ -89,8 +96,6 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
   });
   document.addEventListener('ycs:wardrobe-item-added', () => { wardrobeData = null; refreshItems(); });
   if (personal) {
-    let saved;
-    try { saved = JSON.parse(sessionStorage.getItem('ycs:viewer-saved-color') || 'null'); } catch { /* Optional session preview. */ }
     (async () => {
       let offset;
       do {
@@ -106,7 +111,6 @@ export function startColorViewContext(page, { renderGarment, createPersonalColor
     })().catch((error) => {
       panel.hidden = false;
       status.textContent = error.message;
-      if (saved?.id === personal && /^#[0-9a-f]{6}$/i.test(saved.hex)) page.style.background = saved.hex;
     });
   }
 }

@@ -497,9 +497,10 @@ async function handlePersonalColors(request, url) {
     const owner = requireSignedCustomerId(url);
     return personalColorsResponse(request, owner, {
       countReferences: (id) => countWardrobeColorReferences(owner, id),
-      async paletteColor(body) {
+      async paletteColor(body, { customize = false } = {}) {
         const paletteCode = String(body.paletteCode || "").trim().toUpperCase();
         const tags = await readCurrentCustomerTags(owner);
+        if (customize) requireWardrobeBeta({ id: owner, tags });
         if (!PALETTE_TAGS.has(paletteCode) || !tags.some((tag) => tag.trim().toUpperCase() === paletteCode)) {
           throw Object.assign(new Error("This palette is not available to your account."), { status: 403 });
         }
