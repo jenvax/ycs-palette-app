@@ -47,7 +47,7 @@
               </svg>
             </button>
           {% endif %}
-          <div data-viewer-overflow></div>
+          <div data-viewer-delete></div>
         </div>
         <p class="ycs-color-personal-label">Personal Color</p>
       </div>
@@ -266,11 +266,9 @@
   [data-viewer-context-actions] { display: contents; }
   .ycs-color-personal-label { display: none; margin: 3px 0 0; color: #505868; font-size: 13px; }
   [data-personal-view="true"] .ycs-color-personal-label { display: block; }
-  [data-viewer-overflow] { margin-left: auto; }
-  .ycs-color-overflow { position: relative; }
-  .ycs-color-overflow summary { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; cursor: pointer; list-style: none; }
-  .ycs-color-overflow summary::-webkit-details-marker { display: none; }
-  .ycs-color-overflow button { position: absolute; top: 100%; right: 0; z-index: 1; color: #a02347; }
+  [data-viewer-delete] { margin-left: auto; }
+  .ycs-color-trash { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: #615b67; cursor: pointer; }
+  .ycs-color-trash:is(:hover, :focus-visible) { background: #fff4f5; color: #a02347; }
   [data-viewer-items]:not([hidden]) { border-top: 1px solid #12253f26; }
   [data-viewer-items] summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 44px; }
   [data-viewer-item-count] { color: #505868; }

@@ -1182,6 +1182,7 @@
   import { bindColorPicker } from {{ 'ycs-color-picker.js' | asset_url | json }};
   import { createPersonalColorEditor, personalColorsApi } from {{ 'ycs-my-colors.js' | asset_url | json }};
   import { managementEmptyState, garmentCardContent } from {{ 'ycs-wardrobe-management.js' | asset_url | json }};
+  import { announceColorDeletion, takeColorDeletion } from {{ 'ycs-color-deletion.js' | asset_url | json }};
 
   (function () {
     const root = document.getElementById('ycs-wardrobes');
@@ -3759,6 +3760,17 @@
       });
       return;
     }
+
+    function refreshDeletedColor() {
+      const color = takeColorDeletion();
+      if (!color) return;
+      if (recentPersonalColors) recentPersonalColors = recentPersonalColors.filter(({ id }) => id !== color.id);
+      personalColorCount = undefined;
+      loadOverviewColors();
+      announceColorDeletion(color);
+    }
+    window.addEventListener('pageshow', (event) => { if (event.persisted) refreshDeletedColor(); });
+    refreshDeletedColor();
 
     const initial = root.wardrobeInitial;
     delete root.wardrobeInitial;

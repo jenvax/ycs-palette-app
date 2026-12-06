@@ -32,7 +32,8 @@
       import { bindColorPicker } from {{ 'ycs-color-picker.js' | asset_url | json }};
       import { startMyColors } from {{ 'ycs-my-colors.js' | asset_url | json }};
       import { managementEmptyState } from {{ 'ycs-wardrobe-management.js' | asset_url | json }};
-      startMyColors(bindColorPicker, managementEmptyState);
+      import { renderGarment } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
+      startMyColors(bindColorPicker, managementEmptyState, renderGarment);
     </script>
   {% else %}
     <a href="{{ routes.account_login_url }}">Sign in to use My Colors</a>
@@ -64,7 +65,10 @@
   .ycs-color-card-menu summary { display: grid; min-width: 44px; min-height: 44px; place-items: center; cursor: pointer; list-style: none; }
   .ycs-color-card-menu summary::-webkit-details-marker { display: none; }
   .ycs-color-card-menu[open] { z-index: 1; }
-  .ycs-color-card-menu div { position: absolute; right: 0; display: grid; width: max-content; padding: 4px; border: 1px solid var(--my-ycs-border); border-radius: 8px; background: #fff; box-shadow: 0 4px 16px #13263e22; }
+  .ycs-color-card-menu div { position: absolute; right: 0; bottom: 100%; display: grid; width: max-content; padding: 4px; border: 1px solid var(--my-ycs-border); border-radius: 8px; background: #fff; box-shadow: 0 4px 16px #13263e22; }
+  .ycs-color-card-menu button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 4px; text-align: left; background: transparent; color: var(--my-ycs-ink); font: inherit; cursor: pointer; }
+  .ycs-color-card-menu button:is(:hover, :focus-visible) { background: var(--my-ycs-subnav, #f5f1fb); }
+  .ycs-color-card-menu .ycs-color-menu-danger { color: #a02347; }
   @media (max-width: 1080px) { [data-color-results] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 760px) { [data-color-results] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 540px) { [data-color-results] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

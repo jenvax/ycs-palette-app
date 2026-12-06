@@ -1,11 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizePersonalHex, personalColorsResponse } from "../app/services/personal-colors.server.js";
+import { indexColorUsage } from "../shopify-theme/assets/ycs-color-deletion.js";
 
 test("normalizes valid hex and rejects malformed colors", () => {
   assert.equal(normalizePersonalHex("  00aaFF "), "#00AAFF");
   assert.equal(normalizePersonalHex("#abc"), "");
   assert.equal(normalizePersonalHex("#AA00AA;"), "");
+});
+
+test("color usage uses saved identity and counts each assigned, unassigned, and wish-list item once", () => {
+  const patterned = { id: "patterned", colors: [{ hex: "#111111" }, { hex: "#ABCDEF", personalColorId: "recSaved" }, { hex: "#ABCDEF", personalColorId: "recSaved" }] };
+  const wish = { id: "wish", wishlist: true, colors: [{ hex: "#ABCDEF", personalColorId: "recSaved" }] };
+  const separate = { id: "separate", colors: [{ hex: "#ABCDEF", personalColorId: "recOther" }] };
+  const usage = indexColorUsage({ wardrobes: [{ items: [patterned] }, { items: [patterned, separate] }], unassignedItems: [wish] });
+  assert.deepEqual([...usage.byId.get("recSaved").keys()].sort(), ["patterned", "wish"]);
+  assert.equal(usage.byId.get("recOther").size, 1);
+  assert.equal(usage.byHex.get("ABCDEF").size, 3);
 });
 
 test("imports unique colors once, keeps the customer's names, and isolates accounts", async (t) => {
@@ -72,14 +83,23 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   const customized = (await (await customize("New color")).json()).color;
   assert.notEqual(customized.id, color.id);
   assert.equal(customized.paletteColorId, "recOriginal");
+  const usage = (owner, id) => personalColorsResponse(new Request("https://example.com?usageId=" + id), owner, io);
+  linked = 1;
+  assert.deepEqual(await (await usage("101", color.id)).json(), { usage: 1 });
+  assert.equal((await usage("102", color.id)).status, 404);
+  assert.equal((await call("101", { operation: "delete", id: "recOriginal" })).status, 404);
   linked = 2;
+  assert.deepEqual(await (await usage("101", color.id)).json(), { usage: 2 });
   assert.equal((await call("101", { operation: "delete", id: color.id })).status, 409);
+  assert.equal((await usage("101", color.id)).status, 200);
   const warning = await call("101", { operation: "edit", id: color.id, name: "Mine", hex: "#ABCDF0" });
   assert.equal(warning.status, 409);
   assert.equal((await warning.json()).usage, 2);
   assert.equal((await call("101", { operation: "edit", id: color.id, name: "Mine", hex: "#ABCDF0", confirmedHex: color.hex })).status, 200);
   linked = 0;
+  assert.deepEqual(await (await usage("101", color.id)).json(), { usage: 0 });
   assert.equal((await call("101", { operation: "delete", id: color.id })).status, 200);
+  assert.equal((await usage("101", color.id)).status, 404);
   assert.equal((await call("101", { operation: "delete", id: customized.id })).status, 200);
   assert.deepEqual((await (await call("101")).json()).colors, []);
   assert.equal(imports, 2);

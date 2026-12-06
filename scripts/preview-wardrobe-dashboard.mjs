@@ -5,6 +5,7 @@ import { renderGarment, filterWardrobeItems, normalizeWardrobeHex, orderWardrobe
 import { renderOutfitComposition } from "../shopify-theme/assets/ycs-outfit-composition.js";
 import { wardrobeOverviewState } from "../shopify-theme/assets/ycs-outfit-usage.js";
 import { garmentCardContent, managementEmptyState } from "../shopify-theme/assets/ycs-wardrobe-management.js";
+import { colorTrashIcon } from "../shopify-theme/assets/ycs-color-deletion.js";
 
 const out = resolve(process.argv[2] || "/tmp/ycs-wardrobe-previews");
 await mkdir(out, { recursive: true });
@@ -91,7 +92,7 @@ for (const personal of [true, false]) {
   const body = dock.replace("<span data-viewer-context-actions></span>", `<span data-viewer-context-actions>${actions}</span>`)
     .replace(personal ? 'id="ycs-color-favorite-btn"' : 'id="ycs-open-combos" style="display:none;"',
       personal ? 'id="ycs-color-favorite-btn" style="display:none;"' : 'id="ycs-open-combos"')
-    .replace("<div data-viewer-overflow></div>", personal ? '<div data-viewer-overflow><details class="ycs-color-overflow"><summary aria-label="Color options">&#8943;</summary><button class="ycs-color-combos-btn">Delete Color</button></details></div>' : "");
+    .replace("<div data-viewer-delete></div>", personal ? '<div data-viewer-delete><button class="ycs-color-trash" aria-label="Delete Color" title="Delete Color">' + colorTrashIcon + '</button></div>' : "");
   await writeFile(resolve(out, `color-${personal ? "personal" : "palette"}.html`),
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>* { box-sizing:border-box } body { font: 15px system-ui; } ${viewerCss}</style>
     <div class="ycs-color-page" data-personal-view="${personal}" style="background:#fff1f0"><button class="ycs-color-close" aria-label="Close">&#10005;</button>${body}</div>`);

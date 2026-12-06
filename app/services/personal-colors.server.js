@@ -144,6 +144,12 @@ export async function personalColorsResponse(req, owner, { legacyColors, palette
         performUpsert: { fieldsToMergeOn: ["OwnerCustomerId", "RecordType", "Hex"] } } });
     });
     if (req.method === "GET") {
+      const usageId = url.searchParams.get("usageId");
+      if (usageId) {
+        const existing = await find(owner, `AND({RecordType}="color",RECORD_ID()=${quote(usageId)})`);
+        if (!existing) return json({ error: "Color not found." }, 404);
+        return json({ usage: await countReferences(existing.id) });
+      }
       const hex = normalizePersonalHex(url.searchParams.get("hex"));
       if (hex) return json({ color: (await find(owner, `AND({RecordType}="color",{Hex}=${quote(hex)})`)) ? true : false });
       return json(await list(owner, { offset: url.searchParams.get("offset"), query: url.searchParams.get("q"), sort: url.searchParams.get("sort") || "recent" }));
