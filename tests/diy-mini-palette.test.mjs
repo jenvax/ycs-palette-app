@@ -11,8 +11,9 @@ const script = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)]
 async function render(search, analysis) {
   const nodes = new Map();
   const node = () => ({
-    children: [], style: {}, querySelector,
-    appendChild(el) { this.children.push(el); },
+    children: [], style: { setProperty() {} }, querySelector,
+    appendChild(el) { this.children.push(el); el.parent = this; },
+    remove() { this.parent.children = this.parent.children.filter(el => el !== this); },
     setAttribute() {},
     removeAttribute(key) { delete this[key]; }
   });
@@ -32,7 +33,7 @@ async function render(search, analysis) {
 test('CWM builds 15 swatches without image or pre-existing swatch markup', async () => {
   for (const args of [['?result=CWM', null], ['', { code: 'CWM', undertone: 'Medium Warm' }]]) {
     const { wrap, image, undertone } = await render(...args);
-    assert.equal(wrap.children[0].children.length, 15);
+    assert.equal(wrap.children[0].children[0].children.length, 15);
     assert.equal(image.hidden, true);
     assert.equal(image.src, undefined);
     assert.equal(undertone.textContent, 'Warm');
@@ -40,8 +41,32 @@ test('CWM builds 15 swatches without image or pre-existing swatch markup', async
 });
 
 test('other mini palettes retain their existing image', async () => {
-  const { wrap, image } = await render('?result=CWL');
+  const { wrap, image } = await render('?result=CCL');
   assert.equal(wrap.children.length, 0);
   assert.equal(image.hidden, false);
   assert.match(image.src, /mini-color-palette/);
+});
+
+test('other warm palettes render their own 15 swatches', async () => {
+  const first = { CWL: '#ED7F94', CWD: '#ED1B24', SWL: '#EC7F94', SWM: '#9B3358', SWD: '#4E2138' };
+  for (const [code, hex] of Object.entries(first)) {
+    const { wrap, image } = await render('?result=' + code);
+    const swatches = wrap.children[0].children[0].children;
+    assert.equal(swatches.length, 15);
+    assert.equal(swatches[0].style.backgroundColor, hex);
+    assert.equal(image.hidden, true);
+  }
+});
+
+test('saved Olive results replace URL swatches and preserve the neutral group', async () => {
+  for (const code of ['LO', 'MO', 'DO']) {
+    const { wrap, image, undertone } = await render('?result=CWL', { code });
+    assert.equal(wrap.children.length, 1);
+    const [accents, heading, neutrals] = wrap.children[0].children;
+    assert.equal(accents.children.length, 12);
+    assert.equal(heading.textContent, 'Your Neutrals');
+    assert.equal(neutrals.children.length, 3);
+    assert.equal(image.hidden, true);
+    assert.equal(undertone.textContent, 'Olive');
+  }
 });

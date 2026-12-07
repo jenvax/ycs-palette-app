@@ -165,6 +165,7 @@
       var title = document.querySelector('[data-diy-mini-palette-title]');
       var image = document.querySelector('[data-diy-mini-palette-image]');
       var swatches;
+      var shownSwatchCode;
       var offer = document.querySelector('[data-diy-palette-offer]');
       var offerLink = document.querySelector('[data-diy-palette-offer-link]');
       if (!page || !wrap || !title || !image || !offer || !offerLink) return;
@@ -172,28 +173,28 @@
       var palettes = {
         LO: {
           label: 'Light Olive',
-          image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/light-olive-mini-color-palette.png?v=1791571232',
+          swatches: ['#592A7A', '#F27273', '#ED3E4B', '#B62137', '#EE4684', '#971D5A', '#008E98', '#6C80BF', '#C11E49', '#EE4F28', '#00ABD9', '#006D74'], neutrals: ['#F9E8CE', '#614738', '#2C4A54'],
           variant: '48065993769184'
         },
         MO: {
           label: 'Medium Olive',
-          image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/medium-olive-mini-color-palette.png?v=1791571232',
+          swatches: ['#592A7A', '#F27273', '#B01F24', '#C21F5E', '#EE4684', '#581149', '#008E98', '#233C7C', '#C11E49', '#EE3725', '#00ABD9', '#006D74'], neutrals: ['#F9E8CE', '#4B2E20', '#162B30'],
           variant: '48066001633504'
         },
         DO: {
           label: 'Deep Olive',
-          image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/deep-olive-mini-color-palette.png?v=1791571232',
+          swatches: ['#592A7A', '#730F17', '#00403A', '#DA1F26', '#E5106F', '#971D5A', '#142D17', '#6C80BF', '#C11E49', '#DA3227', '#233C7C', '#006D74'], neutrals: ['#F9E8CE', '#4B2E20', '#152024'],
           variant: '48065972797664'
         },
         CCL: { label: 'Clear Cool Light', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-cool-light-mini-color-palette.png?v=1696344576', variant: '46767297691872' },
         CCM: { label: 'Clear Cool Medium', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-cool-medium-mini-color-palette.png?v=1696016962', variant: '46765168001248' },
         CCD: { label: 'Clear Cool Deep', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-cool-deep-mini-color-palette.png?v=1696018722', variant: '46735667003616' },
-        CWL: { label: 'Clear Warm Light', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-warm-light-mini-color-palette.png?v=1695324121', variant: '46735667036384' },
+        CWL: { label: 'Clear Warm Light', swatches: ['#ED7F94', '#F16667', '#F2674E', '#F78C46', '#F99F50', '#94CE93', '#4FC8EB', '#5481C2', '#8E71B2', '#FFDE7F', '#8BCFB6', '#6CC6C5', '#FDF5D0', '#CEB58A', '#FEF389'], variant: '46735667036384' },
         CWM: { label: 'Clear Warm Medium', swatches: ['#ED1B24', '#F03F23', '#F26924', '#F79120', '#FEBC17', '#46843D', '#027A59', '#59622B', '#968D01', '#FFD800', '#02777E', '#5D5F49', '#124982', '#611F5F', '#562E12'], variant: '46735667101920' },
-        CWD: { label: 'Clear Warm Deep', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-warm-deep-mini-color-palette.png?v=1695824315', variant: '46735667167456' },
-        SWL: { label: 'Soft Warm Light', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/soft-warm-light-mini-color-palette_9b0861a2-a42f-4eb9-9c97-aad52ab49b38.png?v=1696357080', variant: '46735667298528' },
-        SWM: { label: 'Soft Warm Medium', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/soft-warm-medium-mini-color-palette.png?v=1696363004', variant: '46735667364064' },
-        SWD: { label: 'Soft Warm Deep', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/soft-warm-deep-mini-color-palette.png?v=1695828206', variant: '46735667429600' },
+        CWD: { label: 'Clear Warm Deep', swatches: ['#ED1B24', '#EF4023', '#F26923', '#F79220', '#FDBC16', '#46833D', '#027959', '#A47E2D', '#D4B302', '#968D00', '#024562', '#1B2855', '#3E083A', '#562F12', '#1C1E33'], variant: '46735667167456' },
+        SWL: { label: 'Soft Warm Light', swatches: ['#EC7F94', '#F16767', '#F2684E', '#F78C46', '#F9A050', '#94CE93', '#50C8EB', '#5481C2', '#8E71B3', '#FFDE7F', '#8BCFB6', '#6BC7C6', '#FDF5D0', '#CEB68A', '#FEF389'], variant: '46735667298528' },
+        SWM: { label: 'Soft Warm Medium', swatches: ['#9B3358', '#BA3838', '#BA503A', '#B35E39', '#B27235', '#3B803D', '#403C3B', '#5D5F49', '#C18B29', '#BEA203', '#006744', '#006766', '#1A69A4', '#934B94', '#7F431E'], variant: '46735667364064' },
+        SWD: { label: 'Soft Warm Deep', swatches: ['#4E2138', '#662020', '#662C21', '#673921', '#9A312E', '#4C4E1D', '#3A2315', '#9A4330', '#CA9C3E', '#CEB13C', '#324F21', '#005037', '#003F44', '#403C3B', '#3E3F31'], variant: '46735667429600' },
         SCL: { label: 'Soft Cool Light', variant: '46769541152992' },
         SCM: { label: 'Soft Cool Medium', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/soft-cool-medium-mini-color-palette.png?v=1695837432', variant: '46735667232992' },
         SCD: { label: 'Soft Cool Deep', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/soft-cool-deep-mini-color-palette.png?v=1695995938', variant: '46735667265760' }
@@ -210,18 +211,33 @@
         page.querySelector('[data-diy-trait=undertone]').textContent = traits[1];
         page.querySelector('[data-diy-trait=chroma]').textContent = analysis?.chroma || traits[0];
         var useSwatches = Boolean(palette.swatches);
-        if (useSwatches && !swatches) {
-          swatches = document.createElement('ul');
-          swatches.className = 'ycs-diy-mini-swatches';
-          swatches.setAttribute('aria-label', palette.label + ' mini palette colors');
-          palette.swatches.forEach(function (hex) {
-            var swatch = document.createElement('li');
-            swatch.style.backgroundColor = hex;
-            swatch.setAttribute('aria-label', hex);
-            swatch.title = hex;
-            swatches.appendChild(swatch);
-          });
+        if (useSwatches && shownSwatchCode !== code) {
+          if (swatches) swatches.remove();
+          swatches = document.createElement('div');
+          function addSwatchList(colors, label, columns) {
+            var list = document.createElement('ul');
+            list.className = 'ycs-diy-mini-swatches';
+            list.style.setProperty('--swatch-columns', columns);
+            list.setAttribute('aria-label', label);
+            colors.forEach(function (hex) {
+              var swatch = document.createElement('li');
+              swatch.style.backgroundColor = hex;
+              swatch.setAttribute('aria-label', hex);
+              swatch.title = hex;
+              list.appendChild(swatch);
+            });
+            swatches.appendChild(list);
+          }
+          addSwatchList(palette.swatches, palette.label + ' mini palette colors', palette.neutrals ? 4 : 5);
+          if (palette.neutrals) {
+            var neutralTitle = document.createElement('p');
+            neutralTitle.className = 'ycs-mini-palette-neutrals';
+            neutralTitle.textContent = 'Your Neutrals';
+            swatches.appendChild(neutralTitle);
+            addSwatchList(palette.neutrals, 'Coordinating neutrals', 3);
+          }
           wrap.appendChild(swatches);
+          shownSwatchCode = code;
         }
         if (swatches) swatches.hidden = !useSwatches;
         image.hidden = useSwatches || !palette.image;
@@ -304,8 +320,10 @@
   .ycs-diy-next-card--review{border-color:var(--my-ycs-violet-bright)}
   .ycs-diy-next-card .ycs-lesson__palette-offer-button{margin-top:auto;box-sizing:border-box}
   .ycs-lesson__palette-offer-button.ycs-diy-next-secondary{background:#fff;border:1px solid var(--my-ycs-violet);color:var(--my-ycs-violet)!important}
-  .ycs-lesson__mini-palette{margin-top:14px}
-  .ycs-diy-mini-swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(100%,352px);padding:0;margin:0;list-style:none}
+  .ycs-lesson__mini-palette{margin-top:14px;text-align:center}
+  .ycs-lesson__mini-palette img{margin-inline:auto}
+  .ycs-diy-mini-swatches{display:grid;grid-template-columns:repeat(var(--swatch-columns,5),minmax(0,64px));justify-content:center;gap:8px;width:min(100%,352px);padding:0;margin:0 auto;list-style:none}
+  .ycs-mini-palette-neutrals{font-weight:600;margin:12px 0 6px}
   .ycs-diy-mini-swatches li{aspect-ratio:1;border:1px solid #0002;border-radius:8px}
   @media(max-width:650px){.ycs-diy-next-grid{grid-template-columns:1fr}}
   @media(max-width:700px){.ycs-lesson{padding:22px 16px 60px}.ycs-lesson__nav{margin-bottom:36px}.ycs-lesson h1{font-size:36px}.ycs-lesson__content{font-size:17px}.ycs-lesson__palette-offer{padding:22px 18px}.ycs-lesson__palette-offer h2{font-size:26px}}
