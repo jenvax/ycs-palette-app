@@ -1,6 +1,6 @@
 import { announceColorDeletion, colorTrashIcon, createColorDeletion, rememberColorDeletion } from './ycs-color-deletion.js';
 import { indexColorUsage, isIntentionalColor, paletteLabels } from './ycs-color-identity.js';
-import { deriveWardrobeColors, readWardrobeColorScope, wardrobeColorScopeParams, wardrobeScopeLabel } from './ycs-wardrobe-color-scope.js';
+import { deriveWardrobeColors, readWardrobeColorScope, wardrobeColorScopeParams, wardrobeScopeLabel } from './ycs-wardrobe-color-scope.js?v=2';
 
 export function startColorViewContext(page, { renderGarment, garmentCardContent, createPersonalColorEditor, personalColorsApi, bindColorPicker }) {
   const params = new URLSearchParams(location.search);

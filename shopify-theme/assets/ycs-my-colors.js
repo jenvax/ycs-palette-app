@@ -1,6 +1,6 @@
 import { announceColorDeletion, createColorDeletion, takeColorDeletion } from './ycs-color-deletion.js';
 import { colorUsageItems, colorViewerParams, isIntentionalColor, filterSavedColors, indexColorUsage, paletteLabels } from './ycs-color-identity.js';
-import { UNASSIGNED_WARDROBE, deriveWardrobeColors, readWardrobeColorScope, wardrobeColorScopeParams, wardrobeColorViewerParams } from './ycs-wardrobe-color-scope.js';
+import { UNASSIGNED_WARDROBE, deriveWardrobeColors, readWardrobeColorScope, wardrobeColorScopeParams, wardrobeColorViewerParams } from './ycs-wardrobe-color-scope.js?v=2';
 
 export async function personalColorsApi(params, data) {
     const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'personalColors', ...params }), data ? {
