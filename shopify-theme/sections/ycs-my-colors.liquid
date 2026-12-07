@@ -73,12 +73,21 @@
   [data-color-results] > li { display: flex; flex-direction: column; }
   .ycs-color-card small { color: var(--my-ycs-text); }
   .ycs-color-card__favorite {
-    position: absolute; inset: 12px 12px auto auto; display: grid; place-items: center;
-    width: 34px; height: 34px; padding: 0; border: 1px solid #12253f26; border-radius: 50%;
-    background: #fff; color: var(--my-ycs-ink); cursor: pointer;
+    position: absolute; inset: 8px 8px auto auto; display: grid; place-items: center;
+    width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: #fffffff5; cursor: pointer;
   }
-  .ycs-color-card__favorite svg { fill: none; stroke: currentColor; stroke-width: 1.6; }
-  .ycs-color-card__favorite[aria-pressed="true"] { color: var(--my-ycs-violet); }
+  .ycs-color-card__favorite::before {
+    content: ""; grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 50%;
+    background: #ffffff2e; backdrop-filter: blur(2px);
+  }
+  .ycs-color-card__favorite:hover::before { background: #ffffff52; }
+  .ycs-color-card__favorite svg {
+    grid-area: 1 / 1; position: relative; width: 16px; height: 16px;
+    fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 1px 2px #0006); pointer-events: none;
+  }
+  .ycs-color-card__favorite[aria-pressed="true"]::before { background: transparent; }
   .ycs-color-card__favorite[aria-pressed="true"] svg { fill: currentColor; }
   .ycs-color-card__favorite:focus-visible { outline: 2px solid var(--my-ycs-violet); outline-offset: 2px; }
   .ycs-color-card__favorite:disabled { opacity: .6; cursor: default; }
@@ -87,8 +96,9 @@
     [data-my-colors][data-library-view="palette"] [data-color-results] > li { padding: 3px; }
     [data-my-colors][data-library-view="palette"] .ycs-management-card-title { font-size: 11px; }
     [data-my-colors][data-library-view="palette"] .ycs-color-card__swatch { aspect-ratio: 1.25; }
-    .ycs-color-card__favorite { inset: 5px 5px auto auto; width: 28px; height: 28px; }
-    .ycs-color-card__favorite svg { width: 16px; height: 16px; }
+    .ycs-color-card__favorite { inset: 3px 3px auto auto; }
+    .ycs-color-card__favorite::before { width: 22px; height: 22px; }
+    .ycs-color-card__favorite svg { width: 13px; height: 13px; }
   }
 </style>
 {% schema %}
