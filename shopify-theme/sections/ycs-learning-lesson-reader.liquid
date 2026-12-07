@@ -20,6 +20,12 @@
   {% endfor %}
 {% endif %}
 
+{% assign diy_result_lesson = false %}
+{% if page.handle == 'step-5-get-your-color-palette' %}
+  {% assign lesson_is_diy = true %}
+  {% assign diy_result_lesson = true %}
+{% endif %}
+
 {% if lesson_is_diy and lesson_tags contains ',DIYMEMBER,' %}
   {% assign lesson_access = true %}
 {% endif %}
@@ -68,9 +74,17 @@
     <article>
       <p class="ycs-lesson__kicker">YCS Learning Library</p>
       <h1>{{ page.title | escape }}</h1>
-      <div class="ycs-lesson__content rte">{{ page.content }}</div>
-      {% if lesson_is_diy and page.handle == 'step-5-get-your-color-palette' %}
+      {% if diy_result_lesson %}
         {% render 'ycs-diy-result', lesson_tags: lesson_tags %}
+      {% endif %}
+      {% assign legacy_result_offer = false %}
+      {% if diy_result_lesson %}
+        {% if page.content contains 'data-diy-palette-offer' or page.content contains 'Take Your Full Palette With You' %}
+          {% assign legacy_result_offer = true %}
+        {% endif %}
+      {% endif %}
+      {% if page.content != blank and legacy_result_offer == false %}
+        <div class="ycs-lesson__content rte">{{ page.content }}</div>
       {% endif %}
       {% if lesson_is_diy and page.handle contains 'take-a-good-photo' %}
         <a class="ycs-lesson__button" href="/pages/diy-photo-prep?mode=diy&amp;returnUrl=%2Fpages%2Fdiy-color-analysis">Upload and Adjust My Photo</a>
@@ -143,7 +157,7 @@
   </script>
 {% endif %}
 
-{% if lesson_access and lesson_is_diy and page.handle == 'step-5-get-your-color-palette' and customer %}
+{% if lesson_access and diy_result_lesson and customer %}
   <script>
     (function () {
       var page = document.querySelector('[data-diy-result-page]');
