@@ -3,6 +3,7 @@ import { PALETTE_NAMES } from "./palette-codes.server.js";
 
 const namespace = "$app:professional-review";
 const key = "review";
+const complimentaryTestCustomer = "8932807803104";
 const gid = (id) => "gid://shopify/Customer/" + id;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const json = (value) => Response.json(value, { headers: { "Cache-Control": "private, no-store" } });
@@ -138,7 +139,11 @@ export function paidReviewLines(order, owner) {
     .map((line) => ({ orderId: order.id, orderName: order.name, lineId: line.id }));
 }
 
-async function purchaseReference(query, owner, previous) {
+export async function purchaseReference(query, owner, previous) {
+  if (owner === complimentaryTestCustomer && (!previous || previous.type === "complimentaryTest")) {
+    return { type: "complimentaryTest", orderName: "Complimentary test review" };
+  }
+  if (previous?.type === "complimentaryTest") return undefined;
   const selection = `id name cancelledAt displayFinancialStatus customer { id }
     lineItems(first: 100) { nodes { id currentQuantity product { handle } } }`;
   if (previous?.orderId) {

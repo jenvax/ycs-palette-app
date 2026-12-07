@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diySnapshot, paidReviewLines, professionalReviewResponse, reviewActor, reviewTransition } from "../app/services/professional-reviews.server.js";
+import { diySnapshot, paidReviewLines, professionalReviewResponse, purchaseReference, reviewActor, reviewTransition } from "../app/services/professional-reviews.server.js";
 
 const request = (params = "", input) => new Request("https://example.test/apps/palette-data?action=professionalReview" + params,
   input ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) } : {});
@@ -63,4 +63,18 @@ test("only paid nonrefunded review lines belonging to the customer count", () =>
   assert.deepEqual(paidReviewLines(order, "456"), []);
   assert.deepEqual(paidReviewLines({ ...order, cancelledAt: "2026-12-07" }, "123"), []);
   assert.deepEqual(paidReviewLines({ ...order, displayFinancialStatus: "REFUNDED" }, "123"), []);
+});
+
+test("complimentary review applies to the approved test account only", async () => {
+  let orderLookups = 0;
+  const query = async () => {
+    orderLookups += 1;
+    return { orders: { nodes: [], pageInfo: { hasNextPage: false } } };
+  };
+  const grant = await purchaseReference(query, "8932807803104");
+  assert.equal(grant.type, "complimentaryTest");
+  assert.deepEqual(await purchaseReference(query, "8932807803104", grant), grant);
+  assert.equal(await purchaseReference(query, "123", grant), undefined);
+  assert.equal(await purchaseReference(query, "123"), undefined);
+  assert.equal(orderLookups, 1);
 });

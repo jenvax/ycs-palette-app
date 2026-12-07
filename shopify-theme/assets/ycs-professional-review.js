@@ -49,17 +49,22 @@ export async function startProfessionalReview() {
   const content = root.querySelector('[data-review-body]');
   if (admin) root.querySelector('h1').textContent = 'Professional Reviews';
   let busy = false;
-  async function send(payload) {
+  async function send(payload, feedback = status) {
     if (busy) return;
     busy = true;
-    status.textContent = 'Saving review...';
+    feedback.textContent = 'Saving review...';
     const buttons = [...content.querySelectorAll('button')].filter(button => !button.disabled);
     buttons.forEach(button => { button.disabled = true; });
     try {
       await load(url, payload);
       await refresh();
-      if (payload.operation === 'submit') status.textContent = 'Your professional review has been submitted!';
-    } catch (error) { status.textContent = error.message; }
+      if (payload.operation === 'submit') {
+        status.textContent = 'Your professional review has been submitted!';
+        status.setAttribute('tabindex', '-1');
+        status.focus({ preventScroll: true });
+        status.scrollIntoView({ block: 'center' });
+      }
+    } catch (error) { feedback.textContent = error.message; }
     finally { busy = false; buttons.forEach(button => { button.disabled = false; }); }
   }
   function section(title) {
@@ -109,13 +114,14 @@ export async function startProfessionalReview() {
     };
     form.append(photos);
     if (data.status === 'purchased') form.append(notes);
-    form.append(permission, submit);
+    const feedback = element('p', '', { role: 'status' });
+    form.append(permission, submit, feedback);
     form.addEventListener('change', ready);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (submit.disabled) return;
       send({ operation: 'submit', photos: [...form.querySelectorAll('[name=photo]:checked')].map(el => el.value),
-        consent: form.elements.consent.checked, notes: form.elements.notes?.value });
+        consent: form.elements.consent.checked, notes: form.elements.notes?.value }, feedback);
     });
     ready();
     content.append(form);
