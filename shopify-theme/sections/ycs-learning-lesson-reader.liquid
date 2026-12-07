@@ -206,7 +206,7 @@
         if (traits.length === 2) traits = ['—', traits[1], traits[0]];
         page.querySelector('[data-diy-result-name]').textContent = palette.label;
         page.querySelector('[data-diy-trait=depth]').textContent = analysis?.depth || traits[2];
-        page.querySelector('[data-diy-trait=undertone]').textContent = analysis?.undertone || traits[1];
+        page.querySelector('[data-diy-trait=undertone]').textContent = traits[1];
         page.querySelector('[data-diy-trait=chroma]').textContent = analysis?.chroma || traits[0];
         if (palette.image) {
           title.textContent = palette.label + ' Mini Color Palette';
