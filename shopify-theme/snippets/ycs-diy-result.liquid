@@ -14,12 +14,6 @@
     </dl>
     <div class="ycs-lesson__mini-palette" data-diy-mini-palette hidden>
       <h3 data-diy-mini-palette-title>Your Mini Color Palette</h3>
-      {% assign cwm_swatches = '#ED1B24,#F03F23,#F26924,#F79120,#FEBC17,#46843D,#027A59,#59622B,#968D01,#FFD800,#02777E,#5D5F49,#124982,#611F5F,#562E12' | split: ',' %}
-      <ul class="ycs-diy-mini-swatches" data-diy-mini-swatches aria-label="Clear Warm Medium mini palette colors" hidden>
-        {% for hex in cwm_swatches %}
-          <li style="background-color: {{ hex }}" aria-label="{{ hex }}" title="{{ hex }}"></li>
-        {% endfor %}
-      </ul>
       <img data-diy-mini-palette-image alt="">
     </div>
   </section>

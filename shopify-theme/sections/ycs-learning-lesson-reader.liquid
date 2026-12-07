@@ -72,7 +72,7 @@
     <a class="ycs-lesson__button" href="{{ routes.account_login_url }}?return_url=%2Fpages%2Fmy-ycs">Sign In</a>
   {% elsif lesson_access %}
     <article>
-      <p class="ycs-lesson__kicker">YCS Learning Library</p>
+      {% unless lesson_is_diy %}<p class="ycs-lesson__kicker">YCS Learning Library</p>{% endunless %}
       <h1>{{ page.title | escape }}</h1>
       {% if diy_result_lesson %}
         {% render 'ycs-diy-result', lesson_tags: lesson_tags %}
@@ -164,7 +164,7 @@
       var wrap = document.querySelector('[data-diy-mini-palette]');
       var title = document.querySelector('[data-diy-mini-palette-title]');
       var image = document.querySelector('[data-diy-mini-palette-image]');
-      var swatches = document.querySelector('[data-diy-mini-swatches]');
+      var swatches;
       var offer = document.querySelector('[data-diy-palette-offer]');
       var offerLink = document.querySelector('[data-diy-palette-offer-link]');
       if (!page || !wrap || !title || !image || !offer || !offerLink) return;
@@ -189,7 +189,7 @@
         CCM: { label: 'Clear Cool Medium', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-cool-medium-mini-color-palette.png?v=1696016962', variant: '46765168001248' },
         CCD: { label: 'Clear Cool Deep', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-cool-deep-mini-color-palette.png?v=1696018722', variant: '46735667003616' },
         CWL: { label: 'Clear Warm Light', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-warm-light-mini-color-palette.png?v=1695324121', variant: '46735667036384' },
-        CWM: { label: 'Clear Warm Medium', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-warm-medium-mini-color-palette.png?v=1696363890', variant: '46735667101920' },
+        CWM: { label: 'Clear Warm Medium', swatches: ['#ED1B24', '#F03F23', '#F26924', '#F79120', '#FEBC17', '#46843D', '#027A59', '#59622B', '#968D01', '#FFD800', '#02777E', '#5D5F49', '#124982', '#611F5F', '#562E12'], variant: '46735667101920' },
         CWD: { label: 'Clear Warm Deep', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/bright-warm-deep-mini-color-palette.png?v=1695824315', variant: '46735667167456' },
         SWL: { label: 'Soft Warm Light', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/soft-warm-light-mini-color-palette_9b0861a2-a42f-4eb9-9c97-aad52ab49b38.png?v=1696357080', variant: '46735667298528' },
         SWM: { label: 'Soft Warm Medium', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/soft-warm-medium-mini-color-palette.png?v=1696363004', variant: '46735667364064' },
@@ -209,7 +209,20 @@
         page.querySelector('[data-diy-trait=depth]').textContent = analysis?.depth || traits[2];
         page.querySelector('[data-diy-trait=undertone]').textContent = traits[1];
         page.querySelector('[data-diy-trait=chroma]').textContent = analysis?.chroma || traits[0];
-        var useSwatches = code === 'CWM' && Boolean(swatches);
+        var useSwatches = Boolean(palette.swatches);
+        if (useSwatches && !swatches) {
+          swatches = document.createElement('ul');
+          swatches.className = 'ycs-diy-mini-swatches';
+          swatches.setAttribute('aria-label', palette.label + ' mini palette colors');
+          palette.swatches.forEach(function (hex) {
+            var swatch = document.createElement('li');
+            swatch.style.backgroundColor = hex;
+            swatch.setAttribute('aria-label', hex);
+            swatch.title = hex;
+            swatches.appendChild(swatch);
+          });
+          wrap.appendChild(swatches);
+        }
         if (swatches) swatches.hidden = !useSwatches;
         image.hidden = useSwatches || !palette.image;
         if (useSwatches || palette.image) {
