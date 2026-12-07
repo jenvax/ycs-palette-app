@@ -1,8 +1,3 @@
-{% capture diy_header %}{{ content_for_header }}{% endcapture %}
-{% assign diy_page_url = diy_header | split: '"pageurl":"' | last | split: '"' | first | replace: '\\u0026', '&' | append: '&' %}
-{% if diy_page_url contains 'professionalReview=1&' %}
-  {% render 'ycs-professional-review-screen' %}
-{% else %}
 {% assign diy_access = false %}
 {% if customer %}
   {% assign diy_tags = customer.tags | join: ',' | upcase | prepend: ',' | append: ',' %}
@@ -98,7 +93,20 @@
   </script>
 {% endif %}
 
-{% endif %}
+<div data-diy-review-route hidden>
+  {% render 'ycs-professional-review-screen', embedded: true %}
+</div>
+<style>[data-diy-color-analysis][hidden], [data-diy-review-route][hidden] { display: none !important; }</style>
+<script>
+  if (new URLSearchParams(location.search).get('professionalReview') === '1') {
+    const diy = document.querySelector('[data-diy-color-analysis]');
+    const review = document.querySelector('[data-diy-review-route]');
+    const menu = diy.querySelector('[data-my-ycs-menu]');
+    if (menu) review.querySelector('main').prepend(menu);
+    diy.hidden = true;
+    review.hidden = false;
+  }
+</script>
 {% schema %}
 {
   "name": "DIY Color Analysis",

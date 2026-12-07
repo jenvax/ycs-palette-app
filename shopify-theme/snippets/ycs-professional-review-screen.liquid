@@ -1,4 +1,4 @@
-{% render 'my-ycs-logo' %}
+{% unless embedded %}{% render 'my-ycs-logo' %}{% endunless %}
 {{ 'ycs-wardrobe-management.css' | asset_url | stylesheet_tag }}
 <main class="ycs-management-page ycs-review-page" data-professional-review>
   <header class="ycs-management-header"><div><h1 data-review-heading>My Professional Color Review</h1></div></header>

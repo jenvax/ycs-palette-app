@@ -40,7 +40,7 @@ export async function startReviewCards() {
 }
 export async function startProfessionalReview() {
   const root = document.querySelector('[data-professional-review]');
-  if (!root) return;
+  if (!root || root.closest('[hidden]')) return;
   const params = new URLSearchParams(location.search);
   const admin = params.get('mode') === 'admin';
   const customer = admin ? params.get('customer') : '';
