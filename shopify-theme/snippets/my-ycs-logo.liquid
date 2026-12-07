@@ -1,6 +1,7 @@
 {{ 'my-ycs.css' | asset_url | stylesheet_tag }}
 
 {% assign ycs_menu_path = request.path %}
+{% assign ycs_nav_context = app_context | default: 'professional' %}
 {% assign ycs_menu_section = 'my-ycs' %}
 {% if ycs_menu_path == routes.account_url or ycs_menu_path == '/pages/digital-downloads' %}
   {% assign ycs_menu_section = 'account' %}
@@ -67,7 +68,30 @@
   {% endif %}
 {% endif %}
 
-<header class="my-ycs-menu-shell" data-my-ycs-menu{% if ycs_use_original_tool_nav %} data-original-tools-nav{% endif %}>
+{% case ycs_menu_path %}
+  {% when '/pages/my-ycs' %}{% assign ycs_nav_context = 'dashboard' %}
+  {% when '/pages/my-wardrobes' %}
+    {% capture ycs_nav_wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
+    {% assign ycs_nav_context = 'dashboard' %}
+    {% if ycs_nav_wardrobe_access == 'true' %}{% assign ycs_nav_context = 'wardrobe' %}{% endif %}
+  {% when '/pages/diy-color-analysis', '/pages/diy-photo-prep', '/pages/diy-structured-analysis' %}{% assign ycs_nav_context = 'diy' %}
+  {% when '/pages/draping-studio' %}{% assign ycs_nav_context = 'draping' %}
+  {% when '/pages/my-photos' %}{% assign ycs_nav_context = 'photos' %}
+  {% when '/pages/my-palettes' %}{% assign ycs_nav_context = 'colors' %}
+{% endcase %}
+{% if ycs_lesson_is_diy %}{% assign ycs_nav_context = 'diy' %}{% endif %}
+{% if ycs_nav_context != 'professional' %}{% assign ycs_use_original_tool_nav = false %}{% endif %}
+{% assign ycs_nav_tags = customer.tags | join: ',' | upcase | prepend: ',' | append: ',' %}
+{% assign ycs_nav_palette_codes = 'CWL,CWM,CWD,CCL,CCM,CCD,SWL,SWM,SWD,SCL,SCM,SCD,LO,MO,DO,CWLG,CWMG,CWDG,SWLG,SWMG,SWDG' | split: ',' %}
+{% assign ycs_nav_has_palette = false %}
+{% for code in ycs_nav_palette_codes %}
+  {% assign tag_key = ',' | append: code | append: ',' %}
+  {% if ycs_nav_tags contains tag_key %}{% assign ycs_nav_has_palette = true %}{% break %}{% endif %}
+{% endfor %}
+{% assign ycs_nav_has_draping = false %}
+{% if ycs_nav_tags contains ',DRAPINGSTUDIO,' or ycs_nav_tags contains ',DRAPINGSTUDIOSTARTER,' %}{% assign ycs_nav_has_draping = true %}{% endif %}
+
+<header class="my-ycs-menu-shell" data-my-ycs-menu data-app-context="{{ ycs_nav_context }}"{% if ycs_use_original_tool_nav %} data-original-tools-nav{% endif %}>
   <div class="my-ycs-menu-shell__inner">
     <a class="my-ycs-menu-shell__logo" href="/" aria-label="Your Color Style home">
       <img src="https://yourcolorstyle.com/cdn/shop/files/your-color-style-logo-01_120x@2x.png?v=1645102456" width="120" height="38" alt="Your Color Style">
@@ -78,11 +102,29 @@
     </button>
     <div class="my-ycs-menu-shell__drawer" id="my-ycs-member-menu">
       <nav class="my-ycs-menu-shell__primary" aria-label="My YCS navigation">
-        <a href="/pages/my-ycs"{% if ycs_menu_section == 'my-ycs' %} class="is-active" aria-current="page"{% endif %}>My YCS</a>
+        <a href="/pages/my-ycs"{% if ycs_menu_path == '/pages/my-ycs' %} class="is-active" aria-current="page"{% endif %}>My YCS</a>
+        {% case ycs_nav_context %}
+        {% when 'wardrobe' %}
+          {% assign ycs_nav_colors_active = false %}
+          {% if ycs_menu_path == '/pages/my-colors' %}{% assign ycs_nav_colors_active = true %}{% endif %}
+          {% render 'ycs-wardrobe-navigation', colors_active: ycs_nav_colors_active %}
+        {% when 'diy' %}
+          <a href="/pages/diy-color-analysis"{% if ycs_menu_path != '/pages/diy-photo-prep' %} class="is-active" aria-current="page"{% endif %}>DIY Color Analysis</a>
+          {% if ycs_nav_tags contains ',DIYMEMBER,' %}<a href="/pages/diy-photo-prep?mode=diy"{% if ycs_menu_path == '/pages/diy-photo-prep' %} class="is-active" aria-current="page"{% endif %}>My Photos</a>{% endif %}
+        {% when 'draping', 'photos' %}
+          {% if ycs_nav_has_draping %}
+            <a href="/pages/draping-studio?view=draping-studio&amp;mode=personal"{% if ycs_nav_context == 'draping' %} class="is-active" aria-current="page"{% endif %}>Draping Studio</a>
+            <a href="/pages/my-photos"{% if ycs_nav_context == 'photos' %} class="is-active" aria-current="page"{% endif %}>My Photos</a>
+          {% endif %}
+          {% if ycs_nav_has_palette %}<a href="/pages/my-colors?view=my-colors-personal">My Colors</a>{% endif %}
+        {% when 'colors' %}
+          <a href="/pages/my-colors?view=my-colors-personal" class="is-active" aria-current="page">My Colors</a>
+        {% when 'professional' %}
         <a href="/pages/learn"{% if ycs_menu_section == 'learn' %} class="is-active" aria-current="page"{% endif %}>Learn</a>
         <a href="/pages/tools"{% if ycs_menu_section == 'tools' %} class="is-active" aria-current="page"{% endif %}>Tools</a>
         <a href="/pages/palettes"{% if ycs_menu_section == 'create' %} class="is-active" aria-current="page"{% endif %}>Palettes</a>
         <a href="/pages/directory"{% if ycs_menu_section == 'directory' %} class="is-active" aria-current="page"{% endif %}>Directory</a>
+        {% endcase %}
       </nav>
       <nav class="my-ycs-menu-shell__utility" aria-label="Account navigation">
         <a href="mailto:support@yourcolorstyle.com">Contact</a>
@@ -92,7 +134,7 @@
   </div>
 </header>
 
-{% unless ycs_menu_section == 'account' or ycs_menu_path == '/pages/learn' or ycs_menu_path == '/pages/tools' or ycs_menu_path == '/pages/palettes' or ycs_menu_path == '/pages/my-palettes' or ycs_menu_path == '/pages/directory' or ycs_menu_path == '/pages/my-ycs' or ycs_menu_path == '/pages/personal-review-assignments' or ycs_menu_path == '/pages/diy-color-analysis' or ycs_menu_path == '/pages/diy-photo-prep' or ycs_menu_path == '/pages/diy-structured-analysis' or ycs_menu_path contains '/pages/certification-' or ycs_menu_path == '/pages/my-wardrobes' or ycs_menu_path == '/pages/my-colors' or ycs_use_original_tool_nav %}
+{% unless ycs_nav_context != 'professional' or ycs_menu_section == 'account' or ycs_menu_path == '/pages/learn' or ycs_menu_path == '/pages/tools' or ycs_menu_path == '/pages/palettes' or ycs_menu_path == '/pages/directory' or ycs_menu_path == '/pages/personal-review-assignments' or ycs_menu_path contains '/pages/certification-' or ycs_use_original_tool_nav %}
   <nav class="my-ycs-submenu" aria-label="{% if page.template_suffix == 'ycs-learning-lesson' %}Lesson navigation{% elsif ycs_menu_section == 'create' %}Palette navigation{% else %}Professional tools navigation{% endif %}">
     <div class="my-ycs-submenu__inner">
       {% if page.template_suffix == 'ycs-learning-lesson' %}
@@ -131,6 +173,8 @@
     var toggle=menu.querySelector('.my-ycs-menu-shell__toggle');
     var label=menu.querySelector('[data-menu-label]');
     toggle.addEventListener('click',function(){var open=menu.classList.toggle('is-open');toggle.setAttribute('aria-expanded',open?'true':'false');label.textContent=open?'Close':'Menu';});
+    menu.addEventListener('keydown',function(event){if(event.key==='Escape'&&menu.classList.contains('is-open')){toggle.click();toggle.focus();}});
+    menu.addEventListener('click',function(event){if(event.target.closest('a[data-wardrobe-collection]')&&menu.classList.contains('is-open'))toggle.click();});
     if(menu.hasAttribute('data-original-tools-nav')){
       var contextualNav=menu.parentElement;
       var globalLabels=['my ycs','tools','contact','my account'];

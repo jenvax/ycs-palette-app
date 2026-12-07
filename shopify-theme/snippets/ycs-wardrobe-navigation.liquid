@@ -1,10 +1,6 @@
-<nav class="my-ycs-submenu" aria-label="Wardrobe navigation">
-  <div class="my-ycs-submenu__inner">
     <a href="/pages/my-wardrobes"{% unless colors_active %} class="is-active" aria-current="page" data-wardrobe-collection data-section="overview"{% endunless %}>Overview</a>
     <a href="/pages/my-wardrobes?collection=items"{% unless colors_active %} data-wardrobe-collection data-section="items"{% endunless %}>My Items</a>
     <a href="/pages/my-wardrobes?collection=wardrobes"{% unless colors_active %} data-wardrobe-collection data-section="wardrobes"{% endunless %}>My Wardrobes</a>
     <a href="/pages/my-wardrobes?collection=outfits"{% unless colors_active %} data-wardrobe-collection data-section="outfits"{% endunless %}>My Outfits</a>
     <a href="/pages/my-colors"{% if colors_active %} class="is-active" aria-current="page"{% endif %}>My Colors</a>
     <a href="/pages/my-wardrobes?collection=guide"{% unless colors_active %} data-wardrobe-collection data-section="guide"{% endunless %}>Wardrobe Guide</a>
-  </div>
-</nav>

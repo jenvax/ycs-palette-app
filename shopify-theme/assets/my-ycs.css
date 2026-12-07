@@ -129,6 +129,12 @@ div:has(> .my-ycs-menu-shell) > a {
   gap: 12px !important;
 }
 
+@media (min-width: 1101px) {
+  .my-ycs-menu-shell[data-app-context="wardrobe"] .my-ycs-menu-shell__logo { margin-right: 24px !important; }
+  .my-ycs-menu-shell[data-app-context="wardrobe"] .my-ycs-menu-shell__primary { gap: 4px !important; }
+  .my-ycs-menu-shell[data-app-context="wardrobe"] .my-ycs-menu-shell__primary a { padding-inline: 9px !important; }
+}
+
 .my-ycs-menu-shell__primary a,
 .my-ycs-menu-shell__utility a {
   display: inline-flex !important;

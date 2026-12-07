@@ -1,7 +1,7 @@
-{% render 'ycs-wardrobe-workspace' %}
+{% render 'ycs-wardrobe-workspace', tutorial_video: section.settings.tutorial_video %}
 {% schema %}
 {
   "name": "My Wardrobes",
-  "settings": []
+  "settings": [{ "type": "video", "id": "tutorial_video", "label": "Wardrobe Builder tutorial video" }]
 }
 {% endschema %}

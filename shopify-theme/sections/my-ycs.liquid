@@ -24,7 +24,7 @@
   {% if ycs_member_tags contains ',YCSMEMBER,' and ycs_certification_access == false %}
     {% assign ycs_color_review_access = true %}
   {% endif %}
-  {% if ycs_member_tags contains ',DRAPINGSTUDIO,' %}
+  {% if ycs_member_tags contains ',DRAPINGSTUDIO,' or ycs_member_tags contains ',DRAPINGSTUDIOSTARTER,' %}
     {% assign ycs_has_draping_studio = true %}
   {% endif %}
   {% assign ycs_owned_palette_codes = 'CWL,CWM,CWD,CCL,CCM,CCD,SWL,SWM,SWD,SCL,SCM,SCD,LO,MO,DO,CWLG,CWMG,CWDG,SWLG,SWMG,SWDG' | split: ',' %}
@@ -40,8 +40,6 @@
 <section class="ycs-member-hub">
   <div class="ycs-member-hub__topnav">
     {% render 'my-ycs-logo' %}
-    <a href="{{ routes.account_url }}" class="ycs-member-hub__back">Back to My Account</a>
-    <a href="mailto:support@yourcolorstyle.com" class="ycs-member-hub__back">Contact</a>
   </div>
 
   {% if customer == nil %}
@@ -56,94 +54,35 @@
   {% else %}
     {% assign ycs_member_first_name = customer.first_name | default: customer.name | split: ' ' | first %}
     <header class="ycs-member-hub__header">
-      <p class="ycs-member-hub__kicker">Your Color Style</p>
-      <h1>Welcome back, {{ ycs_member_first_name | escape }}</h1>
-      <p><em>Everything you need to learn, analyze, create, and grow with Your Color Style.</em></p>
+      <h1>Welcome{% if ycs_member_first_name != blank %}, {{ ycs_member_first_name | escape }}{% endif %}!</h1>
+      <p>Your personal space to discover your colors, explore new possibilities and build a wardrobe you love.</p>
     </header>
 
     {% capture wardrobe_beta %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
-    {% assign ycs_dashboard_admin = false %}
-    {% if ycs_member_tags contains ',YCS_ADMIN,' %}
-      {% assign ycs_dashboard_admin = true %}
-    {% endif %}
-
-    {% capture ycs_draping_dashboard_card %}
-      <article class="ycs-member-card ycs-member-card--personal">
-        <div class="ycs-member-card__accent ycs-member-card__accent--create"></div>
-        <div class="ycs-member-card__body">
-          <h2>Photo Draping Studio</h2>
-          <p class="ycs-member-card__subtitle">See yourself alongside the colors in your purchased digital palettes. Compare shades to discover your favorites.</p>
-          <a href="/pages/draping-studio?view=draping-studio&amp;mode=personal" class="ycs-member-hub__button">Open Draping Studio</a>
-        </div>
-      </article>
-    {% endcapture %}
-
-    <div class="ycs-member-hub__grid ycs-member-hub__grid--consumer{% if ycs_dashboard_admin %} ycs-member-hub__grid--admin{% endif %}">
-      {% if ycs_diy_access %}
-        <article class="ycs-member-card ycs-member-card--diy">
-          <div class="ycs-member-card__accent ycs-member-card__accent--diy"></div>
-          <div class="ycs-member-card__body">
-            <h2>DIY Color Analysis</h2>
-            <p class="ycs-member-card__subtitle">Learn the Your Color Style method and discover your best colors through a guided, step-by-step analysis of your own coloring.</p>
-            <a href="/pages/diy-color-analysis" class="ycs-member-hub__button" data-diy-analysis-button data-customer-id="{{ customer.id }}">Start My Color Analysis</a>
-          </div>
-        </article>
+    {% assign wardrobe_owned = false %}
+    {% if wardrobe_beta == 'true' %}{% assign wardrobe_owned = true %}{% endif %}
+    {% assign ycs_colors_owned = ycs_has_owned_palettes %}
+    {% if wardrobe_owned %}{% assign ycs_colors_owned = true %}{% endif %}
+    <section aria-labelledby="ycs-personal-heading">
+      <h2 class="ycs-member-hub__section-heading" id="ycs-personal-heading">Personal Color &amp; Wardrobe</h2>
+      <p class="ycs-hub-section-description">Discover your best colors and bring them to life in your everyday wardrobe.</p>
+      <div class="ycs-member-hub__grid ycs-member-hub__grid--consumer">
+        {% render 'my-ycs-product-card', product_handle: 'diy-color-analysis-online', title: 'DIY Color Analysis', description: 'Discover your personal color type with a guided color analysis that helps you identify your depth, undertone and chroma.', owned: ycs_diy_access, app_url: '/pages/diy-color-analysis', open_label: 'Open DIY Color Analysis', explore_url: '/products/diy-color-analysis-online', explore_label: 'Explore DIY Color Analysis', track_diy: true %}
+        {% render 'my-ycs-product-card', product_handle: 'digital-color-palettes', title: 'My Colors', description: 'Explore your digital color palettes and discover the colors you love wearing.', owned: ycs_colors_owned, app_url: '/pages/my-colors?view=my-colors-personal', open_label: 'Explore My Colors', explore_url: '/products/digital-color-palettes', explore_label: 'Explore Digital Color Palettes' %}
+        {% render 'my-ycs-product-card', product_handle: 'photo-draping-studio', title: 'Draping Studio', description: 'Virtually try on colors using your own photo, compare shades side by side and discover which colors bring out your best.', owned: ycs_has_draping_studio, app_url: '/pages/draping-studio?view=draping-studio&mode=personal', open_label: 'Open Draping Studio', explore_url: '/products/photo-draping-studio', explore_label: 'Explore Draping Studio' %}
+        {% render 'my-ycs-product-card', product_handle: 'wardrobe-builder', title: 'Wardrobe Builder', description: 'Create a virtual collection of your clothes, discover color-coordinated outfits and build wardrobes that work beautifully together.', note: 'Includes the Wardrobe Guide.', owned: wardrobe_owned, app_url: '/pages/my-wardrobes', open_label: 'Open Wardrobe Builder', explore_url: '/products/wardrobe-builder', explore_label: 'Explore Wardrobe Builder' %}
+      </div>
+      {% if ycs_diy_access or ycs_has_draping_studio %}
+        <aside class="ycs-hub-photos">
+          <div><h3>My Photos</h3><p>Upload and manage the photos you use for personal color analysis and virtual draping.</p></div>
+          <a href="{% if ycs_has_draping_studio %}/pages/my-photos{% else %}/pages/diy-photo-prep?mode=diy{% endif %}">View My Photos</a>
+        </aside>
       {% endif %}
-
-      {% if ycs_has_owned_palettes or ycs_dashboard_admin %}
-        <article class="ycs-member-card ycs-member-card--personal">
-          <div class="ycs-member-card__accent ycs-member-card__accent--create"></div>
-          <div class="ycs-member-card__body">
-            <h2>My Color Palettes</h2>
-            <p class="ycs-member-card__subtitle">Open the digital color palettes you have purchased from Your Color Style.</p>
-            <a href="/pages/my-palettes?view=owned" class="ycs-member-hub__button">View My Palettes</a>
-          </div>
-        </article>
-      {% endif %}
-
-        <article class="ycs-member-card ycs-member-card--professional">
-          <div class="ycs-member-card__accent ycs-member-card__accent--analyze"></div>
-          <div class="ycs-member-card__body">
-            <h2>Wardrobe Builder</h2>
-            <p class="ycs-member-card__subtitle">Organize wardrobe pieces by palette color and put together outfits.</p>
-            {% if wardrobe_beta == 'true' %}
-              <a href="/pages/my-wardrobes" class="ycs-member-hub__button">Open Wardrobe Builder</a>
-            {% else %}
-              <a href="/products/wardrobe-builder" class="ycs-member-hub__button">Unlock Wardrobe Builder</a>
-            {% endif %}
-          </div>
-        </article>
-      {% if ycs_dashboard_admin %}
-        {{ ycs_draping_dashboard_card }}
-      {% endif %}
-
-      {% if ycs_has_owned_palettes and ycs_has_draping_studio == false and ycs_dashboard_admin == false %}
-        <article class="ycs-member-card ycs-member-card--personal">
-          <div class="ycs-member-card__accent ycs-member-card__accent--create"></div>
-          <div class="ycs-member-card__body">
-            <h2>Photo Draping Studio</h2>
-            <p class="ycs-member-card__subtitle">See yourself in the colors of your digital palettes. Compare shades side by side with your photo to discover your best colors.</p>
-            <a href="/products/photo-draping-studio" class="ycs-member-hub__button">Unlock for $10</a>
-          </div>
-        </article>
-      {% endif %}
-
-      {% if ycs_professional_access == false and ycs_has_draping_studio %}
-        <article class="ycs-member-card ycs-member-card--personal">
-          <div class="ycs-member-card__accent ycs-member-card__accent--create"></div>
-          <div class="ycs-member-card__body">
-            <h2>My Photos</h2>
-            <p class="ycs-member-card__subtitle">Upload, select, and adjust your photos for the Photo Draping Studio.</p>
-            <a href="/pages/my-photos" class="ycs-member-hub__button">Open My Photos</a>
-          </div>
-        </article>
-
-        {{ ycs_draping_dashboard_card }}
-      {% endif %}
-    </div>
+    </section>
 
     <section class="ycs-member-hub__professional ycs-member-hub__professional--separated" aria-labelledby="ycs-professional-heading">
-      <h2 class="ycs-member-hub__section-heading" id="ycs-professional-heading">YCS Professional</h2>
+      <h2 class="ycs-member-hub__section-heading" id="ycs-professional-heading">Professional Color Analysis</h2>
+      <p class="ycs-hub-section-description">Develop your color analysis skills and access professional tools and resources.</p>
       <div class="ycs-member-hub__grid">
         <article class="ycs-member-card ycs-member-card--neutral">
           <div class="ycs-member-card__accent ycs-member-card__accent--learn"></div>
@@ -239,7 +178,7 @@
         try {
           var diyProgressKey = 'ycs_diy_analysis_started_' + diyButton.dataset.customerId;
           if (localStorage.getItem(diyProgressKey) === 'true') {
-            diyButton.textContent = 'Continue My Color Analysis';
+            diyButton.textContent = 'Continue Your Analysis';
           }
           diyButton.addEventListener('click', function () {
             localStorage.setItem(diyProgressKey, 'true');
@@ -343,9 +282,9 @@
   .ycs-member-hub__header h1 {
     margin: 0 0 12px;
     color: var(--ycs-dashboard-navy);
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 42px;
-    font-weight: 400;
+    font-family: var(--my-ycs-sans);
+    font-size: 36px;
+    font-weight: 600;
     line-height: 1.14;
     letter-spacing: 0;
   }
@@ -368,12 +307,23 @@
   }
 
   .ycs-member-hub__grid--consumer {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
   }
 
-  .ycs-member-hub__grid--admin > .ycs-member-card--diy {
-    order: 1;
-  }
+  .ycs-hub-section-description { margin: 0 0 14px; color: var(--my-ycs-text); }
+  .ycs-member-hub .ycs-member-card--product { display: flex; flex-direction: column; border-radius: 8px; }
+  .ycs-member-hub .ycs-member-card--product .ycs-member-card__body { display: flex; flex-direction: column; min-height: 0; padding: 14px; gap: 8px; flex: 1; }
+  .ycs-member-card--product h3, .ycs-hub-photos h3 { margin: 0; color: var(--my-ycs-ink); font-size: 17px; font-weight: 600; }
+  .ycs-member-card--product small { color: var(--my-ycs-text); }
+  .ycs-member-card--product .ycs-member-hub__button { margin-top: auto; text-align: center; }
+  .ycs-member-card__art { display: grid; place-items: center; height: 96px; background: #f5f4f2; color: var(--my-ycs-violet); }
+  .ycs-member-card__art img { display: block; width: 100%; height: 96px; object-fit: contain; }
+  .ycs-member-hub .ycs-member-hub__button--secondary { background: #fff; color: var(--my-ycs-violet); border: 1px solid currentColor; }
+  .ycs-member-hub .ycs-member-hub__button--secondary:hover { background: var(--my-ycs-subnav); color: var(--my-ycs-violet); }
+  .ycs-hub-photos { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-top: 16px; padding-block: 10px; }
+  .ycs-hub-photos p { margin: 3px 0 0; color: var(--my-ycs-text); }
+  .ycs-hub-photos a { display: inline-flex; align-items: center; min-height: 44px; color: var(--my-ycs-violet); font-weight: 600; }
 
   .ycs-member-hub__professional--separated {
     margin-top: 44px;
@@ -382,11 +332,11 @@
   }
 
   .ycs-member-hub__section-heading {
-    margin: 0 0 22px;
+    margin: 0 0 6px;
     color: var(--ycs-dashboard-navy);
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 30px;
-    font-weight: 400;
+    font-family: var(--my-ycs-sans);
+    font-size: 24px;
+    font-weight: 600;
     line-height: 1.2;
     letter-spacing: 0;
   }

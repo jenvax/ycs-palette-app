@@ -211,9 +211,6 @@ data-is-sample-user="{% if is_sample_user %}true{% else %}false{% endif %}"
       {% if is_my_photos_page %}
         <nav class="ycs-photo-prep-tool-nav" aria-label="My photo tools">
           {% render 'my-ycs-logo' %}
-          <a href="/pages/tools" class="ycs-photo-prep-back">Tools</a>
-          <a href="/pages/my-photos" class="ycs-photo-prep-back is-active" aria-current="page">My Photos</a>
-          <a href="/pages/draping-studio?view=draping-studio&mode=personal" class="ycs-photo-prep-back">Draping Studio</a>
         </nav>
       {% elsif can_use_client_management and is_personal_mode_request != true %}
         <nav class="ycs-photo-prep-tool-nav" aria-label="Color analysis tools">
@@ -227,7 +224,7 @@ data-is-sample-user="{% if is_sample_user %}true{% else %}false{% endif %}"
           <a id="ycs-photo-prep-lip-nav" href="/pages/tools-lip-draping" class="ycs-photo-prep-back" hidden>Lip &amp; Draping Studio</a>
         </nav>
       {% endif %}
-      {% unless can_use_client_management and is_personal_mode_request != true %}
+      {% unless is_my_photos_page or can_use_client_management and is_personal_mode_request != true %}
         <nav class="ycs-photo-prep-tool-nav" aria-label="Photo draping tools">
           {% render 'my-ycs-logo' %}
           <a href="{{ routes.account_url }}" class="ycs-photo-prep-back">My Account</a>

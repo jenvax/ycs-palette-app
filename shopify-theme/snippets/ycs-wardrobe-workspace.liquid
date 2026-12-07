@@ -8,7 +8,7 @@
   {% assign guide_admin = false %}
   {% if palette_access_string contains ',YCS_ADMIN,' %}{% assign guide_admin = true %}{% endif %}
   {{ 'ycs-wardrobe-management.css' | asset_url | stylesheet_tag }}
-  {% unless item_modal_only %}{% render 'my-ycs-logo' %}{% render 'ycs-personal-color-editor' %}{% endunless %}
+  {% unless item_modal_only %}{% render 'ycs-personal-color-editor' %}{% endunless %}
   <div
     class="ycs-wardrobes ycs-wardrobes--workspace"
     id="ycs-wardrobes"
@@ -17,8 +17,16 @@
     data-guide-admin="{{ guide_admin }}"
   >
 
-    {% unless item_modal_only %}{% render 'ycs-wardrobe-navigation' %}{% endunless %}
 
+    {% unless item_modal_only %}{% render 'my-ycs-logo' %}{% endunless %}
+    {% if tutorial_video != blank and item_modal_only != true %}
+      <template data-wardrobe-tutorial-content>
+        <section id="wardrobe-tutorials" class="ycs-overview-section" aria-labelledby="wardrobe-tutorials-heading">
+          <h2 id="wardrobe-tutorials-heading" tabindex="-1">How to Use Wardrobe Builder</h2>
+          {{ tutorial_video | video_tag: controls: true, preload: 'metadata' }}
+        </section>
+      </template>
+    {% endif %}
     <header class="ycs-wardrobes__header">
       <div>
         <h1 data-wardrobe-heading tabindex="-1">Wardrobe Builder</h1>
@@ -187,7 +195,7 @@
   }
 
   .ycs-wardrobes--workspace {
-    padding: 140px 18px 48px;
+    padding: 102px 18px 48px;
   }
 
   .ycs-wardrobes__button {
@@ -713,7 +721,7 @@
 
   @media (max-width: 1100px) {
     .ycs-wardrobes--workspace {
-      padding-top: 132px;
+      padding-top: 88px;
     }
   }
 
@@ -1868,7 +1876,11 @@
     }
 
     function renderCollection(section) {
-      if (section === 'guide') return guide.markup();
+      if (section === 'guide') {
+        const params = new URLSearchParams(location.search);
+        const landing = !['module', 'lesson', 'manage', 'edit'].some((key) => params.has(key));
+        return guide.markup() + (landing ? root.querySelector('[data-wardrobe-tutorial-content]')?.innerHTML || '' : '');
+      }
       if (!wardrobesReady) return '';
       const wardrobes = state.wardrobes;
       const outfits = wardrobes.flatMap((wardrobe) => (wardrobe.outfits || []).map((outfit) => ({ wardrobe, outfit })));
@@ -2000,7 +2012,9 @@
           (matching.map((entry) => libraryOutfitCard(entry, true)).join('') ||
           `<p class="ycs-lookbook-empty" role="status">${query || lookbookWardrobe || lookbookFavorites ? 'No outfits match these filters.' : itemId ? 'No saved outfits use this item yet.' : 'No saved outfits yet.'}</p>`) + '</div>';
       }
-      return renderOverview(items, wardrobes, outfits);
+      const tutorials = root.querySelector('[data-wardrobe-tutorial-content]');
+      return renderOverview(items, wardrobes, outfits) + (tutorials
+        ? '<p><a class="ycs-dashboard-resource-link" href="/pages/my-wardrobes?collection=guide#wardrobe-tutorials" data-wardrobe-collection>How to Use Wardrobe Builder</a></p>' : '');
     }
 
     function render() {
@@ -2053,7 +2067,7 @@
       const hasLibraryItems = unassignedItems.length > 0 || state.wardrobes.some(({ items }) => items.length > 0);
       root.querySelector('[data-library-add]').hidden = !itemLibrary || !wardrobesReady || !hasLibraryItems;
       const activeSection = wardrobe ? 'wardrobes' : Object.hasOwn(titles, section) ? section : 'overview';
-      root.querySelectorAll('.my-ycs-submenu [data-section]').forEach((link) => {
+      root.querySelectorAll('[data-my-ycs-menu][data-app-context="wardrobe"] [data-section]').forEach((link) => {
         const selected = link.dataset.section === activeSection;
         link.classList.toggle('is-active', selected);
         if (selected) link.setAttribute('aria-current', wardrobe ? 'location' : 'page');
@@ -2068,6 +2082,7 @@
           bodyEl.innerHTML = renderCollection(section);
           loadOverviewColors();
           if (section === 'guide') guide.hydrate();
+          if (section === 'guide' && location.hash === '#wardrobe-tutorials') bodyEl.querySelector('#wardrobe-tutorials')?.scrollIntoView();
           return;
         }
         if (!wardrobesReady) {
@@ -2857,8 +2872,9 @@
           history.replaceState(null, '', collection.href);
         } else history.pushState(null, '', collection.href);
         render();
-        const guideHeading = new URLSearchParams(location.search).has('lesson')
-          ? root.querySelector('[data-guide-lesson-heading]') : root.querySelector('[data-guide-module-heading]');
+        const guideHeading = location.hash === '#wardrobe-tutorials' ? bodyEl.querySelector('#wardrobe-tutorials-heading')
+          : new URLSearchParams(location.search).has('lesson')
+            ? root.querySelector('[data-guide-lesson-heading]') : root.querySelector('[data-guide-module-heading]');
         (guideHeading || root.querySelector('[data-wardrobe-heading]')).focus();
         return;
       }

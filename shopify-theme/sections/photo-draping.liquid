@@ -132,9 +132,6 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
     <div class="ycs-drape-topnav">
       {% if is_my_ycs_draping_page %}
         {% render 'my-ycs-logo' %}
-        <a href="/pages/tools" class="ycs-drape-back-link">Tools</a>
-        <a href="/pages/my-photos" class="ycs-drape-back-link">My Photos</a>
-        <a href="/pages/draping-studio?view=draping-studio&mode=personal" class="ycs-drape-back-link is-active" aria-current="page">Draping Studio</a>
       {% else %}
         <a href="{{ routes.account_url }}" class="ycs-drape-back-link">My Account</a>
         <a href="/pages/my-palettes" class="ycs-drape-back-link">My Color Palettes</a>

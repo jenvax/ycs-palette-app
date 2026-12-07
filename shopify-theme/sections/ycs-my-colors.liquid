@@ -1,7 +1,10 @@
-{% render 'my-ycs-logo' %}
 {{ 'ycs-wardrobe-management.css' | asset_url | stylesheet_tag }}
 {% capture wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
-{% if wardrobe_access == 'true' %}{% render 'ycs-wardrobe-navigation', colors_active: true %}{% endif %}
+{% assign color_context = 'colors' %}
+{% if wardrobe_access == 'true' and template.suffix != 'my-colors-personal' %}
+  {% assign color_context = 'wardrobe' %}
+{% endif %}
+{% render 'my-ycs-logo', app_context: color_context %}
 <section class="ycs-management-page" data-my-colors data-palette-tags="{{ customer.tags | join: ',' | upcase | escape }}" data-wardrobe-access="{{ wardrobe_access | strip }}">
   <header class="ycs-management-header">
     <div><h1>My Colors</h1><p>Explore your palettes and collect the colors you love.</p></div>
@@ -9,7 +12,7 @@
   </header>
   {% if customer %}
     <div class="ycs-management-tabs" role="group" aria-label="Color collections">
-      {% if wardrobe_access == 'true' %}<button type="button" data-library-source="wardrobe" aria-pressed="false">Wardrobe Colors</button>{% endif %}
+      {% if color_context == 'wardrobe' %}<button type="button" data-library-source="wardrobe" aria-pressed="false">Wardrobe Colors</button>{% endif %}
       <button type="button" data-library-source="palette" aria-pressed="false">My Digital Palettes</button>
       <button type="button" data-library-source="saved" aria-pressed="false">My Saved Colors</button>
     </div>
@@ -47,7 +50,7 @@
   {% endif %}
 </section>
 <style>
-  [data-my-colors] { padding-block: 140px 48px; color: var(--my-ycs-ink); }
+  [data-my-colors] { padding-block: 102px 48px; color: var(--my-ycs-ink); }
   .ycs-wardrobe-palette { margin: 14px 0; padding: 12px; border: 1px solid var(--my-ycs-border); border-radius: 8px; }
   .ycs-wardrobe-palette h3 { margin: 0; color: var(--my-ycs-ink); font-size: 17px; }
   .ycs-wardrobe-palette p { margin: 2px 0 8px; font-size: 13px; color: var(--my-ycs-text); }
@@ -57,7 +60,6 @@
   .ycs-wardrobe-palette-bar button:focus-visible { z-index: 1; outline: 2px solid var(--my-ycs-violet); outline-offset: 1px; }
   .ycs-color-library-heading { margin-bottom: 12px; }
   .ycs-color-library-heading p { margin: 4px 0 0; color: var(--my-ycs-text); }
-  @media (max-width: 1100px) { [data-my-colors] { padding-top: 132px; } }
   [data-my-colors] [hidden] { display: none !important; }
   .ycs-color-library-heading h2 { margin: 0; font-size: 23px; font-weight: 600; color: var(--my-ycs-ink); }
   .ycs-color-library-heading p:empty { display: none; }
