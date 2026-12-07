@@ -1,32 +1,39 @@
 {% render 'my-ycs-logo' %}
 {{ 'ycs-wardrobe-management.css' | asset_url | stylesheet_tag }}
-{% if customer %}{% render 'ycs-wardrobe-navigation', colors_active: true %}{% endif %}
 {% capture wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
-<section class="page-width" data-my-colors data-palette-tags="{{ customer.tags | join: ',' | upcase | escape }}" data-wardrobe-access="{{ wardrobe_access | strip }}">
+{% if wardrobe_access == 'true' %}{% render 'ycs-wardrobe-navigation', colors_active: true %}{% endif %}
+<section class="ycs-management-page" data-my-colors data-palette-tags="{{ customer.tags | join: ',' | upcase | escape }}" data-wardrobe-access="{{ wardrobe_access | strip }}">
   <header class="ycs-management-header">
     <div><h1>My Colors</h1><p>Explore your palettes and collect the colors you love.</p></div>
+    {% if customer %}<button type="button" class="ycs-management-button" data-add-color hidden>+ Create Color</button>{% endif %}
   </header>
   {% if customer %}
-    <div class="ycs-color-sources" role="group" aria-label="Color source">
+    <div class="ycs-management-segments ycs-color-source-tabs" role="group" aria-label="Color source">
+      {% if wardrobe_access == 'true' %}<button type="button" data-library-source="wardrobe" aria-pressed="false">Wardrobe Colors</button>{% endif %}
       <button type="button" data-library-source="palette" aria-pressed="false">My Digital Palettes</button>
       <button type="button" data-library-source="saved" aria-pressed="false">My Saved Colors</button>
     </div>
-    <header class="ycs-management-header ycs-color-library-heading">
-      <div><h2 data-library-heading></h2><p data-library-description hidden>Explore colors you've used and colors you've created.</p><p data-library-total aria-live="polite"></p></div>
-      <label class="ycs-management-toolbar" data-library-palette hidden><select name="palette" form="ycs-color-library-search" aria-label="Digital palette"></select></label>
-      <button type="button" class="ycs-management-button" data-add-color hidden>+ Create Color</button>
+    <header class="ycs-color-library-heading">
+      <div><h2 data-library-heading></h2><p data-library-description hidden>Explore colors you've used and colors you've created.</p></div>
     </header>
-    <form id="ycs-color-library-search" class="ycs-management-toolbar" data-color-search hidden>
+    <form id="ycs-color-library-search" class="ycs-management-toolbar ycs-management-filter-row" data-color-search hidden>
+      <label data-library-palette hidden><select name="palette" aria-label="Digital palette"></select></label>
+      <label data-wardrobe-color-control hidden><select name="wcWardrobe" aria-label="Wardrobe"><option value="">All Items</option></select></label>
+      <label data-wardrobe-color-control hidden><select name="wcOwnership" aria-label="Item ownership"><option value="owned">Owned Items</option><option value="wishlist">Wish List</option><option value="all">All Items</option></select></label>
+      <label data-wardrobe-color-control hidden><select name="wcSort" aria-label="Sort wardrobe colors"><option value="used">Most Used</option><option value="name">Color Name</option></select></label>
       <input type="search" name="q" placeholder="Search colors..." aria-label="Search colors">
       <label data-library-sort><select name="sort" aria-label="Sort colors"><option value="recent">Most recent</option><option value="name">Name</option><option value="hex">HEX</option></select></label>
       <label data-library-color-source hidden><select name="colorSource" aria-label="Color source"><option value="">All Color Sources</option><option value="palette">Palette Colors</option><option value="custom">Custom Colors</option></select></label>
       <label data-library-category hidden><select name="category" aria-label="Color category"></select></label>
       <label data-library-usage hidden><select name="usage" aria-label="Color usage"><option value="">All Colors</option><option value="used">Used</option><option value="unused">Unused</option></select></label>
     </form>
+    <section class="ycs-wardrobe-palette" data-wardrobe-color-summary hidden></section>
+    <div data-wardrobe-color-empty hidden></div>
     <p data-color-status role="status"></p>
     <div data-empty-colors hidden></div>
     <p data-no-palettes hidden>Explore the <a href="/products/digital-color-palettes">Digital Color Palettes</a> to find shades selected for your color type.</p>
-    <ul data-color-results></ul>
+    <p class="ycs-management-result-count" data-library-total aria-live="polite"></p>
+    <ul class="ycs-management-grid" data-color-results></ul>
     <button type="button" class="ycs-management-button ycs-management-button--secondary" data-more-colors hidden>Load more</button>
     {% render 'ycs-personal-color-editor' %}
     <script type="module">
@@ -34,38 +41,38 @@
       import { startMyColors } from {{ 'ycs-my-colors.js' | asset_url | json }};
       import { managementEmptyState } from {{ 'ycs-wardrobe-management.js' | asset_url | json }};
       import { renderGarment } from {{ 'ycs-wardrobe-runtime.js' | asset_url | json }};
-      startMyColors(bindColorPicker, managementEmptyState, renderGarment);
+      import { cardActionFooter } from {{ 'ycs-management-cards.js' | asset_url | json }};
+      startMyColors(bindColorPicker, managementEmptyState, renderGarment, cardActionFooter);
     </script>
   {% else %}
     <a href="{{ routes.account_login_url }}">Sign in to use My Colors</a>
   {% endif %}
 </section>
 <style>
-  [data-my-colors] { width: min(100%, 1180px); max-width: none; margin-inline: auto; padding: 140px 18px 48px; box-sizing: border-box; color: var(--my-ycs-ink); }
+  [data-my-colors] { padding-block: 140px 48px; color: var(--my-ycs-ink); }
+  .ycs-color-source-tabs { margin-bottom: 16px; }
+  .ycs-wardrobe-palette { margin: 14px 0; padding: 12px; border: 1px solid var(--my-ycs-border); border-radius: 8px; }
+  .ycs-wardrobe-palette h3 { margin: 0; color: var(--my-ycs-ink); font-size: 17px; }
+  .ycs-wardrobe-palette p { margin: 2px 0 8px; font-size: 13px; color: var(--my-ycs-text); }
+  .ycs-wardrobe-palette-scroll { overflow-x: auto; padding: 4px; }
+  .ycs-wardrobe-palette-bar { display: flex; min-width: var(--bar-min, 100%); min-height: 30px; isolation: isolate; }
+  .ycs-wardrobe-palette-bar button { padding: 0; min-width: 0; border: 0; box-shadow: inset 0 0 0 1px #12253f22; cursor: pointer; }
+  .ycs-wardrobe-palette-bar button:focus-visible { z-index: 1; outline: 2px solid var(--my-ycs-violet); outline-offset: 1px; }
+  .ycs-color-library-heading { margin-bottom: 12px; }
+  .ycs-color-library-heading p { margin: 4px 0 0; color: var(--my-ycs-text); }
   @media (max-width: 1100px) { [data-my-colors] { padding-top: 132px; } }
   [data-my-colors] [hidden] { display: none !important; }
-  [data-color-search] { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  [data-color-search] input[type="search"] { flex: 1 1 220px; width: auto; padding-inline: 12px; }
-  [data-my-colors] .ycs-management-toolbar select { width: auto; max-width: 100%; padding: 0 34px 0 12px; }
   .ycs-color-library-heading h2 { margin: 0; font-size: 23px; font-weight: 600; color: var(--my-ycs-ink); }
   .ycs-color-library-heading p:empty { display: none; }
   [data-my-colors] label { display: grid; gap: 4px; }
   [data-my-colors] .ycs-picker-controls { width: 100%; }
-  [data-color-results] { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  [data-color-results] { list-style: none; margin: 0 0 12px; --management-columns: 6; --management-tablet-columns: 4; }
   [data-color-results] li { position: relative; display: flex; min-width: 0; padding: 8px; }
   [data-my-colors] .ycs-color-card { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 4px; padding: 0; border: 0; background: transparent; text-align: left; color: var(--my-ycs-ink); overflow-wrap: anywhere; cursor: pointer; }
   .ycs-color-card__swatch { width: 100%; aspect-ratio: 1.6; border: 1px solid #13263e33; border-radius: 6px; }
   .ycs-color-card__name { font-weight: 500; }
   [data-color-results] > li { display: flex; flex-direction: column; }
-  .ycs-color-card-actions:empty { visibility: hidden; }
   .ycs-color-card small { color: var(--my-ycs-text); }
-  .ycs-color-sources { display: flex; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--my-ycs-border); margin-bottom: 20px; }
-  .ycs-color-sources button { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 8px 0; min-height: 44px; color: var(--my-ycs-text); font: inherit; font-weight: 500; cursor: pointer; }
-  .ycs-color-sources button[aria-pressed="true"] { color: var(--my-ycs-violet); border-bottom-color: var(--my-ycs-violet); }
-  .ycs-color-sources button:focus-visible, .ycs-color-card:focus-visible { outline: 2px solid var(--my-ycs-violet); outline-offset: 2px; }
-  @media (max-width: 1080px) { [data-color-results] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  @media (max-width: 760px) { [data-color-results] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 540px) { [data-color-results] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 {% schema %}
 {"name":"My Colors","settings":[]}

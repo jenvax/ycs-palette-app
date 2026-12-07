@@ -65,7 +65,7 @@
       </div>
       <div data-viewer-context hidden>
         <details data-viewer-items hidden>
-          <summary><span>My Items in This Color</span><span data-viewer-item-count></span></summary>
+          <summary><span>My Items in This Color <small data-viewer-item-scope></small></span><span data-viewer-item-count></span></summary>
           <div data-viewer-item-grid></div>
           <a hidden target="_top">View all items in this color</a>
         </details>
@@ -271,7 +271,9 @@
   .ycs-color-trash:is(:hover, :focus-visible) { background: #fff4f5; color: #a02347; }
   [data-viewer-items]:not([hidden]) { border-top: 1px solid #12253f26; }
   [data-viewer-items] summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 44px; }
-  [data-viewer-item-count] { color: #505868; }
+  [data-viewer-item-count], [data-viewer-item-scope] { color: #505868; }
+  [data-viewer-item-scope]:not(:empty) { display: block; font-size: 12px; }
+  [data-viewer-item-scope]:empty { display: none; }
   .ycs-color-page .ycs-combo-drawer:not(.is-open) { visibility: hidden; }
   .ycs-color-page:has(.ycs-combo-drawer.is-open) .ycs-color-dock { visibility: hidden; }
   .ycs-color-page { --my-ycs-violet: #5c31bd; --my-ycs-violet-strong: #6546ce; --my-ycs-border: #e7e3f0; --my-ycs-ink: #12253f; --my-ycs-sans: Poppins, Arial, sans-serif; }
@@ -1092,6 +1094,9 @@ if (favoriteBtn) {
         if (color?.colorId) selection.set('colorId', color.colorId);
       }
       if (fromColors) selection.set('from', 'my-colors');
+      for (const field of ['wcWardrobe', 'wcOwnership', 'wcSnapshot']) {
+        if (params.has(field)) selection.set(field, params.get(field));
+      }
       const query = new URLSearchParams({
         mode: 'personal', hex, colorName: name,
         returnUrl: viewerPath + '?' + selection, viewerColor: '1'

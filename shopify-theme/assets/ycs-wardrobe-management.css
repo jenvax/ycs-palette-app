@@ -102,3 +102,56 @@
   .ycs-management-header.ycs-management-header, .ycs-management-empty--illustrated { grid-template-columns: minmax(0, 1fr); }
   .ycs-management-empty { padding: 16px; }
 }
+
+.ycs-management-page.ycs-management-page {
+  --management-gap: 12px;
+  --management-preview: #f5f4f2;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1180px;
+  padding-inline: 18px;
+  margin-inline: auto;
+}
+.ycs-management-page .ycs-management-header.ycs-management-header { grid-template-columns: minmax(0, 1fr) auto; }
+.ycs-management-page .ycs-management-header > button { width: auto; justify-self: end; max-width: 100%; }
+.ycs-management-page .ycs-management-header h1 { overflow-wrap: anywhere; }
+.ycs-management-page .ycs-management-result-count { margin: 8px 0; font-size: 13px; color: var(--my-ycs-text, #505868); }
+.ycs-management-page .ycs-management-filter-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;
+}
+.ycs-management-page .ycs-management-filter-row :is(input[type="search"], select) {
+  box-sizing: border-box; height: 44px; min-height: 44px; min-width: 0; max-width: 100%; width: auto; margin: 0;
+  padding: 6px 12px; border: 1px solid var(--my-ycs-border, #e7e3f0); border-radius: 8px;
+  background-color: #fff; font: 14px var(--my-ycs-sans, system-ui);
+}
+.ycs-management-page .ycs-management-filter-row input[type="search"] { flex: 1 1 180px; }
+.ycs-management-page .ycs-management-filter-row select { padding-inline-end: 32px; background-position: right 10px center; }
+.ycs-management-segments { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ycs-management-segments button { border: 0; border-radius: 8px; background: transparent; color: var(--my-ycs-text, #505868); min-height: 44px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.ycs-management-segments button[aria-pressed="true"] { background: var(--my-ycs-lavender, #eee8fb); color: var(--my-ycs-violet, #592eb3); }
+.ycs-management-page :is(.ycs-management-segments button,.ycs-library-actions button,.ycs-management-swatches :is(button,span)):focus-visible { outline: 2px solid var(--my-ycs-violet, #592eb3); outline-offset: 2px; }
+.ycs-management-page .ycs-management-grid {
+  display: grid; grid-template-columns: repeat(var(--management-columns, 4), minmax(0, 1fr)); gap: var(--management-gap); padding: 0;
+}
+.ycs-management-page .ycs-management-grid > .ycs-management-card {
+  display: flex; flex-direction: column; min-width: 0; padding: 8px; border-radius: 8px; background: #fff; overflow-wrap: anywhere;
+}
+.ycs-management-page .ycs-management-grid > .ycs-management-card:hover { border-color: #c5b4e0; }
+.ycs-management-card .ycs-management-card-title { color: var(--my-ycs-ink, #12253f); font-size: 14px; font-weight: 600; line-height: 1.3; }
+.ycs-management-card .ycs-management-card-meta { color: var(--my-ycs-text, #505868); font-size: 12px; }
+.ycs-management-card .ycs-library-actions:empty { visibility: hidden; }
+.ycs-library-actions [data-card-delete] { color: #615b67; }
+.ycs-library-actions [data-card-delete]:is(:hover,:focus-visible) { color: #a02347; }
+.ycs-management-swatches { --swatch-size: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; min-height: 32px; margin-block: 4px; }
+.ycs-management-swatches--compact { --swatch-size: 13px; }
+.ycs-management-swatches [data-management-swatch] { box-sizing: border-box; flex: 0 0 var(--swatch-size); width: var(--swatch-size); height: var(--swatch-size); border: 1px solid #12253f40; border-radius: 50%; background: var(--swatch); }
+.ycs-management-swatches [data-swatch-overflow] { width: 44px; min-height: 32px; border: 0; border-radius: 6px; padding: 0; background: var(--my-ycs-lavender, #eee8fb); color: var(--my-ycs-violet, #592eb3); font: 600 12px/1.1 system-ui; cursor: pointer; }
+.ycs-management-swatches [hidden] { display: none !important; }
+@media (max-width: 900px) {
+  .ycs-management-page .ycs-management-grid { grid-template-columns: repeat(var(--management-tablet-columns, 3), minmax(0, 1fr)); }
+}
+@media (max-width: 580px) {
+  .ycs-management-page.ycs-management-page { padding-inline: 16px; }
+  .ycs-management-page .ycs-management-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ycs-management-page .ycs-management-filter-row input[type="search"] { flex-basis: 100%; }
+}
