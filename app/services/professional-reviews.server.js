@@ -20,12 +20,13 @@ export function diySnapshot(fields = {}) {
   let data = {};
   try { data = JSON.parse(fields.PhotoTransform || fields.PhotoTransformJson || "{}") || {}; } catch { /* Incomplete analysis. */ }
   const depth = text(data.analysisDepthDecision, 80);
-  const undertone = text(data.analysisUndertoneDecision, 80);
+  const savedUndertone = text(data.analysisUndertoneDecision, 80);
   const result = text(data.analysisChromaDecision, 100);
   const code = Object.keys(PALETTE_NAMES).find((entry) => PALETTE_NAMES[entry].toLowerCase() === result.toLowerCase()) || "";
   const name = PALETTE_NAMES[code] || "";
+  const undertone = name.split(" ")[1] || "";
   const chroma = /^(LO|MO|DO)$/.test(code) ? "Not applicable" : name.split(" ")[0];
-  return { depth, undertone, chroma, code, name, complete: Boolean(depth && undertone && code) };
+  return { depth, undertone, chroma, code, name, complete: Boolean(depth && savedUndertone && code) };
 }
 
 export function reviewTransition(status, operation, admin) {

@@ -44,6 +44,9 @@ test("requires consent and rejects repeated submissions and customer findings", 
 test("a review requires a recognized DIY result and complete preliminary traits", () => {
   const analysis = { analysisDepthDecision: "Medium", analysisUndertoneDecision: "Warm", analysisChromaDecision: "Clear Warm Medium" };
   assert.equal(diySnapshot({ PhotoTransform: JSON.stringify(analysis) }).code, "CWM");
+  assert.equal(diySnapshot({ PhotoTransform: JSON.stringify({ ...analysis, analysisUndertoneDecision: "Medium Warm" }) }).undertone, "Warm");
+  assert.equal(diySnapshot({ PhotoTransform: JSON.stringify({ ...analysis, analysisUndertoneDecision: "Medium Cool", analysisChromaDecision: "Clear Cool Medium" }) }).undertone, "Cool");
+  assert.equal(diySnapshot({ PhotoTransform: JSON.stringify({ ...analysis, analysisUndertoneDecision: "Olive", analysisChromaDecision: "Medium Olive" }) }).undertone, "Olive");
   assert.equal(diySnapshot({ PhotoTransform: JSON.stringify({ ...analysis, analysisDepthDecision: "" }) }).complete, false);
   assert.equal(diySnapshot({ PhotoTransform: "bad data" }).complete, false);
 });

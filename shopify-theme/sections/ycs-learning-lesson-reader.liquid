@@ -164,6 +164,7 @@
       var wrap = document.querySelector('[data-diy-mini-palette]');
       var title = document.querySelector('[data-diy-mini-palette-title]');
       var image = document.querySelector('[data-diy-mini-palette-image]');
+      var swatches = document.querySelector('[data-diy-mini-swatches]');
       var offer = document.querySelector('[data-diy-palette-offer]');
       var offerLink = document.querySelector('[data-diy-palette-offer-link]');
       if (!page || !wrap || !title || !image || !offer || !offerLink) return;
@@ -208,10 +209,16 @@
         page.querySelector('[data-diy-trait=depth]').textContent = analysis?.depth || traits[2];
         page.querySelector('[data-diy-trait=undertone]').textContent = traits[1];
         page.querySelector('[data-diy-trait=chroma]').textContent = analysis?.chroma || traits[0];
-        if (palette.image) {
+        var useSwatches = code === 'CWM' && Boolean(swatches);
+        if (swatches) swatches.hidden = !useSwatches;
+        image.hidden = useSwatches || !palette.image;
+        if (useSwatches || palette.image) {
           title.textContent = palette.label + ' Mini Color Palette';
-          image.src = palette.image;
-          image.alt = palette.label + ' mini color palette';
+          if (useSwatches) image.removeAttribute('src');
+          else {
+            image.src = palette.image;
+            image.alt = palette.label + ' mini color palette';
+          }
           wrap.hidden = false;
         } else {
           wrap.hidden = true;
@@ -285,6 +292,8 @@
   .ycs-diy-next-card .ycs-lesson__palette-offer-button{margin-top:auto;box-sizing:border-box}
   .ycs-lesson__palette-offer-button.ycs-diy-next-secondary{background:#fff;border:1px solid var(--my-ycs-violet);color:var(--my-ycs-violet)!important}
   .ycs-lesson__mini-palette{margin-top:14px}
+  .ycs-diy-mini-swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:0;margin:0;list-style:none}
+  .ycs-diy-mini-swatches li{aspect-ratio:1;border:1px solid #0002;border-radius:8px}
   @media(max-width:650px){.ycs-diy-next-grid{grid-template-columns:1fr}}
   @media(max-width:700px){.ycs-lesson{padding:22px 16px 60px}.ycs-lesson__nav{margin-bottom:36px}.ycs-lesson h1{font-size:36px}.ycs-lesson__content{font-size:17px}.ycs-lesson__palette-offer{padding:22px 18px}.ycs-lesson__palette-offer h2{font-size:26px}}
   @media(prefers-reduced-motion:reduce){.ycs-lesson__button{transition:none}.ycs-lesson__button:hover{transform:none}}
