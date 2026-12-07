@@ -1,7 +1,7 @@
 {
   "sections": {
     "main": {
-      "type": "ycs-learning-lesson",
+      "type": "ycs-learning-lesson-reader",
       "settings": {}
     },
     "app_footer": {

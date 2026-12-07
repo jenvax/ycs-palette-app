@@ -1,7 +1,7 @@
 {
   "sections": {
     "main": {
-      "type": "my-ycs-diy-analysis",
+      "type": "ycs-diy-lesson-grid",
       "settings": {
         "diy_menu": "diy-color-analysis"
       }
