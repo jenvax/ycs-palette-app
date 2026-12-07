@@ -1164,7 +1164,7 @@
   import { createPersonalColorEditor, personalColorsApi, readColorEditRevision } from {{ 'ycs-my-colors.js' | asset_url | json }};
   import { managementEmptyState, garmentCardContent } from {{ 'ycs-wardrobe-management.js' | asset_url | json }};
   import { cardActionFooter, collectionCount, managementSwatches, observeManagementSwatches } from {{ 'ycs-management-cards.js' | asset_url | json }};
-  import { UNASSIGNED_WARDROBE, readWardrobeColorScope, wardrobeSlotColorKey } from {{ 'ycs-wardrobe-color-scope.js' | asset_url | json }};
+  import { readWardrobeColorScope, wardrobeSlotColorKey } from {{ 'ycs-wardrobe-color-scope.js' | asset_url | json }};
   import { announceColorDeletion, takeColorDeletion } from {{ 'ycs-color-deletion.js' | asset_url | json }};
 
   (function () {
@@ -1892,7 +1892,7 @@
         const scopedColorKey = colorQuery.get('wcMatch');
         const scope = scopedColorKey ? readWardrobeColorScope(colorQuery) : null;
         const entries = [...items.values()].filter(({ item, wardrobes: assigned }) =>
-          (!scope || ((!scope.wardrobeId || (scope.wardrobeId === UNASSIGNED_WARDROBE ? !assigned.length : assigned.some(({ id }) => id === scope.wardrobeId))) &&
+          (!scope || ((!scope.wardrobeId || (scope.wardrobeId === 'unassigned' ? !assigned.length : assigned.some(({ id }) => id === scope.wardrobeId))) &&
             (scope.ownership === 'all' || Boolean(item.wishlist) === (scope.ownership === 'wishlist')))) &&
           item.colors.some((color, index) =>
           scopedColorKey ? wardrobeSlotColorKey(color, item.id, index) === scopedColorKey :
