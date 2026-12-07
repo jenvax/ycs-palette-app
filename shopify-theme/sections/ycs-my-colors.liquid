@@ -8,22 +8,21 @@
     {% if customer %}<button type="button" class="ycs-management-button" data-add-color hidden>+ Create Color</button>{% endif %}
   </header>
   {% if customer %}
-    <div class="ycs-management-segments ycs-color-source-tabs" role="group" aria-label="Color source">
+    <div class="ycs-management-tabs" role="group" aria-label="Color collections">
       {% if wardrobe_access == 'true' %}<button type="button" data-library-source="wardrobe" aria-pressed="false">Wardrobe Colors</button>{% endif %}
       <button type="button" data-library-source="palette" aria-pressed="false">My Digital Palettes</button>
       <button type="button" data-library-source="saved" aria-pressed="false">My Saved Colors</button>
     </div>
     <header class="ycs-color-library-heading">
-      <div><h2 data-library-heading></h2><p data-library-description hidden>Explore colors you've used and colors you've created.</p></div>
+      <div><h2 data-library-heading></h2><p data-library-description hidden>Create, customize and collect the colors you love.</p></div>
     </header>
     <form id="ycs-color-library-search" class="ycs-management-toolbar ycs-management-filter-row" data-color-search hidden>
+      <input type="search" name="q" placeholder="Search colors..." aria-label="Search colors">
       <label data-library-palette hidden><select name="palette" aria-label="Digital palette"></select></label>
-      <label data-wardrobe-color-control hidden><select name="wcWardrobe" aria-label="Wardrobe"><option value="">All Items</option></select></label>
+      <label data-wardrobe-color-control hidden><select name="wcWardrobe" aria-label="Wardrobe"><option value="">All Wardrobes &amp; Items</option></select></label>
       <label data-wardrobe-color-control hidden><select name="wcOwnership" aria-label="Item ownership"><option value="owned">Owned Items</option><option value="wishlist">Wish List</option><option value="all">All Items</option></select></label>
       <label data-wardrobe-color-control hidden><select name="wcSort" aria-label="Sort wardrobe colors"><option value="used">Most Used</option><option value="name">Color Name</option></select></label>
-      <input type="search" name="q" placeholder="Search colors..." aria-label="Search colors">
       <label data-library-sort><select name="sort" aria-label="Sort colors"><option value="recent">Most recent</option><option value="name">Name</option><option value="hex">HEX</option></select></label>
-      <label data-library-color-source hidden><select name="colorSource" aria-label="Color source"><option value="">All Color Sources</option><option value="palette">Palette Colors</option><option value="custom">Custom Colors</option></select></label>
       <label data-library-category hidden><select name="category" aria-label="Color category"></select></label>
       <label data-library-usage hidden><select name="usage" aria-label="Color usage"><option value="">All Colors</option><option value="used">Used</option><option value="unused">Unused</option></select></label>
     </form>
@@ -50,7 +49,6 @@
 </section>
 <style>
   [data-my-colors] { padding-block: 140px 48px; color: var(--my-ycs-ink); }
-  .ycs-color-source-tabs { margin-bottom: 16px; }
   .ycs-wardrobe-palette { margin: 14px 0; padding: 12px; border: 1px solid var(--my-ycs-border); border-radius: 8px; }
   .ycs-wardrobe-palette h3 { margin: 0; color: var(--my-ycs-ink); font-size: 17px; }
   .ycs-wardrobe-palette p { margin: 2px 0 8px; font-size: 13px; color: var(--my-ycs-text); }

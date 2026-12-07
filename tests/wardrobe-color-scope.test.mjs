@@ -37,3 +37,12 @@ test('applies wardrobe and ownership to usage and forwards scope to the viewer',
   assert.equal(params.get('wcWardrobe'), 'winter');
   assert.equal(params.get('wcOwnership'), 'all');
 });
+
+test('unassigned is a named scope and stays scoped in the snapshot viewer', () => {
+  const scope = readWardrobeColorScope(new URLSearchParams('wcWardrobe=unassigned'));
+  const result = deriveWardrobeColors(data, scope);
+  assert.equal(result.name, 'Unassigned Items');
+  assert.deepEqual(result.items.map(({ id }) => id), ['shoes']);
+  assert.equal(wardrobeColorViewerParams(result.shades[0], scope).get('wcWardrobe'), 'unassigned');
+  assert.equal(get('wcWardrobe=unassigned&wcOwnership=wishlist').items.length, 0);
+});

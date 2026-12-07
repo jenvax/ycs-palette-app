@@ -1,6 +1,6 @@
 import { announceColorDeletion, createColorDeletion, takeColorDeletion } from './ycs-color-deletion.js';
-import { colorUsageItems, colorViewerParams, combinedColorCollection, filterSavedColors, indexColorUsage, paletteLabels } from './ycs-color-identity.js';
-import { deriveWardrobeColors, readWardrobeColorScope, wardrobeColorScopeParams, wardrobeColorViewerParams } from './ycs-wardrobe-color-scope.js';
+import { colorUsageItems, colorViewerParams, isIntentionalColor, filterSavedColors, indexColorUsage, paletteLabels } from './ycs-color-identity.js';
+import { UNASSIGNED_WARDROBE, deriveWardrobeColors, readWardrobeColorScope, wardrobeColorScopeParams, wardrobeColorViewerParams } from './ycs-wardrobe-color-scope.js';
 
 export async function personalColorsApi(params, data) {
     const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'personalColors', ...params }), data ? {
@@ -121,7 +121,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
       usageIndex = indexColorUsage(wardrobeData);
       if (canBrowseWardrobe) {
         const menu = search.elements.wcWardrobe;
-        menu.replaceChildren(new Option('All Items', ''), ...(wardrobeData.wardrobes || []).map(({ id, name }) => new Option(name, id)));
+        menu.replaceChildren(new Option('All Wardrobes & Items', ''), ...(wardrobeData.wardrobes || []).map(({ id, name }) => new Option(name, id)), new Option('Unassigned Items', UNASSIGNED_WARDROBE));
         if (scope.wardrobeId && ![...menu.options].some(({ value }) => value === scope.wardrobeId)) {
           menu.add(new Option('Selected wardrobe', scope.wardrobeId));
         }
@@ -146,8 +146,8 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     }
     if (color.kind !== 'palette') {
       try {
-        const { q, sort, usage, colorSource } = search.elements;
-        sessionStorage.setItem(savedViewKey, JSON.stringify({ q: q.value, sort: sort.value, usage: usage.value, colorSource: colorSource.value }));
+        const { q, sort, usage } = search.elements;
+        sessionStorage.setItem(savedViewKey, JSON.stringify({ q: q.value, sort: sort.value, usage: usage.value }));
       } catch { /* Browsing preferences can stay in the current page. */ }
     }
     location.assign('/pages/color?' + colorViewerParams(color));
@@ -174,10 +174,9 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     root.querySelector('[data-library-palette]').hidden = !original || palettes.length < 2;
     add.hidden = source !== 'saved';
     root.querySelector('[data-library-sort]').hidden = source !== 'saved';
-    root.querySelector('[data-library-color-source]').hidden = source !== 'saved';
     const description = root.querySelector('[data-library-description]');
     description.hidden = original;
-    description.textContent = wardrobe ? 'Discover the colors that make up your wardrobe.' : "Explore colors you've used and colors you've created.";
+    description.textContent = wardrobe ? 'Discover the colors that make up your wardrobe.' : 'Create, customize and collect the colors you love.';
     if (summary) summary.hidden = true;
     if (wardrobeEmpty) wardrobeEmpty.hidden = true;
     for (const control of root.querySelectorAll('[data-wardrobe-color-control]')) control.hidden = !wardrobe;
@@ -250,7 +249,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   }
 
   async function listCurrent(append) {
-    const { q, sort, palette, category, usage, colorSource } = search.elements;
+    const { q, sort, palette, category, usage } = search.elements;
     const filterUsage = (color) => !usage.value || Boolean(itemsFor(color).size) === (usage.value === 'used');
     if (source === 'wardrobe') {
       if (!wardrobeData) throw new Error('Could not load your wardrobe colors.');
@@ -277,14 +276,11 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         .map((color) => ({ ...color, paletteCode: code, kind: 'palette' })).filter(filterUsage) };
     }
     const saved = await (savedRequest ||= readSaved().catch((error) => { savedRequest = null; throw error; }));
-    const owned = await Promise.allSettled(palettes.filter((code) => usageIndex.paletteCodes.has(code))
-      .map(async (code) => [code, await loadPalette(code)]));
-    const complete = (!canUseItems || usageAvailable) && owned.every(({ status }) => status === 'fulfilled');
-    const combined = combinedColorCollection(saved, owned.filter(({ status }) => status === 'fulfilled').map(({ value }) => value), usageIndex);
-    const filtered = filterSavedColors(combined, { q: q.value, sort: sort.value, usage: usage.value, source: colorSource.value }, usageIndex);
+    const collection = saved.map((color) => ({ ...color, kind: isIntentionalColor(color) ? 'custom' : 'saved' }));
+    const filtered = filterSavedColors(collection, { q: q.value, sort: sort.value, usage: usageAvailable ? usage.value : '' }, usageIndex);
     const start = append ? offset : 0;
     return { colors: filtered.slice(start, start + 48), offset: filtered.length > start + 48 ? start + 48 : undefined,
-      total: complete ? combined.length : undefined, partial: !complete };
+      total: collection.length };
   }
   async function load(append = false) {
     const current = ++generation;
@@ -350,12 +346,12 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         }
         results.append(li);
       }
-      empty.hidden = source !== 'saved' || Boolean(result.partial || result.total || results.children.length || search.elements.q.value.trim() || search.elements.usage.value || search.elements.colorSource.value);
+      empty.hidden = source !== 'saved' || Boolean(result.total || results.children.length || search.elements.q.value.trim() || search.elements.usage.value);
       search.hidden = !empty.hidden || (source === 'palette' && !palettes.length);
       add.hidden = source !== 'saved' || !empty.hidden;
       if (source === 'saved') savedTotal = result.total;
       updateHeading();
-      status.textContent = result.overview ? '' : result.partial ? 'Some palette colors could not be loaded. Try again shortly.' : results.children.length || !empty.hidden || search.hidden ? '' :
+      status.textContent = result.overview ? '' : results.children.length || !empty.hidden || search.hidden ? '' :
         search.elements.usage.value === 'used' ? 'No used colors match these filters.' :
         search.elements.usage.value === 'unused' ? 'No unused colors match these filters.' : 'No matching colors.';
     } catch (error) {
@@ -384,7 +380,6 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     source = button.dataset.librarySource;
     search.elements.q.value = '';
     search.elements.usage.value = '';
-    search.elements.colorSource.value = '';
     saveWardrobeView();
     updateSource();
     load();
@@ -408,7 +403,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     try {
       const savedView = JSON.parse(sessionStorage.getItem(savedViewKey) || 'null');
       sessionStorage.removeItem(savedViewKey);
-      if (savedView) for (const field of ['q', 'sort', 'usage', 'colorSource']) search.elements[field].value = savedView[field] || (field === 'sort' ? 'recent' : '');
+      if (savedView) for (const field of ['q', 'sort', 'usage']) search.elements[field].value = savedView[field] || (field === 'sort' ? 'recent' : '');
     } catch { /* Keep current controls if storage is unavailable. */ }
     updateSource();
     announceColorDeletion(color);

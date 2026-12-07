@@ -285,8 +285,7 @@
   }
 
   .ycs-wardrobes__controls select,
-  .ycs-wardrobes-form input,
-  .ycs-wardrobes-form select {
+  .ycs-wardrobes-form input {
     width: 100%;
     min-height: 42px;
     border: 1px solid #ddd3c8;
@@ -781,7 +780,7 @@
   #ycs-wardrobes .ycs-wardrobe-card__wishlist { display: block; color: #592eb3; font-size: 11px; }
   #ycs-wardrobes dialog[open] { margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; border: 0; background: transparent; }
   #ycs-wardrobes .ycs-wardrobes__switcher { display: grid; gap: 4px; width: 180px; max-width: 100%; align-self: start; font-size: 11px; font-weight: 600; }
-  #ycs-wardrobes .ycs-wardrobes__switcher select { width: 100%; min-height: 40px; border: 1px solid #ddd3c8; border-radius: 8px; background-color: #fff; color: #2f2a25; font-size: 13px; font-weight: 600; }
+  #ycs-wardrobes .ycs-wardrobes__switcher select { width: 100%; }
   #ycs-wardrobes .ycs-wardrobes__header-colors .ycs-wardrobe-colors { margin: 0; }
   #ycs-wardrobes .ycs-wardrobes-row { margin-bottom: 16px; }
 
@@ -1165,7 +1164,7 @@
   import { createPersonalColorEditor, personalColorsApi, readColorEditRevision } from {{ 'ycs-my-colors.js' | asset_url | json }};
   import { managementEmptyState, garmentCardContent } from {{ 'ycs-wardrobe-management.js' | asset_url | json }};
   import { cardActionFooter, collectionCount, managementSwatches, observeManagementSwatches } from {{ 'ycs-management-cards.js' | asset_url | json }};
-  import { readWardrobeColorScope, wardrobeSlotColorKey } from {{ 'ycs-wardrobe-color-scope.js' | asset_url | json }};
+  import { UNASSIGNED_WARDROBE, readWardrobeColorScope, wardrobeSlotColorKey } from {{ 'ycs-wardrobe-color-scope.js' | asset_url | json }};
   import { announceColorDeletion, takeColorDeletion } from {{ 'ycs-color-deletion.js' | asset_url | json }};
 
   (function () {
@@ -1893,7 +1892,7 @@
         const scopedColorKey = colorQuery.get('wcMatch');
         const scope = scopedColorKey ? readWardrobeColorScope(colorQuery) : null;
         const entries = [...items.values()].filter(({ item, wardrobes: assigned }) =>
-          (!scope || ((!scope.wardrobeId || assigned.some(({ id }) => id === scope.wardrobeId)) &&
+          (!scope || ((!scope.wardrobeId || (scope.wardrobeId === UNASSIGNED_WARDROBE ? !assigned.length : assigned.some(({ id }) => id === scope.wardrobeId))) &&
             (scope.ownership === 'all' || Boolean(item.wishlist) === (scope.ownership === 'wishlist')))) &&
           item.colors.some((color, index) =>
           scopedColorKey ? wardrobeSlotColorKey(color, item.id, index) === scopedColorKey :

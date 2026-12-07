@@ -1,5 +1,7 @@
 import { colorViewerParams, indexColorUsage } from './ycs-color-identity.js';
 
+export const UNASSIGNED_WARDROBE = 'unassigned';
+
 export function readWardrobeColorScope(params) {
   const choice = params.get('wcOwnership');
   return { wardrobeId: params.get('wcWardrobe') || '', ownership: ['owned', 'wishlist', 'all'].includes(choice) ? choice : 'owned' };
@@ -18,7 +20,7 @@ export function wardrobeSlotColorKey(color, itemId, index) {
 export function deriveWardrobeColors(data, { wardrobeId, ownership }) {
   const wardrobes = data.wardrobes || [];
   const selected = wardrobes.find(({ id }) => id === wardrobeId);
-  const candidates = wardrobeId ? selected?.items || [] : [...(data.unassignedItems || []), ...wardrobes.flatMap(({ items }) => items)];
+  const candidates = wardrobeId === UNASSIGNED_WARDROBE ? data.unassignedItems || [] : wardrobeId ? selected?.items || [] : [...(data.unassignedItems || []), ...wardrobes.flatMap(({ items }) => items)];
   const items = [...new Map(candidates.filter((item) => ownership === 'all' || Boolean(item.wishlist) === (ownership === 'wishlist'))
     .map((item) => [item.id, item])).values()];
   const usage = indexColorUsage({ unassignedItems: items });
@@ -37,7 +39,7 @@ export function deriveWardrobeColors(data, { wardrobeId, ownership }) {
     if (colors.get(key).kind === 'snapshot') colors.get(key).associated.set(item.id, item);
   });
   const shades = [...colors.values()];
-  return { name: selected?.name || (wardrobeId ? 'Selected wardrobe' : ''), items, shades,
+  return { name: wardrobeId === UNASSIGNED_WARDROBE ? 'Unassigned Items' : selected?.name || (wardrobeId ? 'Selected wardrobe' : ''), items, shades,
     totalAssociations: shades.reduce((sum, color) => sum + color.associated.size, 0) };
 }
 
@@ -51,5 +53,5 @@ export function wardrobeColorViewerParams(color, scope) {
 }
 
 export function wardrobeScopeLabel(name, ownership) {
-  return (name || 'All Items') + ' · ' + ({ owned: 'Owned items', wishlist: 'Wish list', all: 'All ownership statuses' })[ownership];
+  return (name || 'All Wardrobes & Items') + ' · ' + ({ owned: 'Owned items', wishlist: 'Wish list', all: 'All ownership statuses' })[ownership];
 }
