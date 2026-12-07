@@ -48,7 +48,8 @@ test('other mini palettes retain their existing image', async () => {
 });
 
 test('other warm palettes render their own 15 swatches', async () => {
-  const first = { CWL: '#ED7F94', CWD: '#ED1B24', SWL: '#EC7F94', SWM: '#9B3358', SWD: '#4E2138' };
+  const first = { CWL: '#ED7F94', CWD: '#ED1B24', SWL: '#EC7F94', SWM: '#9B3358', SWD: '#4E2138',
+    SCL: '#FF95C9', SCM: '#5D325F', SCD: '#3C3467' };
   for (const [code, hex] of Object.entries(first)) {
     const { wrap, image } = await render('?result=' + code);
     const swatches = wrap.children[0].children[0].children;
