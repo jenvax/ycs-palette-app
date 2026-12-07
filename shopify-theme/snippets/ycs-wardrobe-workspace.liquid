@@ -1770,7 +1770,7 @@
       </section>`;
     }
     function wardrobePaletteUrl(id) {
-      return '/pages/my-colors?' + new URLSearchParams({ colorTab: 'wardrobe', wcWardrobe: id, wcOwnership: 'owned' });
+      return '/pages/my-colors?' + new URLSearchParams({ colorTab: 'wardrobe', wcWardrobe: id });
     }
 
     function renderWardrobeSummary(entry, manage = false) {
@@ -1906,6 +1906,7 @@
         const visible = new Set(filterWardrobeItems(entries.map(({ item }) => item), libraryColors).map(({ id }) => id));
         const externalColor = Boolean(scopedColorKey || personalColorFilter || paletteColorFilter || exactColorFilter);
         const filters = `<div class="ycs-library-filters ycs-management-toolbar"><div class="ycs-library-filter-row ycs-management-filter-row">
+          <div class="ycs-management-filter-primary">
           <input type="search" data-library-search aria-label="Search item names" placeholder="Search items" value="${escapeHtml(librarySearch)}">
           <select data-library-wardrobe aria-label="Filter by wardrobe"><option value="">All Wardrobes</option>
             ${wardrobes.map(({ id, name }) => `<option value="${escapeHtml(id)}"${id === libraryWardrobeId ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('')}
@@ -1913,6 +1914,7 @@
           <select data-library-category aria-label="Filter by category"><option value="">All Categories</option>
             ${itemTypeOptions.map(([value, label]) => `<option value="${value}"${value === libraryCategory ? ' selected' : ''}>${label}</option>`).join('')}
           </select>
+          </div>
           <details data-library-colors${libraryColorsOpen ? ' open' : ''}><summary>Colors${libraryColors.size || externalColor ? ` (${libraryColors.size + Number(externalColor)})` : ''}</summary>
           <div class="ycs-library-color-popover"><div class="ycs-color-filters" role="group" aria-label="Filter items by color">
             ${colors.map(({ hex, name }) => `<button type="button" data-color-filter="${hex}" title="${escapeHtml(name)}" aria-label="${escapeHtml(name)}" aria-pressed="${libraryColors.has(hex)}" style="--filter-color:${hex}"><span aria-hidden="true"></span></button>`).join('') || '<p>No item colors available.</p>'}
@@ -1982,6 +1984,7 @@
           : lookbookSort === 'oldest' ? savedDate(a).localeCompare(savedDate(b)) : savedDate(b).localeCompare(savedDate(a)));
         const filter = itemId ? `<p>${item ? `Outfits with <strong>${escapeHtml(item.description)}</strong>` : 'Item no longer available'} · <a href="${collectionLink('outfits')}" data-wardrobe-collection>View All Outfits</a></p>` : '';
         const controls = `<div class="ycs-library-filters ycs-management-toolbar"><div class="ycs-library-filter-row ycs-management-filter-row">
+          <div class="ycs-management-filter-primary">
           <input type="search" data-lookbook-search aria-label="Search outfit names" placeholder="Search outfits" value="${escapeHtml(lookbookSearch)}">
           <select data-lookbook-wardrobe aria-label="Filter outfits by wardrobe"><option value="">All Wardrobes</option>
             ${wardrobes.map(({ id, name }) => `<option value="${escapeHtml(id)}"${id === lookbookWardrobe ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('')}
@@ -1989,7 +1992,7 @@
           <select data-lookbook-sort aria-label="Sort outfits">
             ${[['recent', 'Most Recent'], ['oldest', 'Oldest'], ['name', 'Name']].map(([id, name]) =>
               `<option value="${id}"${id === lookbookSort ? ' selected' : ''}>${name}</option>`).join('')}
-          </select></div><div class="ycs-management-segments" role="group" aria-label="Filter by favorite">
+          </select></div></div><div class="ycs-management-segments" role="group" aria-label="Filter by favorite">
             <button type="button" data-lookbook-favorites="all" aria-pressed="${!lookbookFavorites}">All Outfits</button>
             <button type="button" data-lookbook-favorites="favorites" aria-pressed="${lookbookFavorites}">Favorites</button>
           </div></div>`;

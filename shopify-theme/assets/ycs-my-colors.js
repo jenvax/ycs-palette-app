@@ -94,12 +94,11 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   const params = new URLSearchParams(location.search);
   const initialTab = params.get('colorTab');
   let source = ['palette', 'saved'].includes(initialTab) ? initialTab : canBrowseWardrobe ? 'wardrobe' : palettes.length ? 'palette' : 'saved';
-  const scope = readWardrobeColorScope(params);
+  const scope = { ...readWardrobeColorScope(params), ownership: 'all' };
   const summary = root.querySelector('[data-wardrobe-color-summary]');
   const wardrobeEmpty = root.querySelector('[data-wardrobe-color-empty]');
   let wardrobeData;
   if (source === 'wardrobe') {
-    search.elements.wcOwnership.value = scope.ownership;
     search.elements.wcSort.value = params.get('wcSort') === 'name' ? 'name' : 'used';
     search.elements.q.value = params.get('wcSearch') || '';
   }
@@ -298,11 +297,11 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         paintWardrobeSummary(result.overview);
         wardrobeEmpty.hidden = Boolean(result.colors.length);
         if (!result.colors.length) {
-          const noOwned = !scope.wardrobeId && scope.ownership === 'owned' && !result.overview.items.length;
+          const noItems = !scope.wardrobeId && !result.overview.items.length;
           wardrobeEmpty.innerHTML = managementEmptyState(result.query && result.overview.shades.length
             ? { title: 'No colors match your search', description: 'Try a different color name.' }
-            : { title: noOwned ? 'Your wardrobe palette starts here' : 'No colors for this selection',
-              description: noOwned ? 'Your wardrobe colors will appear as you add clothing.' : 'Try another wardrobe or ownership filter, or add an item.',
+            : { title: noItems ? 'Your wardrobe palette starts here' : 'No colors for this selection',
+              description: noItems ? 'Your wardrobe colors will appear as you add clothing.' : 'Try another wardrobe or add an item.',
               action: '<a class="ycs-management-button" href="/pages/my-wardrobes?collection=items">Add Item</a>' });
         }
       }
@@ -363,7 +362,6 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   root.addEventListener('change', ({ target }) => {
     if (!target.matches('select') || target.form !== search) return;
     if (target.name === 'wcWardrobe') scope.wardrobeId = target.value;
-    if (target.name === 'wcOwnership') scope.ownership = target.value;
     if (source === 'wardrobe') {
       saveWardrobeView();
       load();
