@@ -2,6 +2,17 @@ import { announceColorDeletion, createColorDeletion, takeColorDeletion } from '.
 import { colorUsageItems, colorViewerParams, isIntentionalColor, filterSavedColors, indexColorUsage, paletteLabels } from './ycs-color-identity.js';
 import { UNASSIGNED_WARDROBE, deriveWardrobeColors, readWardrobeColorScope, wardrobeColorScopeParams, wardrobeColorViewerParams } from './ycs-wardrobe-color-scope.js?v=2';
 
+const favoritesCategory = '__favorites__';
+const favoriteKey = (hex) => String(hex || '').replace(/^#/, '').toUpperCase();
+const favoriteHeart = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 20.2c-.2 0-.4-.1-.6-.2C10.1 19 4 14.7 4 9.6 4 6.9 5.9 5 8.5 5c1.5 0 2.8.7 3.5 1.8C12.7 5.7 14 5 15.5 5 18.1 5 20 6.9 20 9.6c0 5.1-6.1 9.4-7.4 10.4-.2.1-.4.2-.6.2z"/></svg>';
+
+export function filterPaletteColors(colors, category, query, favorites) {
+  const term = query.trim().toLocaleLowerCase();
+  return colors.filter((color) =>
+    (category === favoritesCategory ? favorites?.has(favoriteKey(color.hex)) : !category || color.categories?.includes(category)) &&
+    (!term || (color.name + ' ' + color.hex).toLocaleLowerCase().includes(term)));
+}
+
 export async function personalColorsApi(params, data) {
     const response = await fetch('/apps/palette-data?' + new URLSearchParams({ action: 'personalColors', ...params }), data ? {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
@@ -106,6 +117,19 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   }
   let usageAvailable = false;
   const paletteCache = new Map();
+  const favoriteCache = new Map();
+  function favoriteUrl(code) {
+    return '/apps/palette-data?' + new URLSearchParams({ action: 'accountPaletteFavorites', palette: code });
+  }
+  async function readFavorites(code) {
+    if (!favoriteCache.has(code)) {
+      const response = await fetch(favoriteUrl(code));
+      if (!response.ok) return null;
+      const data = await response.json();
+      favoriteCache.set(code, new Set((data.favorites || []).map(favoriteKey)));
+    }
+    return favoriteCache.get(code);
+  }
   let usageIndex = indexColorUsage({});
   const itemsFor = (color) => colorUsageItems(color, usageIndex) || new Map();
   function paintUsageLabel(label) {
@@ -169,6 +193,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
       : `${count} saved ${count === 1 ? 'color' : 'colors'}`;
   }
   function updateSource() {
+    root.dataset.libraryView = source;
     const original = source === 'palette';
     const wardrobe = source === 'wardrobe';
     updateHeading();
@@ -251,7 +276,6 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
 
   async function listCurrent(append) {
     const { q, sort, palette, category, usage } = search.elements;
-    const filterUsage = (color) => !usage.value || Boolean(itemsFor(color).size) === (usage.value === 'used');
     if (source === 'wardrobe') {
       if (!wardrobeData) throw new Error('Could not load your wardrobe colors.');
       const overview = deriveWardrobeColors(wardrobeData, scope);
@@ -265,16 +289,17 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     if (source === 'palette') {
       const code = palette.value;
       if (!code) return { colors: [] };
-      const colors = await loadPalette(code);
+      const [colors, favorites] = await Promise.all([loadPalette(code), readFavorites(code).catch(() => null)]);
       if (source !== 'palette' || palette.value !== code) return { colors: [] };
       const selectedCategory = category.value;
       const categories = [...new Set(colors.flatMap((color) => color.categories || []))];
-      category.replaceChildren(new Option('All Categories', ''), ...categories.map((name) => new Option(name, name)));
-      if (categories.includes(selectedCategory)) category.value = selectedCategory;
-      const term = q.value.trim().toLocaleLowerCase();
-      return { colors: colors.filter((color) => (!category.value || color.categories?.includes(category.value)) &&
-        (!term || (color.name + ' ' + color.hex).toLocaleLowerCase().includes(term)))
-        .map((color) => ({ ...color, paletteCode: code, kind: 'palette' })).filter(filterUsage) };
+      category.replaceChildren(new Option('All Categories', ''), new Option('Favorites', favoritesCategory),
+        ...categories.filter(name => name !== 'Favorites').map((name) => new Option(name, name)));
+      if (selectedCategory === favoritesCategory || categories.includes(selectedCategory)) category.value = selectedCategory;
+      return { colors: filterPaletteColors(colors, category.value, q.value, favorites)
+        .map((color) => ({ ...color, paletteCode: code, kind: 'palette' })), favorites,
+        favoriteMessage: !favorites ? 'Favorites could not be loaded. Reload to try again.'
+          : category.value === favoritesCategory ? 'No favorite colors match.' : '' };
     }
     const saved = await (savedRequest ||= readSaved().catch((error) => { savedRequest = null; throw error; }));
     const collection = saved.map((color) => ({ ...color, kind: isIntentionalColor(color) ? 'custom' : 'saved' }));
@@ -292,7 +317,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     try {
       await usageReady;
       if (current !== generation) return;
-      root.querySelector('[data-library-usage]').hidden = !usageAvailable || source === 'wardrobe';
+      root.querySelector('[data-library-usage]').hidden = !usageAvailable || source !== 'saved';
       const result = await listCurrent(append);
       if (current !== generation) return;
       if (result.overview) {
@@ -325,9 +350,10 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         hex.dataset.colorKind = color.kind;
         const colorSourceLabel = document.createElement('small');
         colorSourceLabel.className = 'ycs-management-card-meta';
-        colorSourceLabel.hidden = source === 'wardrobe';
+        colorSourceLabel.hidden = source === 'palette';
         colorSourceLabel.textContent = color.kind === 'palette' ? paletteLabels[color.paletteCode]
           : color.kind === 'custom' ? 'Custom Color' : 'Saved Color';
+        if (source === 'wardrobe' && color.kind === 'snapshot') colorSourceLabel.textContent = 'Item Color';
         hex.dataset.colorUsageId = color.id || '';
         if (source === 'wardrobe') {
           hex.removeAttribute('data-color-usage-id');
@@ -337,9 +363,41 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'ycs-color-card';
-        card.append(chip, label, colorSourceLabel, hex);
+        card.append(chip, label);
+        if (source !== 'palette') card.append(colorSourceLabel, hex);
         card.addEventListener('click', () => openColor(color));
         li.append(card);
+        if (source === 'palette') {
+          const heart = document.createElement('button');
+          heart.type = 'button';
+          heart.className = 'ycs-color-card__favorite';
+          heart.innerHTML = favoriteHeart;
+          const key = favoriteKey(color.hex);
+          function paintFavorite(active) {
+            heart.setAttribute('aria-pressed', String(active));
+            heart.setAttribute('aria-label', active ? 'Remove ' + label.textContent + ' from favorites' : 'Add ' + label.textContent + ' to favorites');
+          }
+          paintFavorite(Boolean(result.favorites?.has(key)));
+          heart.disabled = !result.favorites || !color.colorId;
+          heart.addEventListener('click', async () => {
+            heart.disabled = true;
+            try {
+              const response = await fetch(favoriteUrl(color.paletteCode), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ colorId: color.colorId })
+              });
+              const data = await response.json();
+              if (!response.ok || !data.success) throw Error(data.error || 'Could not update this favorite.');
+              const favorites = favoriteCache.get(color.paletteCode);
+              if (data.isFavorite) favorites?.add(key);
+              else favorites?.delete(key);
+              if (source === 'palette' && search.elements.palette.value === color.paletteCode &&
+                  (search.elements.category.value === favoritesCategory || !heart.isConnected)) load();
+              else paintFavorite(data.isFavorite);
+            } catch (error) { status.textContent = error.message; }
+            finally { heart.disabled = false; }
+          });
+          li.append(heart);
+        }
         if (source === 'saved') {
           li.insertAdjacentHTML('beforeend', cardActionFooter({ name: label.textContent, visible: color.kind !== 'palette' }));
           li.querySelector('[data-card-edit]')?.addEventListener('click', () => open(color));
@@ -352,7 +410,8 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
       add.hidden = source !== 'saved' || !empty.hidden;
       if (source === 'saved') savedTotal = result.total;
       updateHeading();
-      status.textContent = result.overview ? '' : results.children.length || !empty.hidden || search.hidden ? '' :
+      status.textContent = result.overview ? '' : source === 'palette' && (!result.favorites || !results.children.length) && result.favoriteMessage ? result.favoriteMessage :
+        results.children.length || !empty.hidden || search.hidden ? '' :
         search.elements.usage.value === 'used' ? 'No used colors match these filters.' :
         search.elements.usage.value === 'unused' ? 'No unused colors match these filters.' : 'No matching colors.';
     } catch (error) {
@@ -412,6 +471,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   }
   window.addEventListener('pageshow', (event) => {
     if (!event.persisted) return;
+    favoriteCache.clear();
     usageReady = readUsage();
     if (!receiveDeletion()) {
       savedRequest = null;
@@ -423,7 +483,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     if (!receiveDeletion()) await load();
     await usageReady;
     if (usageAvailable) {
-      root.querySelector('[data-library-usage]').hidden = source === 'wardrobe';
+      root.querySelector('[data-library-usage]').hidden = source !== 'saved';
       results.querySelectorAll('[data-color-usage-id]').forEach(paintUsageLabel);
     }
   })();

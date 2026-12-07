@@ -1569,8 +1569,35 @@ function clientPaletteAccessHtml(access, token, branding = {}) {
 </html>`;
 }
 
+async function handleAccountPaletteFavorites(request, url) {
+  try {
+    const customerId = requireSignedCustomerId(url);
+    const paletteCode = String(url.searchParams.get("palette") || "").trim().toUpperCase();
+    const tags = await readCurrentCustomerTags(customerId);
+    if (!PALETTE_TAGS.has(paletteCode) || !tags.some((tag) => String(tag).trim().toUpperCase() === paletteCode)) {
+      return Response.json({ error: "This palette is not available to your account." }, { status: 403, headers: wardrobePrivateHeaders });
+    }
+    const options = { customerId, paletteCode, baseId: process.env.AIRTABLE_BASE_ID, token: process.env.AIRTABLE_TOKEN,
+      tableName: process.env.AIRTABLE_FAVORITES_TABLE || "PaletteFavorites" };
+    if (request.method === "GET") {
+      return Response.json({ favorites: await getFavorites(options) }, { headers: wardrobePrivateHeaders });
+    }
+    if (request.method !== "POST" || !request.headers.get("Content-Type")?.startsWith("application/json")) {
+      return Response.json({ error: "Invalid favorites request." }, { status: 415, headers: wardrobePrivateHeaders });
+    }
+    const body = await request.json();
+    const color = await resolveOwnedPaletteColor(customerId, { paletteCode, paletteColorId: body.colorId }, { tags });
+    const result = await toggleFavorite({ ...options, hex: color.hex, colorName: color.name });
+    return Response.json(result, { headers: wardrobePrivateHeaders });
+  } catch (error) {
+    const status = error.status >= 400 && error.status < 500 ? error.status : 503;
+    return Response.json({ error: "Could not update palette favorites. Please try again." }, { status, headers: wardrobePrivateHeaders });
+  }
+}
+
 export async function loader({ request }) {
   const url = new URL(request.url);
+  if (url.searchParams.get("action") === "accountPaletteFavorites") return handleAccountPaletteFavorites(request, url);
   if (url.searchParams.get("action") === "professionalReview") return handleProfessionalReview(request, url);
   if (url.searchParams.get("action") === "personalColors") return handlePersonalColors(request, url);
   if (url.searchParams.get("action") === "wardrobeGuide") return handleWardrobeGuide(request, url);
@@ -2413,6 +2440,7 @@ async function fetchMemberDrapingHistoryMap({ baseId, token }) {
 export async function action({ request }) {
   const url = new URL(request.url);
   const actionName = String(url.searchParams.get("action") || "").trim();
+  if (actionName === "accountPaletteFavorites") return handleAccountPaletteFavorites(request, url);
   if (actionName === "professionalReview") return handleProfessionalReview(request, url);
   if (actionName === "personalColors") return handlePersonalColors(request, url);
   if (actionName === "wardrobeGuide") return handleWardrobeGuide(request, url);
