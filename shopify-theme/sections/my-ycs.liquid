@@ -84,6 +84,16 @@
       <h2 class="ycs-member-hub__section-heading" id="ycs-professional-heading">Professional Color Analysis</h2>
       <p class="ycs-hub-section-description">Develop your color analysis skills and access professional tools and resources.</p>
       <div class="ycs-member-hub__grid">
+        {% if ycs_member_tags contains ',YCS_ADMIN,' %}
+          <article class="ycs-member-card ycs-member-card--professional">
+            <div class="ycs-member-card__accent ycs-member-card__accent--analyze"></div>
+            <div class="ycs-member-card__body">
+              <h2>Professional Reviews</h2>
+              <p class="ycs-member-card__subtitle">Review submitted DIY color analyses and deliver professional results.</p>
+              <a href="/pages/diy-color-analysis?view=diy-professional-review&amp;mode=admin" class="ycs-member-hub__button">Open Professional Reviews</a>
+            </div>
+          </article>
+        {% endif %}
         <article class="ycs-member-card ycs-member-card--neutral">
           <div class="ycs-member-card__accent ycs-member-card__accent--learn"></div>
           <div class="ycs-member-card__body">

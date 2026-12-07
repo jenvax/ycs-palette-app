@@ -566,6 +566,23 @@ async function handleWardrobeGuide(request, url) {
   }
 }
 
+async function handleProfessionalReview(request, url) {
+  try {
+    const actorId = requireSignedCustomerId(url);
+    const { professionalReviewResponse } = await import("../services/professional-reviews.server.js");
+    return await professionalReviewResponse(request, {
+      actorId,
+      query: (params) => queryShopifyAdmin({ ...params, useStoredSession: false })
+    });
+  } catch (error) {
+    const status = error.status >= 400 && error.status <= 599 ? error.status : 503;
+    if (status >= 500) console.error("Professional review request failed:", status);
+    return Response.json({ error: status >= 500 ? "Professional review is temporarily unavailable." : error.message }, {
+      status, headers: { "Cache-Control": "private, no-store" }
+    });
+  }
+}
+
 async function resolveDirectoryOwner(request, url, requestedCustomerId, signedActor) {
   const actor = signedActor || await getSignedDirectoryActor(request, url);
   const ownerId = normalizeCustomerId(requestedCustomerId) || actor.id;
@@ -1554,6 +1571,7 @@ function clientPaletteAccessHtml(access, token, branding = {}) {
 
 export async function loader({ request }) {
   const url = new URL(request.url);
+  if (url.searchParams.get("action") === "professionalReview") return handleProfessionalReview(request, url);
   if (url.searchParams.get("action") === "personalColors") return handlePersonalColors(request, url);
   if (url.searchParams.get("action") === "wardrobeGuide") return handleWardrobeGuide(request, url);
   if (url.searchParams.get("action") === "wardrobes") return handleWardrobes(request, url);
@@ -2395,6 +2413,7 @@ async function fetchMemberDrapingHistoryMap({ baseId, token }) {
 export async function action({ request }) {
   const url = new URL(request.url);
   const actionName = String(url.searchParams.get("action") || "").trim();
+  if (actionName === "professionalReview") return handleProfessionalReview(request, url);
   if (actionName === "personalColors") return handlePersonalColors(request, url);
   if (actionName === "wardrobeGuide") return handleWardrobeGuide(request, url);
   if (actionName === "wardrobes") return handleWardrobes(request, url);

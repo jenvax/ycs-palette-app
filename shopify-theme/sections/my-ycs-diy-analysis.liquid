@@ -30,12 +30,19 @@
       {% assign diy_menu = linklists['diy-color-analysis'] %}
     {% endif %}
 
-    {% if diy_menu != blank and diy_menu.links.size > 0 %}
-      <div class="ycs-diy-hub__grid">
+    {% assign review_purchased = false %}
+    {% if diy_tags contains ',CA_REVIEW,' %}{% assign review_purchased = true %}{% endif %}
+    <div class="ycs-diy-hub__grid">
+      {% assign review_card_rendered = false %}
+      {% if diy_menu != blank and diy_menu.links.size > 0 %}
         {% for lesson in diy_menu.links %}
           {% assign lesson_parts = lesson.title | split: '|' %}
           {% assign lesson_title = lesson_parts.first | strip %}
           {% assign lesson_description = lesson_parts[1] | strip %}
+          {% assign lesson_title_key = lesson_title | handleize %}
+          {% if lesson.url contains '/products/professional-color-analysis-review' or lesson_title_key == 'professional-color-analysis-review' %}
+            {% continue %}
+          {% endif %}
           <article class="ycs-diy-card">
             <div class="ycs-diy-card__accent"></div>
             <div class="ycs-diy-card__body">
@@ -44,18 +51,37 @@
               <a class="ycs-diy-hub__button" href="{{ lesson.url }}">Open Lesson</a>
             </div>
           </article>
+          {% if lesson.url == '/pages/step-5-get-your-color-palette' and review_card_rendered == false %}
+            {% render 'ycs-diy-professional-review-card', purchased: review_purchased %}
+            {% assign review_card_rendered = true %}
+          {% endif %}
         {% endfor %}
-      </div>
-    {% elsif diy_tags contains ',YCS_ADMIN,' or diy_access %}
-      <div class="ycs-diy-hub__setup">
-        <h2>Add the DIY Color Analysis lessons</h2>
-        <p>Create a Shopify navigation menu with the handle <strong>diy-color-analysis</strong>. Add each lesson page as a top-level link using <strong>Lesson title | Short description</strong>.</p>
-      </div>
-    {% endif %}
+      {% elsif diy_tags contains ',YCS_ADMIN,' or diy_access %}
+        <div class="ycs-diy-hub__setup">
+          <h2>Add the DIY Color Analysis lessons</h2>
+          <p>Create a Shopify navigation menu with the handle <strong>diy-color-analysis</strong>. Add each lesson page as a top-level link using <strong>Lesson title | Short description</strong>.</p>
+        </div>
+      {% endif %}
+      {% unless review_card_rendered %}{% render 'ycs-diy-professional-review-card', purchased: review_purchased %}{% endunless %}
+    </div>
   {% endif %}
 </section>
+<style>
+  .ycs-diy-card.ycs-diy-review-card--offer {
+    background: var(--my-ycs-subnav, #f8f6ff);
+    border-color: var(--my-ycs-violet-bright, #7b5cff);
+  }
+  .ycs-diy-review-card .ycs-diy-review-card__price { color: var(--my-ycs-ink, #12253f); font-weight: 600; }
+  .ycs-diy-review-card .ycs-diy-review-card__status { color: #236344; font-weight: 600; }
+</style>
 
 {% if customer and diy_access %}
+  {% if review_purchased %}
+    <script type="module">
+      import { startReviewCards } from {{ 'ycs-professional-review.js' | asset_url | json }};
+      startReviewCards();
+    </script>
+  {% endif %}
   <script>
     (function () {
       var root = document.querySelector('[data-diy-color-analysis]');

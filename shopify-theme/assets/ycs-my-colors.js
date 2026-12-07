@@ -92,6 +92,8 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   for (const code of palettes) search.elements.palette.add(new Option(paletteLabels[code], code));
   const canBrowseWardrobe = canUseItems && Boolean(root.querySelector('[data-library-source="wardrobe"]'));
   const params = new URLSearchParams(location.search);
+  const requestedPalette = params.get('palette');
+  if (palettes.includes(requestedPalette)) search.elements.palette.value = requestedPalette;
   const initialTab = params.get('colorTab');
   let source = ['palette', 'saved'].includes(initialTab) ? initialTab : canBrowseWardrobe ? 'wardrobe' : palettes.length ? 'palette' : 'saved';
   const scope = { ...readWardrobeColorScope(params), ownership: 'all' };

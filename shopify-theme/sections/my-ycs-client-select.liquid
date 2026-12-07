@@ -16,7 +16,11 @@
   | replace: '%3D', '='
 %}
 
-{% unless ycs_select_url contains 'clientRecordId=' or ycs_select_url contains 'adminCustomerId=' or ycs_select_url contains 'customerId=' or ycs_select_url contains 'demoClientId=' %}
+{% assign ycs_select_is_review = false %}
+{% if ycs_select_tags contains ',YCS_ADMIN,' and ycs_select_url contains 'reviewPhoto=' and ycs_select_url contains 'reviewCustomer=' %}
+  {% assign ycs_select_is_review = true %}
+{% endif %}
+{% unless ycs_select_is_review or ycs_select_url contains 'clientRecordId=' or ycs_select_url contains 'adminCustomerId=' or ycs_select_url contains 'customerId=' or ycs_select_url contains 'demoClientId=' %}
 <section
   class="ycs-client-select"
   data-ycs-client-select

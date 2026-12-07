@@ -65,23 +65,12 @@
     <p>Please sign in to access this lesson.</p>
     <a class="ycs-lesson__button" href="{{ routes.account_login_url }}?return_url=%2Fpages%2Fmy-ycs">Sign In</a>
   {% elsif lesson_access %}
-    <article{% if lesson_is_diy and page.handle == 'step-5-get-your-color-palette' %} data-diy-result-page hidden{% endif %}>
+    <article>
       <p class="ycs-lesson__kicker">YCS Learning Library</p>
       <h1>{{ page.title | escape }}</h1>
       <div class="ycs-lesson__content rte">{{ page.content }}</div>
       {% if lesson_is_diy and page.handle == 'step-5-get-your-color-palette' %}
-        <section class="ycs-lesson__mini-palette" data-diy-mini-palette hidden>
-          <h2 data-diy-mini-palette-title></h2>
-          <img data-diy-mini-palette-image src="" alt="" />
-        </section>
-        <section class="ycs-lesson__palette-offer" data-diy-palette-offer hidden>
-          <p class="ycs-lesson__palette-offer-kicker">Your Next Step</p>
-          <h2>Love Your Colors? Take Your Full Palette With You.</h2>
-          <p>You've discovered your color type! Your mini palette is just the beginning. Get your complete digital color palette to explore more of your best colors and make confident choices when shopping, getting dressed, and building your wardrobe.</p>
-          <p class="ycs-lesson__palette-price"><strong>$24.97</strong><span>One-time purchase</span></p>
-          <a class="ycs-lesson__palette-offer-button" data-diy-palette-offer-link href="#"></a>
-          <p class="ycs-lesson__palette-offer-note">Your complete palette, available digitally whenever you need it.</p>
-        </section>
+        {% render 'ycs-diy-result', lesson_tags: lesson_tags %}
       {% endif %}
       {% if lesson_is_diy and page.handle contains 'take-a-good-photo' %}
         <a class="ycs-lesson__button" href="/pages/diy-photo-prep?mode=diy&amp;returnUrl=%2Fpages%2Fdiy-color-analysis">Upload and Adjust My Photo</a>
@@ -195,18 +184,16 @@
         SCD: { label: 'Soft Cool Deep', image: 'https://cdn.shopify.com/s/files/1/0623/6284/5408/files/soft-cool-deep-mini-color-palette.png?v=1695995938', variant: '46735667265760' }
       };
 
-      function codeFromLabel(label) {
-        var normalized = String(label || '').trim().toLowerCase();
-        var codes = Object.keys(palettes);
-        for (var index = 0; index < codes.length; index += 1) {
-          if (palettes[codes[index]].label.toLowerCase() === normalized) return codes[index];
-        }
-        return '';
-      }
-
-      function renderPalette(code) {
-        var palette = palettes[String(code || '').toUpperCase()];
-        if (!palette) return false;
+      function renderPalette(code, analysis) {
+        if (!Object.hasOwn(palettes, code)) return false;
+        var palette = palettes[code];
+        var owned = {{ lesson_tags | json }}.includes(',' + code + ',');
+        var traits = palette.label.split(' ');
+        if (traits.length === 2) traits = ['—', traits[1], traits[0]];
+        page.querySelector('[data-diy-result-name]').textContent = palette.label;
+        page.querySelector('[data-diy-trait=depth]').textContent = analysis?.depth || traits[2];
+        page.querySelector('[data-diy-trait=undertone]').textContent = analysis?.undertone || traits[1];
+        page.querySelector('[data-diy-trait=chroma]').textContent = analysis?.chroma || traits[0];
         if (palette.image) {
           title.textContent = palette.label + ' Mini Color Palette';
           image.src = palette.image;
@@ -215,25 +202,25 @@
         } else {
           wrap.hidden = true;
         }
-        offerLink.textContent = 'Get My ' + palette.label + ' Digital Palette';
-        offerLink.href = '/products/digital-color-palettes?variant=' + palette.variant + '#order';
-        offer.hidden = false;
+        offerLink.textContent = owned ? 'Open My Digital Palette' : 'Get My Digital Palette';
+        offerLink.href = owned ? '/pages/my-colors?view=my-colors-personal&colorTab=palette&palette=' + code
+          : '/products/digital-color-palettes?variant=' + palette.variant + '#order';
+        offer.querySelector('[data-diy-digital-price]').hidden = owned;
+        document.querySelector('[data-diy-result-pending]').hidden = true;
         page.hidden = false;
         return true;
       }
 
       var requestedCode = new URLSearchParams(window.location.search).get('result');
-      renderPalette(requestedCode);
+      renderPalette(String(requestedCode || '').toUpperCase());
 
-      fetch('https://ycs-palette-app.vercel.app/api/get-photo?customerId={{ customer.id }}')
+      fetch('/apps/palette-data?action=professionalReview&diyResult=1')
         .then(function (response) {
           if (!response.ok) throw new Error('No saved DIY result');
           return response.json();
         })
-        .then(function (photo) {
-          var transform = photo && photo.photoTransform ? photo.photoTransform : {};
-          var savedCode = codeFromLabel(transform.analysisChromaDecision);
-          if (savedCode) renderPalette(savedCode);
+        .then(function (data) {
+          if (data.analysis?.code) renderPalette(data.analysis.code, data.analysis);
         })
         .catch(function () {
           /* The result query still renders the palette immediately after selection. */
@@ -270,6 +257,21 @@
   .ycs-lesson__palette-offer-button{display:flex;justify-content:center;width:100%;padding:14px 20px;border-radius:8px;background:#7b5cff;color:#fff!important;font-weight:700;text-align:center;text-decoration:none;transition:background-color .18s ease,transform .18s ease}
   .ycs-lesson__palette-offer-button:hover{background:#6546ce;color:#fff!important;transform:translateY(-1px)}
   .ycs-lesson__palette-offer-note{margin:18px 0 0;font-size:14px}
+  .ycs-lesson [hidden]{display:none!important}
+  .ycs-diy-result-summary,.ycs-diy-next-card{padding:16px;border:1px solid var(--my-ycs-border);border-radius:8px;background:#fff}
+  .ycs-diy-result-summary h3,.ycs-diy-next-card h3{color:var(--my-ycs-ink);margin:6px 0 12px;font-size:20px}
+  .ycs-diy-result-traits,.ycs-diy-next-grid{display:grid;gap:8px}
+  .ycs-diy-result-traits{grid-template-columns:repeat(3,minmax(0,1fr));margin-block:12px}
+  .ycs-diy-result-traits div{padding:8px;border-radius:6px;background:var(--my-ycs-lavender);overflow-wrap:anywhere}
+  .ycs-diy-result-traits dd{margin:2px 0 0;font-weight:600}
+  .ycs-diy-next-heading{text-align:center;margin-block:18px}
+  .ycs-diy-next-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .ycs-diy-next-card{display:flex;min-width:0;flex-direction:column}
+  .ycs-diy-next-card--review{border-color:var(--my-ycs-violet-bright)}
+  .ycs-diy-next-card .ycs-lesson__palette-offer-button{margin-top:auto;box-sizing:border-box}
+  .ycs-lesson__palette-offer-button.ycs-diy-next-secondary{background:#fff;border:1px solid var(--my-ycs-violet);color:var(--my-ycs-violet)!important}
+  .ycs-lesson__mini-palette{margin-top:14px}
+  @media(max-width:650px){.ycs-diy-next-grid{grid-template-columns:1fr}}
   @media(max-width:700px){.ycs-lesson{padding:22px 16px 60px}.ycs-lesson__nav{margin-bottom:36px}.ycs-lesson h1{font-size:36px}.ycs-lesson__content{font-size:17px}.ycs-lesson__palette-offer{padding:22px 18px}.ycs-lesson__palette-offer h2{font-size:26px}}
   @media(prefers-reduced-motion:reduce){.ycs-lesson__button{transition:none}.ycs-lesson__button:hover{transform:none}}
 {% endstyle %}

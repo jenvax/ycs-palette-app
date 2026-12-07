@@ -1,0 +1,63 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { diySnapshot, paidReviewLines, professionalReviewResponse, reviewActor, reviewTransition } from "../app/services/professional-reviews.server.js";
+
+const request = (params = "", input) => new Request("https://example.test/apps/palette-data?action=professionalReview" + params,
+  input ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) } : {});
+const run = (params, customer, input) => professionalReviewResponse(request(params, input), {
+  actorId: "123",
+  query: async ({ variables }) => {
+    assert.equal(variables.id, "gid://shopify/Customer/123");
+    return { customer };
+  }
+});
+
+test("review purchase and admin roles are independent and exact", () => {
+  assert.deepEqual(reviewActor(["ycs_admin"]), { admin: true, purchased: false });
+  assert.deepEqual(reviewActor(["ca_review"]), { admin: false, purchased: true });
+  assert.deepEqual(reviewActor(["CA_REVIEW_EXTRA", "TRADE"]), { admin: false, purchased: false });
+});
+
+test("customer requests cannot select another customer or access the admin queue", async () => {
+  await assert.rejects(run("&mode=admin", { tags: ["CA_REVIEW"] }), { status: 403 });
+  await assert.rejects(run("&customer=456&summary=1", { tags: [] }), { status: 403 });
+  await assert.rejects(run("&photo=other-photo", { tags: ["CA_REVIEW"] }), { status: 404 });
+});
+
+test("stored customer views omit professional drafts and notification addresses", async () => {
+  const record = { status: "inProgress", draft: { explanation: "unpublished" }, notifications: [{ to: "secret@example.test" }] };
+  const response = await run("&customer=456", { tags: ["CA_REVIEW"], professionalReview: { value: JSON.stringify(record) } });
+  assert.deepEqual(await response.json(), { status: "inProgress", record: { status: "inProgress" } });
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+});
+
+test("requires consent and rejects repeated submissions and customer findings", async () => {
+  const buyer = { tags: ["CA_REVIEW"] };
+  await assert.rejects(run("", buyer, { operation: "submit", consent: false }), /permission/);
+  await assert.rejects(run("", buyer, { operation: "complete", code: "CWM" }), { status: 409 });
+  assert.throws(() => reviewTransition("submitted", "submit", false), { status: 409 });
+  assert.equal(reviewTransition("photosRequested", "submit", false), "submitted");
+  assert.equal(reviewTransition("inProgress", "complete", true), "delivering");
+  assert.throws(() => reviewTransition("delivering", "draft", true), { status: 409 });
+});
+
+test("a review requires a recognized DIY result and complete preliminary traits", () => {
+  const analysis = { analysisDepthDecision: "Medium", analysisUndertoneDecision: "Warm", analysisChromaDecision: "Clear Warm Medium" };
+  assert.equal(diySnapshot({ PhotoTransform: JSON.stringify(analysis) }).code, "CWM");
+  assert.equal(diySnapshot({ PhotoTransform: JSON.stringify({ ...analysis, analysisDepthDecision: "" }) }).complete, false);
+  assert.equal(diySnapshot({ PhotoTransform: "bad data" }).complete, false);
+});
+
+test("only paid nonrefunded review lines belonging to the customer count", () => {
+  const order = { id: "order1", name: "#1000", customer: { id: "gid://shopify/Customer/123" },
+    displayFinancialStatus: "PARTIALLY_REFUNDED", lineItems: { nodes: [
+      { id: "refunded", currentQuantity: 0, product: { handle: "professional-color-analysis-review" } },
+      { id: "eligible", currentQuantity: 1, product: { handle: "professional-color-analysis-review" } },
+      { id: "unrelated", currentQuantity: 1, product: { handle: "wardrobe-builder" } }
+    ] } };
+  assert.equal(paidReviewLines(order, "123")[0].lineId, "eligible");
+  assert.equal(paidReviewLines(order, "123").length, 1);
+  assert.deepEqual(paidReviewLines(order, "456"), []);
+  assert.deepEqual(paidReviewLines({ ...order, cancelledAt: "2026-12-07" }, "123"), []);
+  assert.deepEqual(paidReviewLines({ ...order, displayFinancialStatus: "REFUNDED" }, "123"), []);
+});

@@ -1,0 +1,18 @@
+{% assign review_product = all_products['professional-color-analysis-review'] %}
+<article class="ycs-diy-card ycs-diy-review-card{% unless purchased %} ycs-diy-review-card--offer{% endunless %}" data-diy-professional-review{% if purchased %} data-purchased{% endif %}>
+  <div class="ycs-diy-card__accent"></div>
+  <div class="ycs-diy-card__body">
+    <h2>Professional Color Analysis Review</h2>
+    {% if purchased %}
+      <p class="ycs-diy-review-card__status" data-review-card-state aria-live="polite"></p>
+      <p data-review-card-copy>View your professional review and next steps.</p>
+      <a class="ycs-diy-hub__button" data-review-card-link href="/pages/diy-color-analysis?view=diy-professional-review">Open My Review</a>
+    {% else %}
+      <p>Get expert confirmation of your color type and receive your complete digital color palette.</p>
+      {% if review_product.price != blank %}
+        <p class="ycs-diy-review-card__price">{{ review_product.price | money_without_trailing_zeros }} &middot; One-time purchase</p>
+      {% endif %}
+      <a class="ycs-diy-hub__button" href="/products/professional-color-analysis-review">Request My Review</a>
+    {% endif %}
+  </div>
+</article>

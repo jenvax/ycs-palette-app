@@ -1,0 +1,303 @@
+import { createHash, randomUUID } from "node:crypto";
+import { PALETTE_NAMES } from "./palette-codes.server.js";
+
+const namespace = "$app:professional-review";
+const key = "review";
+const gid = (id) => "gid://shopify/Customer/" + id;
+const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+const json = (value) => Response.json(value, { headers: { "Cache-Control": "private, no-store" } });
+const text = (value, limit) => typeof value === "string" ? value.trim().slice(0, limit) : "";
+const consentText = "I authorize my reviewing color analyst to access my selected photos, DIY color analysis results and notes for the purpose of completing my professional color review.";
+const field = `professionalReview: metafield(namespace: "${namespace}", key: "${key}") { value compareDigest }`;
+const limit = 8 * 1024 * 1024;
+
+export function reviewActor(tags) {
+  const set = new Set((tags || []).map((tag) => String(tag).trim().toUpperCase()));
+  return { admin: set.has("YCS_ADMIN"), purchased: set.has("CA_REVIEW") };
+}
+
+export function diySnapshot(fields = {}) {
+  let data = {};
+  try { data = JSON.parse(fields.PhotoTransform || fields.PhotoTransformJson || "{}") || {}; } catch { /* Incomplete analysis. */ }
+  const depth = text(data.analysisDepthDecision, 80);
+  const undertone = text(data.analysisUndertoneDecision, 80);
+  const result = text(data.analysisChromaDecision, 100);
+  const code = Object.keys(PALETTE_NAMES).find((entry) => PALETTE_NAMES[entry].toLowerCase() === result.toLowerCase()) || "";
+  const name = PALETTE_NAMES[code] || "";
+  const chroma = /^(LO|MO|DO)$/.test(code) ? "Not applicable" : name.split(" ")[0];
+  return { depth, undertone, chroma, code, name, complete: Boolean(depth && undertone && code) };
+}
+
+export function reviewTransition(status, operation, admin) {
+  const transitions = admin ? {
+    start: { submitted: "inProgress" },
+    requestPhotos: { submitted: "photosRequested", inProgress: "photosRequested" },
+    complete: { submitted: "delivering", inProgress: "delivering", delivering: "delivering" },
+    draft: { submitted: "inProgress", inProgress: "inProgress" }
+  } : { submit: { purchased: "submitted", photosRequested: "submitted" } };
+  const next = transitions[operation]?.[status];
+  if (!next) throw fail("This action is not available for the current review status.", 409);
+  return next;
+}
+
+async function personalPhotos(owner) {
+  if (!/^\d+$/.test(owner)) throw fail("Invalid customer.");
+  const matches = [];
+  for (const table of ["PersonalStudioPhotos", "CustomerPhotos"]) {
+    const query = new URLSearchParams({ filterByFormula: `{CustomerId}="${owner}"` });
+    do {
+      const response = await fetch(`https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/${table}?${query}`, {
+        headers: { Authorization: `Bearer ${process.env.AIRTABLE_TOKEN}` }, signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) throw fail("Could not load your prepared photos.", 503);
+      const page = await response.json();
+      for (const { id, fields } of page.records) {
+        if (fields.IsArchived || String(fields.CustomerId) !== owner) continue;
+        const source = fields.ActivePhotoUrl || fields.AdjustedPhotoUrl || fields.PhotoUrl || fields.OriginalPhotoUrl;
+        if (source) matches.push({ id, source, analysis: diySnapshot(fields) });
+      }
+      query.delete("offset");
+      if (page.offset) query.set("offset", page.offset);
+    } while (query.has("offset"));
+    if (matches.length) break;
+  }
+  return matches;
+}
+
+function cloudinarySignature(params) {
+  return createHash("sha256").update(Object.keys(params).sort().map((name) => name + "=" + params[name]).join("&") + process.env.CLOUDINARY_API_SECRET).digest("hex");
+}
+
+async function imageBytes(source) {
+  const url = new URL(source);
+  if (url.origin !== "https://res.cloudinary.com" || !url.pathname.startsWith(`/${process.env.CLOUDINARY_CLOUD_NAME}/image/`)) {
+    throw fail("This photo cannot be used for review. Prepare a new photo and try again.", 422);
+  }
+  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(8000) });
+  const type = response.headers.get("content-type")?.split(";")[0];
+  if (!response.ok || !["image/jpeg", "image/png", "image/webp"].includes(type)) throw fail("Could not read a selected photo.", 422);
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > limit) throw fail("A selected photo is too large.", 422);
+      chunks.push(value);
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  return new Blob(chunks, { type });
+}
+
+async function snapshotPhoto(source, ref) {
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+  if (!cloud || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) throw fail("Private review photo storage is unavailable.", 503);
+  const file = await imageBytes(source);
+  const params = { public_id: ref, overwrite: "false", type: "authenticated", timestamp: Math.floor(Date.now() / 1000), signature_algorithm: "sha256" };
+  const { signature_algorithm: _algorithm, ...signed } = params;
+  const form = new FormData();
+  for (const [name, value] of Object.entries(params)) form.set(name, String(value));
+  form.set("api_key", process.env.CLOUDINARY_API_KEY);
+  form.set("signature", cloudinarySignature(signed));
+  form.set("file", file, "photo." + file.type.split("/")[1]);
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: "POST", body: form, signal: AbortSignal.timeout(15000) });
+  const result = await response.json();
+  if (!response.ok || result.type !== "authenticated" || result.public_id !== ref) throw fail("Could not securely preserve a selected photo.", 503);
+  return { id: ref, format: result.format };
+}
+
+function photoResponse(blob) {
+  return new Response(blob, { headers: {
+    "Content-Type": blob.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"
+  } });
+}
+
+async function reviewPhoto({ id, format }) {
+  const params = { public_id: id, format, type: "authenticated", timestamp: Math.floor(Date.now() / 1000), expires_at: Math.floor(Date.now() / 1000) + 60 };
+  const search = new URLSearchParams({ ...params, api_key: process.env.CLOUDINARY_API_KEY, signature: cloudinarySignature(params), signature_algorithm: "sha256" });
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/image/download?${search}`, { signal: AbortSignal.timeout(8000) });
+  const blob = await response.blob();
+  if (!response.ok || !["image/jpeg", "image/png", "image/webp"].includes(blob.type)) throw fail("The submitted photo could not be loaded.", 503);
+  return photoResponse(blob);
+}
+
+const profile = async (query, id) => (await query({
+  query: `query ReviewCustomer($id: ID!) { customer(id: $id) { id displayName email tags ${field} } }`,
+  variables: { id: gid(id) }
+})).customer;
+const loadRecord = (customer) => customer?.professionalReview ? JSON.parse(customer.professionalReview.value) : null;
+
+export function paidReviewLines(order, owner) {
+  if (order?.customer?.id !== gid(owner) || order.cancelledAt ||
+    !["PAID", "PARTIALLY_REFUNDED"].includes(order.displayFinancialStatus)) return [];
+  return (order.lineItems?.nodes || []).filter((line) =>
+    line.currentQuantity > 0 && line.product?.handle === "professional-color-analysis-review")
+    .map((line) => ({ orderId: order.id, orderName: order.name, lineId: line.id }));
+}
+
+async function purchaseReference(query, owner, previous) {
+  const selection = `id name cancelledAt displayFinancialStatus customer { id }
+    lineItems(first: 100) { nodes { id currentQuantity product { handle } } }`;
+  if (previous?.orderId) {
+    const { order } = await query({
+      query: `query ReviewOrder($id: ID!) { order(id: $id) { ${selection} } }`,
+      variables: { id: previous.orderId }
+    });
+    return paidReviewLines(order, owner).find(({ lineId }) => lineId === previous.lineId);
+  }
+  let after = null;
+  do {
+    const { orders } = await query({
+      query: `query ReviewOrders($filter: String!, $after: String) {
+        orders(first: 25, query: $filter, after: $after, sortKey: CREATED_AT, reverse: true) {
+          nodes { ${selection} } pageInfo { hasNextPage endCursor }
+        }
+      }`, variables: { filter: "customer_id:" + owner, after }
+    });
+    for (const order of orders.nodes) {
+      const [line] = paidReviewLines(order, owner);
+      if (line) return line;
+    }
+    after = orders.pageInfo.hasNextPage ? orders.pageInfo.endCursor : null;
+  } while (after);
+}
+
+async function save(query, customer, record) {
+  const result = await query({
+    query: `mutation SaveReview($values: [MetafieldsSetInput!]!) {
+      metafieldsSet(metafields: $values) { metafields { compareDigest } userErrors { code message } }
+    }`,
+    variables: { values: [{ namespace, key, type: "json", ownerId: customer.id,
+      value: JSON.stringify(record), compareDigest: customer.professionalReview?.compareDigest ?? null }] }
+  });
+  const errors = result.metafieldsSet.userErrors;
+  if (errors.length) throw fail("The review could not be saved. Refresh before trying again.", errors.some(({ code }) => code === "STALE_OBJECT") ? 409 : 503);
+}
+
+const presented = (record, admin) => {
+  if (!record) return null;
+  const { draft, notifications, ...publicRecord } = record;
+  return admin ? record : publicRecord;
+};
+
+export async function professionalReviewResponse(request, { actorId, query }) {
+  const url = new URL(request.url);
+  const actor = await profile(query, actorId);
+  const { admin, purchased } = reviewActor(actor?.tags);
+  if (request.method === "GET" && url.searchParams.get("diyResult") === "1") {
+    if (!actor?.tags.some(tag => String(tag).trim().toUpperCase() === "DIYMEMBER")) throw fail("DIY Color Analysis access is required.", 403);
+    const photos = await personalPhotos(actorId);
+    return json({ analysis: photos.find(photo => photo.analysis.complete)?.analysis || null });
+  }
+  const adminView = url.searchParams.get("mode") === "admin";
+  if (adminView && !admin) throw fail("Administrator access is required.", 403);
+  const target = adminView ? url.searchParams.get("customer") : actorId;
+  if (adminView && !target && request.method === "GET") {
+    const rows = [];
+    let after = null;
+    do {
+      const { customers } = await query({ query: `query ReviewQueue($after: String) {
+        customers(first: 100, after: $after, query: "tag:CA_REVIEW") {
+          nodes { id displayName email ${field} } pageInfo { hasNextPage endCursor }
+        }
+      }`, variables: { after } });
+      for (const customer of customers.nodes) {
+        const record = loadRecord(customer);
+        rows.push({ customerId: customer.id.split("/").pop(), name: customer.displayName, email: customer.email,
+          status: record?.status || "purchased", code: record?.analysis?.code, submittedAt: record?.submittedAt });
+      }
+      after = customers.pageInfo.hasNextPage ? customers.pageInfo.endCursor : null;
+    } while (after);
+    return json({ rows: rows.sort((a, b) => String(a.submittedAt || "~").localeCompare(String(b.submittedAt || "~"))) });
+  }
+  if (!/^\d+$/.test(target || "")) throw fail("Invalid review.");
+  const customer = target === actorId ? actor : await profile(query, target);
+  const record = loadRecord(customer);
+  const entitled = target === actorId ? purchased : reviewActor(customer?.tags).purchased;
+  if (!customer || (!entitled && !record)) throw fail("A professional review purchase is required.", 403);
+  const status = record?.status || "purchased";
+  if (request.method === "GET") {
+    const photo = url.searchParams.get("photo");
+    if (photo) {
+      const snapshot = record?.photos.find(({ id }) => id === photo);
+      if (!snapshot) throw fail("Photo not found.", 404);
+      return reviewPhoto(snapshot);
+    }
+    if (url.searchParams.get("summary") === "1") return json({ status });
+    if (adminView || !["purchased", "photosRequested"].includes(status)) return json({ status, record: presented(record, adminView),
+      ...(adminView ? { customer: { name: customer.displayName, email: customer.email } } : {}) });
+    const photos = await personalPhotos(actorId);
+    const candidate = url.searchParams.get("candidate");
+    if (candidate) {
+      const selected = photos.find(({ id }) => id === candidate);
+      if (!selected) throw fail("Photo not found.", 404);
+      return photoResponse(await imageBytes(selected.source));
+    }
+    const analysis = photos.find(({ analysis }) => analysis.complete)?.analysis || photos[0]?.analysis || diySnapshot();
+    return json({ status, record: presented(record, false), analysis: record?.analysis || analysis, photos: photos.map(({ id }) => ({ id })) });
+  }
+  if (!entitled) throw fail("The purchase entitlement is not active.", 403);
+  if (!request.headers.get("Content-Type")?.startsWith("application/json")) throw fail("JSON request required.", 415);
+  const input = await request.json();
+  const nextStatus = reviewTransition(status, input.operation, adminView);
+  const now = new Date().toISOString();
+  if (!adminView) {
+    if (input.consent !== true) throw fail("Photo-sharing permission is required.");
+    const wanted = Array.isArray(input.photos) ? [...new Set(input.photos)] : [];
+    if (wanted.length < 1 || wanted.length > 3) throw fail("Select one to three prepared photos.");
+    const photos = await personalPhotos(actorId);
+    const selected = wanted.map((id) => photos.find((photo) => photo.id === id));
+    if (selected.some((photo) => !photo)) throw fail("One of the selected photos is no longer available.", 409);
+    const analysis = record?.analysis || photos.find(({ analysis }) => analysis.complete)?.analysis;
+    if (!analysis?.complete) throw fail("Complete your DIY analysis before submitting.");
+    const entitlement = await purchaseReference(query, actorId, record?.entitlement);
+    if (!entitlement) throw fail("We could not verify an unused paid review purchase. Contact support for help.", 409);
+    const reviewId = record?.id || randomUUID();
+    const snapshots = await Promise.all(selected.map((photo) => snapshotPhoto(photo.source, `ycs-review-${randomUUID()}`)));
+    const next = { ...record, id: reviewId, status: nextStatus, analysis,
+      entitlement, assignedAnalyst: record?.assignedAnalyst || null,
+      photos: [...(record?.photos || []), ...snapshots], notes: record?.notes || text(input.notes, 4000),
+      consents: [...(record?.consents || []), { at: now, text: consentText, photoIds: snapshots.map(({ id }) => id) }],
+      submittedAt: record?.submittedAt || now, updatedAt: now };
+    await save(query, customer, next);
+    return json({ status: next.status, record: presented(next, false) });
+  }
+  const next = { ...record, status: nextStatus, assignedAnalyst: actorId, updatedAt: now };
+  if (input.operation === "requestPhotos") {
+    const instructions = text(input.instructions, 4000);
+    if (!instructions) throw fail("Add instructions for the customer.");
+    next.photoRequests = [...(record.photoRequests || []), { at: now, instructions }];
+  }
+  if (["draft", "complete"].includes(input.operation)) {
+    const code = status === "delivering" ? record.draft.code : text(input.code, 8);
+    const explanation = status === "delivering" ? record.draft.explanation : text(input.explanation, 8100);
+    if (code && !Object.hasOwn(PALETTE_NAMES, code)) throw fail("Choose a valid digital palette.");
+    next.draft = { code, explanation };
+    if (input.operation === "complete") {
+      if (!code || !explanation) throw fail("Choose a palette and add your explanation.");
+      if (!await purchaseReference(query, target, record.entitlement)) throw fail("The review's paid order could not be verified.", 409);
+      if (status !== "delivering") await save(query, customer, next);
+      const result = await query({
+        query: "mutation DeliverPalette($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { message } } }",
+        variables: { id: gid(target), tags: [code] }
+      });
+      if (result.tagsAdd.userErrors.length) throw fail("Could not deliver the digital color palette.", 503);
+      const current = await profile(query, target);
+      const pending = loadRecord(current);
+      if (pending?.status === "completed") return json({ status: "completed", record: pending });
+      if (pending?.status !== "delivering" || pending.draft.code !== code) throw fail("The review changed while delivering.", 409);
+      next.status = "completed";
+      const name = PALETTE_NAMES[code];
+      const [first, second, third] = name.split(" ");
+      next.findings = { code, name, explanation, depth: third || first, undertone: second, chroma: third ? first : "Not applicable" };
+      next.completedAt = now;
+      delete next.draft;
+      await save(query, current, next);
+      return json({ status: next.status, record: next });
+    }
+  }
+  await save(query, customer, next);
+  return json({ status: next.status, record: next });
+}

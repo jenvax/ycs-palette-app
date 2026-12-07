@@ -1,0 +1,51 @@
+{% assign purchased = false %}
+{% if lesson_tags contains ',CA_REVIEW,' %}{% assign purchased = true %}{% endif %}
+<p data-diy-result-pending>Finish your DIY color analysis to see your preliminary color type and mini palette. <a href="/pages/diy-color-analysis">Continue My DIY Analysis</a></p>
+<div data-diy-result-page hidden>
+  <p class="ycs-lesson__kicker">Your Color Analysis Results</p>
+  <h2>You've discovered your color type!</h2>
+  <section class="ycs-diy-result-summary">
+    <p>Your preliminary color type</p>
+    <h3 data-diy-result-name></h3>
+    <dl class="ycs-diy-result-traits">
+      <div><dt>Depth</dt><dd data-diy-trait="depth"></dd></div>
+      <div><dt>Undertone</dt><dd data-diy-trait="undertone"></dd></div>
+      <div><dt>Chroma</dt><dd data-diy-trait="chroma"></dd></div>
+    </dl>
+    <div class="ycs-lesson__mini-palette" data-diy-mini-palette hidden>
+      <h3 data-diy-mini-palette-title>Your Mini Color Palette</h3>
+      <img data-diy-mini-palette-image alt="">
+    </div>
+  </section>
+  <h2 class="ycs-diy-next-heading">What's next for you?</h2>
+  <div class="ycs-diy-next-grid" data-diy-palette-offer>
+    <article class="ycs-diy-next-card" data-diy-digital-offer>
+      <p class="ycs-lesson__kicker">Confident in your results?</p>
+      <h3>Get Your Complete Digital Color Palette</h3>
+      <p data-diy-digital-price><strong>$24.97</strong></p>
+      <p>Take your colors with you when shopping, coordinating outfits and planning your wardrobe.</p>
+      <ul><li>Complete interactive color palette</li><li>Colors and coordinating neutrals</li><li>Access anytime in My YCS</li></ul>
+      <a class="ycs-lesson__palette-offer-button ycs-diy-next-secondary" data-diy-palette-offer-link href="/products/digital-color-palettes">Get My Digital Palette</a>
+    </article>
+    {% if purchased %}
+      {% render 'ycs-diy-professional-review-card', purchased: true %}
+    {% else %}
+      {% assign review_product = all_products['professional-color-analysis-review'] %}
+      <article class="ycs-diy-next-card ycs-diy-next-card--review">
+        <p class="ycs-lesson__kicker">Want expert confirmation?</p>
+        <h3>Professional Color Analysis Review</h3>
+        {% if review_product.price != blank %}<p><strong>{{ review_product.price | money_without_trailing_zeros }}</strong></p>{% endif %}
+        <p>Have a professional color analyst evaluate your coloring and help you feel confident in your results.</p>
+        <ul><li>Expert evaluation of your photos</li><li>Confirmed or refined color type</li><li>Personalized explanation</li><li>Complete digital color palette included</li></ul>
+        <a class="ycs-lesson__palette-offer-button" href="/products/professional-color-analysis-review">Request My Professional Review</a>
+      </article>
+    {% endif %}
+  </div>
+  <p class="ycs-diy-next-heading">Your free DIY results remain available without purchasing either option.</p>
+</div>
+{% if purchased %}
+  <script type="module">
+    import { startReviewCards } from {{ 'ycs-professional-review.js' | asset_url | json }};
+    startReviewCards();
+  </script>
+{% endif %}

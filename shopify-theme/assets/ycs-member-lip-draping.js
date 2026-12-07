@@ -20,6 +20,21 @@
   }
 
   const urlParams = new URLSearchParams(window.location.search);
+  const REVIEW_CUSTOMER = urlParams.get('reviewCustomer') || '';
+  const REVIEW_PHOTO = urlParams.get('reviewPhoto') || '';
+  const REVIEW_MODE = IS_ADMIN && /^\d+$/.test(REVIEW_CUSTOMER) && /^[a-z0-9-]+$/.test(REVIEW_PHOTO);
+  const REVIEW_URL = REVIEW_MODE ? '/apps/palette-data?' + new URLSearchParams({
+    action: 'professionalReview', mode: 'admin', customer: REVIEW_CUSTOMER, photo: REVIEW_PHOTO
+  }) : '';
+  if (REVIEW_MODE) {
+    const back = document.createElement('a');
+    back.href = '/pages/diy-color-analysis?view=diy-professional-review&mode=admin&customer=' + REVIEW_CUSTOMER;
+    back.textContent = 'Back to Professional Review';
+    appEl.querySelector('.ycs-analysis-header')?.prepend(back);
+    for (const id of ['photo-prep-link', 'save-position', 'restore-position', 'save-left', 'save-right']) {
+      appEl.querySelector('#ycs-analysis-' + id)?.style.setProperty('display', 'none', 'important');
+    }
+  }
   const ADMIN_VIEW_AS = (urlParams.get('viewAs') || '').trim().toLowerCase();
   const RETURN_URL = (urlParams.get('returnUrl') || '').trim();
 
@@ -45,7 +60,7 @@ function getCustomerPaletteCode() {
     ? ''
     : (ADMIN_CUSTOMER_ID || SIMPLE_CUSTOMER_ID || VIEWER_CUSTOMER_ID);
 
-  const ACTIVE_RECORD_ID = CLIENT_RECORD_ID || CUSTOMER_ID || '';
+  const ACTIVE_RECORD_ID = REVIEW_MODE ? REVIEW_PHOTO : CLIENT_RECORD_ID || CUSTOMER_ID || '';
   const RETURN_STEP = (urlParams.get('returnStep') || '').trim().toLowerCase();
   const forceDepthReturn = RETURN_STEP === 'depth';
 
@@ -1493,6 +1508,7 @@ showGuides: state.lip.showGuides
 } // setActiveLipShape
 
   async function savePhotoTransform(options) {
+    if (REVIEW_MODE) return;
     options = options || {};
     const silent = !!options.silent;
 
@@ -1554,6 +1570,7 @@ lipMask: {
   }
 
   async function restoreSavedPhotoPosition() {
+    if (REVIEW_MODE) return;
     if (!ACTIVE_RECORD_ID) {
       alert('No client record ID found.');
       return;
@@ -3401,6 +3418,15 @@ requestAnimationFrame(function () {
   }
 
   async function fetchSavedPhoto() {
+    if (REVIEW_MODE) {
+      try {
+        await loadPhotoIntoPanels(REVIEW_URL);
+        return { activePhotoUrl: REVIEW_URL, photoTransform: null };
+      } catch {
+        alert('Could not load the submitted review photo.');
+        return null;
+      }
+    }
   if (!ACTIVE_RECORD_ID) {
     alert('No client record ID found.');
     return;
@@ -3538,6 +3564,7 @@ return null;
   }
 
   async function saveDrapedImageForReport(payload) {
+    if (REVIEW_MODE) throw new Error('Review photos are not saved to client reports.');
     if (!APP_BASE_URL || (!CLIENT_RECORD_ID && !CUSTOMER_ID)) {
       return null;
     }
