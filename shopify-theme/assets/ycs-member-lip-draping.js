@@ -28,7 +28,7 @@
   }) : '';
   if (REVIEW_MODE) {
     const back = document.createElement('a');
-    back.href = '/pages/diy-color-analysis?view=diy-professional-review&mode=admin&customer=' + REVIEW_CUSTOMER;
+    back.href = '/pages/diy-color-analysis?view=diy-color-analysis&professionalReview=1&mode=admin&customer=' + REVIEW_CUSTOMER;
     back.textContent = 'Back to Professional Review';
     appEl.querySelector('.ycs-analysis-header')?.prepend(back);
     for (const id of ['photo-prep-link', 'save-position', 'restore-position', 'save-left', 'save-right']) {

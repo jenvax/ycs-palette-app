@@ -1,4 +1,4 @@
-const page = '/pages/diy-color-analysis?view=diy-professional-review';
+const page = '/pages/diy-color-analysis?view=diy-color-analysis&professionalReview=1';
 const api = '/apps/palette-data?action=professionalReview';
 const states = {
   purchased: ['Purchased', 'Ready for expert confirmation? Submit your photos and DIY color analysis for your professional review.', 'Submit My Analysis'],

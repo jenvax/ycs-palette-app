@@ -1,27 +1,4 @@
-{% render 'my-ycs-logo' %}
-{{ 'ycs-wardrobe-management.css' | asset_url | stylesheet_tag }}
-<main class="ycs-management-page ycs-review-page" data-professional-review>
-  <header class="ycs-management-header"><div><h1 data-review-heading>My Professional Color Review</h1></div></header>
-  <a href="/pages/diy-color-analysis">Back to DIY Color Analysis</a>
-  <p role="status" data-review-status></p>
-  <div data-review-body></div>
-</main>
-<style>
-  .ycs-review-page.ycs-management-page { max-width: 1000px; padding-block: 104px 48px; }
-  .ycs-review-page h2 { font-size: 20px; margin: 0 0 8px; color: var(--my-ycs-ink); }
-  .ycs-review-page section { padding: 14px; margin-block: 12px; border: 1px solid var(--my-ycs-border); border-radius: 8px; }
-  .ycs-review-page .ycs-review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
-  .ycs-review-page .ycs-review-photos { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,140px),1fr)); gap: 8px; }
-  .ycs-review-page .ycs-review-photos img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; background: #f5f4f2; }
-  .ycs-review-page label { display: block; margin-block: 6px; }
-  .ycs-review-page textarea { display: block; width: 100%; min-height: 88px; }
-  .ycs-review-page .ycs-review-explanation { white-space: pre-wrap; overflow-wrap: anywhere; }
-  @media(max-width:1100px) { .ycs-review-page.ycs-management-page { padding-top: 92px; } }
-</style>
-<script type="module">
-  import { startProfessionalReview } from {{ 'ycs-professional-review.js' | asset_url | json }};
-  startProfessionalReview();
-</script>
+{% render 'ycs-professional-review-screen' %}
 {% schema %}
 {"name":"Professional Color Review","settings":[]}
 {% endschema %}
