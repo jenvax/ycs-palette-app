@@ -18,7 +18,7 @@
   >
 
 
-    {% unless item_modal_only %}{% render 'my-ycs-logo' %}{% endunless %}
+    {% unless item_modal_only %}<div class="ycs-wardrobe-global-nav">{% render 'my-ycs-logo' %}</div>{% endunless %}
     {% if tutorial_video != blank and item_modal_only != true %}
       <template data-wardrobe-tutorial-content>
         <section id="wardrobe-tutorials" class="ycs-overview-section" aria-labelledby="wardrobe-tutorials-heading">
@@ -195,7 +195,13 @@
   }
 
   .ycs-wardrobes--workspace {
-    padding: 102px 18px 48px;
+    --wardrobe-header-clearance: 104px;
+    padding: var(--wardrobe-header-clearance) 18px 48px;
+  }
+
+  #ycs-wardrobes .ycs-wardrobe-global-nav:has(> .my-ycs-menu-shell) {
+    min-height: 0 !important;
+    margin: 0 !important;
   }
 
   .ycs-wardrobes__button {
@@ -721,9 +727,11 @@
 
   @media (max-width: 1100px) {
     .ycs-wardrobes--workspace {
-      padding-top: 88px;
+      --wardrobe-header-clearance: 92px;
     }
   }
+
+  #ycs-wardrobes #wardrobe-tutorials { scroll-margin-top: var(--wardrobe-header-clearance); }
 
   @media (max-width: 720px) {
     .ycs-wardrobes__header { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
@@ -2872,16 +2880,21 @@
           history.replaceState(null, '', collection.href);
         } else history.pushState(null, '', collection.href);
         render();
-        const guideHeading = location.hash === '#wardrobe-tutorials' ? bodyEl.querySelector('#wardrobe-tutorials-heading')
+        const tutorial = location.hash === '#wardrobe-tutorials' && bodyEl.querySelector('#wardrobe-tutorials-heading');
+        const guideHeading = tutorial ? tutorial
           : new URLSearchParams(location.search).has('lesson')
             ? root.querySelector('[data-guide-lesson-heading]') : root.querySelector('[data-guide-module-heading]');
-        (guideHeading || root.querySelector('[data-wardrobe-heading]')).focus();
+        if (!tutorial) window.scrollTo({ top: 0, behavior: 'instant' });
+        (guideHeading || root.querySelector('[data-wardrobe-heading]')).focus({ preventScroll: true });
         return;
       }
       const open = event.target.closest('[data-open-wardrobe]');
       if (open && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
         event.preventDefault();
-        if (selectWardrobe(open.dataset.openWardrobe || '')) root.querySelector('[data-wardrobe-heading]').focus();
+        if (selectWardrobe(open.dataset.openWardrobe || '')) {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          root.querySelector('[data-wardrobe-heading]').focus({ preventScroll: true });
+        }
         return;
       }
       const libraryAdd = event.target.closest('[data-library-add]');
