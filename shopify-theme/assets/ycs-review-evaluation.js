@@ -18,8 +18,6 @@ const chromaCopy = {
   Clear: 'Your natural coloring is most harmonious with clear colors. During my evaluation, I compared clear and soft colors to determine which best complements your natural features. Clear colors can still appear soft when they have white or black added to them. However, your palette also includes some sharper colors that you will not find in a soft color palette.',
   Soft: 'Your natural coloring is most harmonious with soft colors. During my evaluation, I compared clear and soft colors to determine which best complements your natural features. Soft colors can appear soft when they have white or black added to them. They can also be softened with gray. Most importantly, your color palette does not include sharp or overly bright colors as these will overpower you.'
 };
-const previousDepthCopy = 'Your overall coloring is medium. Your natural features create a balance between light and deep coloring. Colors with a medium level of depth tend to complement your natural coloring without overwhelming your features.';
-const previousChromaCopy = ['clear', 'soft'].map((trait) => `Your natural coloring is most harmonious with ${trait} colors. During my evaluation, I compared clear and soft colors to determine which level of color intensity best complements your natural features.`);
 
 // Use the existing palette code taxonomy, not the display names.
 export function professionalTraits(code) {
@@ -56,16 +54,12 @@ export function normalizeEvaluation(input = {}) {
 
 export function evaluationErrors(code, evaluation) {
   const errors = {};
-  const normalize = (value) => value?.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, '').toLowerCase();
   if (!professionalTraits(code)) errors.code = 'Choose a valid digital palette.';
   if (!evaluation.variant) errors.variant = 'Select an introduction variation.';
-  const starters = { depth: [...Object.values(depthCopy), previousDepthCopy], undertone: Object.values(undertoneCopy),
-    chroma: [...Object.values(chromaCopy), oliveChroma, ...previousChromaCopy] };
   for (const key of evaluationFields) {
     const value = evaluation[key] || '';
     if (!value && key !== 'notes') errors[key] = 'Complete this explanation.';
     else if (/\[[^\]]+\]|\{\{[^}]+\}\}/.test(value)) errors[key] = 'Remove any template placeholders.';
-    else if (starters[key]?.some((starter) => normalize(value) === normalize(starter))) errors[key] = 'Add your own observations to the starter copy.';
   }
   return errors;
 }

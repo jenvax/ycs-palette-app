@@ -184,9 +184,8 @@ test("analyst start, draft, photo request, resume and delivery preserve the orig
   await admin("resume");
   assert.equal(stored.photosReadyAt, undefined);
   await assert.rejects(admin("complete", { code: "MO", evaluation: partial }), { status: 422 });
-  const result = { code: "MO", evaluation: normalizeEvaluation({ variant: "refine",
-    introduction: "First paragraph.\n\nSecond paragraph.", depth: "Medium depth balanced the features.",
-    undertone: "The olive comparison was the most harmonious.", chroma: oliveChroma + "\n\nThe muted comparison flattened the features." }) };
+  const result = { code: "MO", evaluation: normalizeEvaluation({
+    ...evaluationTemplates("MO", "refine", { firstName: "Sam", diyName: "Clear Warm Medium" }), variant: "refine" }) };
   await assert.rejects(admin("complete", result), { status: 503 });
   assert.equal(stored.status, "delivering");
   failGrant = false;
@@ -208,7 +207,7 @@ test("professional templates distinguish Clear Olive from standard Clear and Sof
     const template = evaluationTemplates(code, "refine", { firstName: "Sam", diyName: "Clear Warm Medium" });
     assert.equal(template.chroma, oliveChroma);
     assert.match(template.introduction, /Hi Sam,[\s\S]+Clear Warm Medium/);
-    assert.match(evaluationErrors(code, normalizeEvaluation({ ...template, variant: "refine" })).chroma, /own observations/);
+    assert.deepEqual(evaluationErrors(code, normalizeEvaluation({ ...template, variant: "refine" })), {});
     assert.match(evaluationErrors(code, normalizeEvaluation({ ...template, chroma: "", variant: "refine" })).chroma, /Complete/);
   }
   assert.notEqual(evaluationTemplates("CWM", "confirm").chroma, oliveChroma);

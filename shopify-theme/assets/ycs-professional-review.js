@@ -422,9 +422,9 @@ export async function startProfessionalReview() {
       const fields = {};
       const labels = { introduction: 'Introduction', depth: 'Depth', undertone: 'Undertone', chroma: 'Chroma', notes: 'Additional Notes' };
       const hints = {
-        depth: "Add observations about the customer's natural depth.",
-        undertone: "Explain what you observed and why this undertone is the best fit.",
-        chroma: 'Describe what you observed when comparing colors.',
+        depth: "Optional: Add observations about the customer's natural depth.",
+        undertone: "Optional: Describe what made this undertone the best fit.",
+        chroma: 'Optional: Describe what you observed when comparing colors.',
         notes: 'Address any specific questions or concerns the customer shared, or include additional observations relevant to their professional color analysis.'
       };
       const introWarning = element('p', '', { role: 'status' });
