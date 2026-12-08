@@ -37,7 +37,7 @@ export function reviewTransition(status, operation, admin) {
     requestPhotos: { submitted: "photosRequested", inProgress: "photosRequested" },
     complete: { submitted: "delivering", inProgress: "delivering", delivering: "delivering" },
     draft: { submitted: "inProgress", inProgress: "inProgress" }
-  } : { submit: { purchased: "submitted", photosRequested: "submitted" } };
+  } : { submit: { purchased: "submitted", photosRequested: "submitted" }, editSubmission: { submitted: "submitted" } };
   const next = transitions[operation]?.[status];
   if (!next) throw fail("This action is not available for the current review status.", 409);
   return next;
@@ -269,7 +269,9 @@ export async function professionalReviewResponse(request, { actorId, query }) {
       return reviewPhoto(snapshot);
     }
     if (url.searchParams.get("summary") === "1") return json({ status });
-    if (adminView || !["purchased", "photosRequested"].includes(status)) return json({ status, record: presented(record, adminView),
+    const editing = !adminView && url.searchParams.get("edit") === "1";
+    if (editing && (!entitled || status !== "submitted")) throw fail("This review can no longer be edited. Email support@yourcolorstyle.com for corrections.", 409);
+    if (adminView || (!editing && !["purchased", "photosRequested"].includes(status))) return json({ status, record: presented(record, adminView),
       ...(adminView ? { customer: { name: customer.displayName, email: customer.email },
         canResetTestReview: canResetTestReview(target, record) } : {}) });
     const photos = await personalPhotos(actorId);
@@ -280,7 +282,8 @@ export async function professionalReviewResponse(request, { actorId, query }) {
       return photoResponse(await imageBytes(selected.source));
     }
     const analysis = photos.find(({ analysis }) => analysis.complete)?.analysis || photos[0]?.analysis || diySnapshot();
-    return json({ status, record: presented(record, false), analysis: record?.analysis || analysis, photos: photos.map(({ id }) => ({ id })) });
+    return json({ status, record: presented(record, false),
+      analysis: editing && analysis.complete ? analysis : record?.analysis || analysis, photos: photos.map(({ id }) => ({ id })) });
   }
   if (!entitled) throw fail("The purchase entitlement is not active.", 403);
   if (!request.headers.get("Content-Type")?.startsWith("application/json")) throw fail("JSON request required.", 415);
@@ -301,28 +304,38 @@ export async function professionalReviewResponse(request, { actorId, query }) {
     }
     return json({ status: "purchased", record: null });
   }
+  const editing = !adminView && input.operation === "editSubmission";
+  if (editing && (status !== "submitted" || input.reviewId !== record?.id || input.updatedAt !== record?.updatedAt)) {
+    throw fail("Your submission changed or is no longer editable. Refresh, or email support@yourcolorstyle.com for corrections.", 409);
+  }
   const nextStatus = reviewTransition(status, input.operation, adminView);
   const now = new Date().toISOString();
   if (!adminView) {
     if (input.consent !== true) throw fail("Photo-sharing permission is required.");
-    const appearance = record ? record.appearance : reviewAppearance(input.appearance);
+    const appearance = !record || editing ? reviewAppearance(input.appearance) : record.appearance;
     const wanted = Array.isArray(input.photos) ? [...new Set(input.photos)] : [];
     if (wanted.length < 1 || wanted.length > 3) throw fail("Select one to three prepared photos.");
     const photos = await personalPhotos(actorId);
-    const selected = wanted.map((id) => photos.find((photo) => photo.id === id));
+    const selected = wanted.map((id) => photos.find((photo) => photo.id === id) ||
+      (editing ? record.photos.find((photo) => photo.id === id) : null));
     if (selected.some((photo) => !photo)) throw fail("One of the selected photos is no longer available.", 409);
-    const analysis = record?.analysis || photos.find(({ analysis }) => analysis.complete)?.analysis;
+    const latestAnalysis = photos.find(({ analysis }) => analysis.complete)?.analysis;
+    const analysis = (editing && latestAnalysis) || record?.analysis || latestAnalysis;
     if (!analysis?.complete) throw fail("Complete your DIY analysis before submitting.");
-    const entitlement = await purchaseReference(query, actorId, record?.entitlement);
+    const entitlement = editing ? record.entitlement : await purchaseReference(query, actorId, record?.entitlement);
     if (!entitlement) throw fail("We could not verify an unused paid review purchase. Contact support for help.", 409);
     const reviewId = record?.id || randomUUID();
-    const eyeFile = !record ? await prepareEyePhoto(input.eyePhoto) : null;
-    const snapshots = await Promise.all(selected.map((photo) => snapshotPhoto(photo.source, `ycs-review-${randomUUID()}`)));
-    const eyePhoto = eyeFile ? await storeReviewPhoto(eyeFile, `ycs-review-${randomUUID()}`) : record?.eyePhoto;
+    const eyeFile = !record || editing ? await prepareEyePhoto(input.eyePhoto) : null;
+    const snapshots = await Promise.all(selected.map((photo) =>
+      photo.source ? snapshotPhoto(photo.source, `ycs-review-${randomUUID()}`) : photo));
+    const eyePhoto = eyeFile ? await storeReviewPhoto(eyeFile, `ycs-review-${randomUUID()}`) :
+      editing && input.removeEyePhoto === true ? undefined : record?.eyePhoto;
     const next = { ...record, id: reviewId, status: nextStatus, analysis,
       entitlement, assignedAnalyst: record?.assignedAnalyst || null,
-      photos: [...(record?.photos || []), ...snapshots], appearance, eyePhoto, notes: record ? record.notes : text(input.notes, 4000),
-      consents: [...(record?.consents || []), { at: now, text: consentText, photoIds: [...snapshots, ...(eyeFile ? [eyePhoto] : [])].map(({ id }) => id) }],
+      photos: [...(editing ? [] : record?.photos || []), ...snapshots], appearance, eyePhoto,
+      notes: !record || editing ? text(input.notes, 4000) : record.notes,
+      consents: [...(record?.consents || []), { at: now, text: consentText,
+        photoIds: [...snapshots, ...(eyePhoto && (editing || eyeFile) ? [eyePhoto] : [])].map(({ id }) => id) }],
       submittedAt: record?.submittedAt || now, updatedAt: now };
     await save(query, customer, next);
     return json({ status: next.status, record: presented(next, false) });

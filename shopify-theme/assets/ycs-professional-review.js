@@ -71,6 +71,7 @@ export async function startProfessionalReview() {
       await load(url, payload);
       await refresh();
       if (payload.operation === 'resetTestReview') status.textContent = 'Test review reset. The customer can submit again.';
+      if (payload.operation === 'editSubmission') status.textContent = 'Your submission was updated.';
       if (payload.operation === 'submit') {
         status.textContent = 'Your professional review has been submitted!';
         status.setAttribute('tabindex', '-1');
@@ -111,22 +112,27 @@ export async function startProfessionalReview() {
       panel.append(list, link('Continue My DIY Analysis', '/pages/diy-color-analysis', true));
     }
   }
-  function showForm(data) {
+  function showForm(data, editing = false) {
     analysisPanel({ ...data.analysis, hasPhoto: Boolean(data.photos?.length) });
     const form = element('form');
     const photos = element('section');
     photos.append(element('h2', 'Select Your Photos'),
       photosGrid(data.photos || [], 'candidate', true), link('Manage My Photos', '/pages/diy-photo-prep?mode=diy'));
+    if (editing && data.record.photos?.length) {
+      const current = photosGrid(data.record.photos, 'photo', true, 'Submitted photo');
+      current.querySelectorAll('input').forEach(input => { input.checked = true; });
+      photos.prepend(element('h2', 'Currently Submitted Photos'), current);
+    }
     const notes = element('label', "Anything else you'd like us to know? (optional)");
     notes.append(element('textarea', '', { name: 'notes', maxlength: '4000', placeholder: "I wasn't sure whether my undertone was warm or olive..." }));
     const permission = element('label');
     permission.append(element('input', '', { type: 'checkbox', name: 'consent', required: '' }), ' ' + consent);
-    const submit = element('button', 'Submit My Professional Review', { class: 'ycs-management-button', type: 'submit' });
+    const submit = element('button', editing ? 'Save Submission' : 'Submit My Professional Review', { class: 'ycs-management-button', type: 'submit' });
     const ready = () => {
       submit.disabled = !data.analysis?.complete || !form.elements.consent.checked || !form.querySelector('[name=photo]:checked');
     };
     form.append(photos);
-    if (data.status === 'purchased') {
+    if (data.status === 'purchased' || editing) {
       const appearance = element('section');
       appearance.append(element('h2', 'Your Eyes and Hair'));
       function field(label, name, required = false) {
@@ -139,6 +145,11 @@ export async function startProfessionalReview() {
       const eye = element('label', 'Upload a close-up photo of your eye (optional)');
       eye.append(element('input', '', { type: 'file', name: 'eyePhoto', accept: 'image/jpeg,image/png,image/webp' }));
       appearance.append(eye, element('small', 'JPEG, PNG, or WebP, up to 2 MB.'));
+      if (editing && data.record.eyePhoto) {
+        const remove = element('label');
+        remove.append(element('input', '', { type: 'checkbox', name: 'removeEyePhoto' }), ' Remove the submitted eye photo');
+        appearance.append(remove);
+      }
       field('Describe your current hair color.', 'hair', true);
       const color = element('label', 'Do you color your hair?');
       const choice = element('select', '', { name: 'colorsHair', required: '' });
@@ -153,9 +164,21 @@ export async function startProfessionalReview() {
       });
       field('What was your hair color before going gray? (if applicable)', 'beforeGray');
       form.append(appearance, notes);
+      if (editing) {
+        const answers = data.record.appearance || {};
+        for (const name of ['eyes', 'hair', 'naturalHair', 'beforeGray']) form.elements[name].value = answers[name] || '';
+        choice.value = typeof answers.colorsHair === 'boolean' ? (answers.colorsHair ? 'yes' : 'no') : '';
+        choice.dispatchEvent(new Event('change'));
+        form.elements.notes.value = data.record.notes || '';
+      }
     }
     const feedback = element('p', '', { role: 'status' });
     form.append(permission, submit, feedback);
+    if (editing) {
+      const cancel = element('button', 'Cancel', { type: 'button', class: 'ycs-management-button' });
+      cancel.addEventListener('click', () => refresh());
+      submit.after(cancel);
+    }
     form.addEventListener('change', ready);
     let preparing = false;
     form.addEventListener('submit', async (event) => {
@@ -167,7 +190,9 @@ export async function startProfessionalReview() {
         const appearance = fields.eyes ? { eyes: fields.eyes.value, hair: fields.hair.value,
           colorsHair: fields.colorsHair.value === 'yes', naturalHair: fields.naturalHair.value, beforeGray: fields.beforeGray.value } : undefined;
         const eyePhoto = await readEyePhoto(fields.eyePhoto?.files[0]);
-        await send({ operation: 'submit', photos: [...form.querySelectorAll('[name=photo]:checked')].map(el => el.value),
+        await send({ operation: editing ? 'editSubmission' : 'submit',
+          ...(editing ? { reviewId: data.record.id, updatedAt: data.record.updatedAt, removeEyePhoto: fields.removeEyePhoto?.checked } : {}),
+          photos: [...form.querySelectorAll('[name=photo]:checked')].map(el => el.value),
           consent: fields.consent.checked, notes: fields.notes?.value, appearance, eyePhoto }, feedback);
       } catch (error) { feedback.textContent = error.message; }
       finally { preparing = false; }
@@ -206,6 +231,7 @@ export async function startProfessionalReview() {
       control.addEventListener('click', () => send(args()));
       actions.append(control);
     };
+    if (data.status === 'submitted') button('Start Review', () => ({ operation: 'start' }));
     if (['submitted', 'inProgress', 'delivering'].includes(data.status)) {
       const palette = element('label', 'Final color type and digital palette ');
       const select = element('select');
@@ -240,10 +266,10 @@ export async function startProfessionalReview() {
       section('Test review').append(reset);
     }
   }
-  async function refresh() {
+  async function refresh(editing = false) {
     status.textContent = 'Loading professional review...';
     try {
-      const data = await load(url);
+      const data = await load(url + (editing ? '&edit=1' : ''));
       const record = data.record;
       content.replaceChildren();
       status.textContent = '';
@@ -253,6 +279,17 @@ export async function startProfessionalReview() {
         element('p', data.customer.email || ''), element('p', record?.entitlement?.orderName || ''));
       const state = states[data.status];
       content.append(element('h2', state[0]), element('p', state[1]));
+      if (editing) { showForm(data, true); return; }
+      if (!admin && data.status === 'submitted') {
+        const edit = element('button', 'Edit Submission', { type: 'button', class: 'ycs-management-button' });
+        edit.addEventListener('click', () => refresh(true));
+        content.append(edit);
+      }
+      if (!admin && ['inProgress', 'photosRequested', 'delivering', 'completed'].includes(data.status)) {
+        const correction = element('p', 'Need to correct your submission? Email ');
+        correction.append(link('support@yourcolorstyle.com', 'mailto:support@yourcolorstyle.com'), '.');
+        content.append(correction);
+      }
       if (record?.submittedAt) content.append(element('p', 'Submitted ' + new Date(record.submittedAt).toLocaleDateString()));
       if (record?.findings) {
         const results = section('Your professional results');

@@ -80,6 +80,52 @@ test("stored customer views omit professional drafts and notification addresses"
   assert.equal(response.headers.get("cache-control"), "private, no-store");
 });
 
+test("customers can correct a queued review without opening another purchase", async (t) => {
+  const record = {
+    id: "review-id", status: "submitted", updatedAt: "2026-12-01", submittedAt: "2026-12-01",
+    analysis: { complete: true, code: "CWM" }, entitlement: { type: "complimentaryTest" },
+    photos: [{ id: "saved-photo", format: "jpeg" }, { id: "discarded-photo", format: "jpeg" }],
+    eyePhoto: { id: "old-eye", format: "jpeg" }, notes: "Original", consents: []
+  };
+  t.mock.method(globalThis, "fetch", async () => Response.json({ records: [] }));
+  let stored = record;
+  let writes = 0;
+  const call = (params, input) => professionalReviewResponse(request(params, input), {
+    actorId: "123",
+    query: async ({ variables }) => {
+      if (variables.values) {
+        writes++;
+        assert.equal(variables.values[0].compareDigest, "version");
+        stored = JSON.parse(variables.values[0].value);
+        return { metafieldsSet: { userErrors: [] } };
+      }
+      return { customer: { id: variables.id, tags: ["CA_REVIEW"],
+        professionalReview: { value: JSON.stringify(stored), compareDigest: "version" } } };
+    }
+  });
+  const input = { operation: "editSubmission", reviewId: record.id, updatedAt: record.updatedAt,
+    consent: true, photos: ["saved-photo"], removeEyePhoto: true, notes: "Corrected",
+    appearance: { eyes: "Hazel", hair: "Brown", colorsHair: false } };
+  assert.equal((await (await call("&edit=1")).json()).analysis.code, "CWM");
+  await assert.rejects(call("", { ...input, photos: ["someone-elses-photo"] }), { status: 409 });
+  await assert.rejects(call("", { ...input, updatedAt: "stale" }), { status: 409 });
+  await call("", input);
+  assert.equal(stored.status, "submitted");
+  assert.equal(stored.id, record.id);
+  assert.equal(stored.submittedAt, record.submittedAt);
+  assert.deepEqual(stored.entitlement, record.entitlement);
+  assert.deepEqual(stored.photos, [record.photos[0]]);
+  assert.equal(stored.eyePhoto, undefined);
+  assert.equal(stored.appearance.eyes, "Hazel");
+  assert.equal(stored.notes, "Corrected");
+  for (const status of ["inProgress", "photosRequested", "delivering", "completed"]) {
+    stored.status = status;
+    await assert.rejects(call("&edit=1"), { status: 409 });
+    await assert.rejects(call("", { ...input, updatedAt: stored.updatedAt }), { status: 409 });
+  }
+  assert.equal(writes, 1);
+});
+
 test("requires consent and rejects repeated submissions and customer findings", async () => {
   const buyer = { tags: ["CA_REVIEW"] };
   await assert.rejects(run("", buyer, { operation: "submit", consent: false }), /permission/);
