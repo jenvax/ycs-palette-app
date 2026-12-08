@@ -31,6 +31,47 @@ test("stored customer views omit professional drafts and notification addresses"
   assert.equal(response.headers.get("cache-control"), "private, no-store");
 });
 
+test("only administrators can reset the designated complimentary review", async () => {
+  const target = "8932807803104";
+  const record = { id: "test-review", status: "completed", entitlement: { type: "complimentaryTest" } };
+  let stored = record;
+  let mutations = 0;
+  const runReset = ({ admin = true, customer = target, input, mode = "&mode=admin" } = {}) =>
+    professionalReviewResponse(request(mode + "&customer=" + customer, input), {
+      actorId: "123",
+      query: async ({ variables }) => {
+        if (variables.metafields) {
+          mutations++;
+          assert.deepEqual(variables.metafields, [{
+            ownerId: "gid://shopify/Customer/" + target, namespace: "$app:professional-review", key: "review"
+          }]);
+          stored = null;
+          return { metafieldsDelete: { deletedMetafields: [{ key: "review" }], userErrors: [] } };
+        }
+        return { customer: {
+          id: variables.id,
+          tags: variables.id.endsWith("/123") && admin ? ["YCS_ADMIN"] : ["CA_REVIEW"],
+          professionalReview: stored ? { value: JSON.stringify(stored) } : null
+        } };
+      }
+    });
+  const input = { operation: "resetTestReview", reviewId: record.id };
+  assert.equal((await (await runReset()).json()).canResetTestReview, true);
+  await assert.rejects(runReset({ admin: false, input }), { status: 403 });
+  await assert.rejects(runReset({ admin: false, mode: "", input }), { status: 403 });
+  await assert.rejects(runReset({ customer: "456", input }), { status: 403 });
+  await assert.rejects(runReset({ input: { ...input, reviewId: "stale" } }), { status: 409 });
+  stored = { ...record, status: "delivering" };
+  await assert.rejects(runReset({ input }), { status: 409 });
+  stored = { ...record, entitlement: { type: "paid" } };
+  await assert.rejects(runReset({ input }), { status: 409 });
+  assert.equal(mutations, 0);
+  stored = record;
+  assert.deepEqual(await (await runReset({ input })).json(), { status: "purchased", record: null });
+  assert.equal((await (await runReset()).json()).canResetTestReview, false);
+  assert.equal(mutations, 1);
+});
+
 test("requires consent and rejects repeated submissions and customer findings", async () => {
   const buyer = { tags: ["CA_REVIEW"] };
   await assert.rejects(run("", buyer, { operation: "submit", consent: false }), /permission/);

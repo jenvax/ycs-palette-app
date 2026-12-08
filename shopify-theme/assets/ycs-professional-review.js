@@ -58,6 +58,7 @@ export async function startProfessionalReview() {
     try {
       await load(url, payload);
       await refresh();
+      if (payload.operation === 'resetTestReview') status.textContent = 'Test review reset. The customer can submit again.';
       if (payload.operation === 'submit') {
         status.textContent = 'Your professional review has been submitted!';
         status.setAttribute('tabindex', '-1');
@@ -181,6 +182,15 @@ export async function startProfessionalReview() {
         () => ({ operation: 'complete', code: select.value, explanation: body.value }));
     }
     if (actions.childElementCount) panel.append(actions);
+    if (data.canResetTestReview) {
+      const reset = element('button', 'Reset Test Review', { type: 'button', class: 'ycs-management-button' });
+      reset.addEventListener('click', () => {
+        if (window.confirm('Permanently clear this test review? DIY progress, original photos, and access will stay unchanged.')) {
+          send({ operation: 'resetTestReview', reviewId: record.id });
+        }
+      });
+      section('Test review').append(reset);
+    }
   }
   async function refresh() {
     status.textContent = 'Loading professional review...';

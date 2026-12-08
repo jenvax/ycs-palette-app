@@ -130,6 +130,9 @@ const profile = async (query, id) => (await query({
   variables: { id: gid(id) }
 })).customer;
 const loadRecord = (customer) => customer?.professionalReview ? JSON.parse(customer.professionalReview.value) : null;
+const canResetTestReview = (target, record) =>
+  target === complimentaryTestCustomer && record?.entitlement?.type === "complimentaryTest" &&
+  Boolean(record.id) && record.status !== "delivering";
 
 export function paidReviewLines(order, owner) {
   if (order?.customer?.id !== gid(owner) || order.cancelledAt ||
@@ -233,7 +236,8 @@ export async function professionalReviewResponse(request, { actorId, query }) {
     }
     if (url.searchParams.get("summary") === "1") return json({ status });
     if (adminView || !["purchased", "photosRequested"].includes(status)) return json({ status, record: presented(record, adminView),
-      ...(adminView ? { customer: { name: customer.displayName, email: customer.email } } : {}) });
+      ...(adminView ? { customer: { name: customer.displayName, email: customer.email },
+        canResetTestReview: canResetTestReview(target, record) } : {}) });
     const photos = await personalPhotos(actorId);
     const candidate = url.searchParams.get("candidate");
     if (candidate) {
@@ -247,6 +251,22 @@ export async function professionalReviewResponse(request, { actorId, query }) {
   if (!entitled) throw fail("The purchase entitlement is not active.", 403);
   if (!request.headers.get("Content-Type")?.startsWith("application/json")) throw fail("JSON request required.", 415);
   const input = await request.json();
+  if (input.operation === "resetTestReview") {
+    if (!adminView || target !== complimentaryTestCustomer) throw fail("Test review reset is not allowed.", 403);
+    if (!canResetTestReview(target, record) || input.reviewId !== record.id) {
+      throw fail("This test review cannot be reset. Refresh before trying again.", 409);
+    }
+    const { metafieldsDelete } = await query({
+      query: `mutation ResetTestReview($metafields: [MetafieldIdentifierInput!]!) {
+        metafieldsDelete(metafields: $metafields) { deletedMetafields { key } userErrors { message } }
+      }`,
+      variables: { metafields: [{ ownerId: customer.id, namespace, key }] }
+    });
+    if (metafieldsDelete?.userErrors.length || !metafieldsDelete?.deletedMetafields?.[0]) {
+      throw fail("The test review could not be reset. Refresh before trying again.", 503);
+    }
+    return json({ status: "purchased", record: null });
+  }
   const nextStatus = reviewTransition(status, input.operation, adminView);
   const now = new Date().toISOString();
   if (!adminView) {
