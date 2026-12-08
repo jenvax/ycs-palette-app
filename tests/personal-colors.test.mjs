@@ -102,10 +102,11 @@ test("imports unique colors once, keeps the customer's names, and isolates accou
   assert.equal((await snapshotItemColors("101", [picked], [picked]))[0].personalColorId, color.id);
   assert.equal((await snapshotItemColors("101", [picked]))[0].personalColorId, undefined);
   const requestId = "60a0bad7-88ef-41f2-b4e4-8d53c719b36b";
+  assert.equal((await call("101", { operation: "customizePalette", requestId, hex: color.hex, origin: { paletteCode: "CWL" } })).status, 403);
   const customize = (name) => personalColorsResponse(new Request("https://example.com", {
     method: "POST", body: JSON.stringify({ operation: "customizePalette", requestId, hex: color.hex, name, origin: { paletteCode: "CWL" } })
-  }), "101", { ...io, paletteColor: async (_source, authorization) => {
-    assert.deepEqual(authorization, { customize: true });
+  }), "101", { ...io, paletteColor: async (...args) => {
+    assert.deepEqual(args, [{ paletteCode: "CWL" }]);
     return { name: "Original", hex: color.hex, paletteCode: "CWL", paletteColorId: "recOriginal" };
   } });
   const customized = (await (await customize("New color")).json()).color;

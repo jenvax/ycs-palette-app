@@ -110,8 +110,11 @@ export function startColorViewContext(page, { renderGarment, garmentCardContent,
     delete status.dataset.success;
     controls.replaceChildren();
     deleteSlot.replaceChildren();
-    if (page.dataset.viewerWardrobe !== 'true') return;
-    if (detail.id && page.dataset.personalView === 'true' && open) {
+    const personalView = page.dataset.personalView === 'true';
+    const hasWardrobe = page.dataset.viewerWardrobe === 'true';
+    const paletteCode = detail.paletteCode?.trim().toUpperCase();
+    const ownsPalette = page.dataset.paletteAccess?.split(',').some((tag) => tag.trim() === paletteCode);
+    if (personalView && detail.id && open && hasWardrobe) {
       controls.append(button('Edit Color', () => open(current)));
       const trash = button('', () => deletion.open(detail));
       trash.className = 'ycs-color-trash';
@@ -119,7 +122,7 @@ export function startColorViewContext(page, { renderGarment, garmentCardContent,
       trash.setAttribute('aria-label', 'Delete Color');
       trash.innerHTML = colorTrashIcon;
       deleteSlot.append(trash);
-    } else if (palette && detail.paletteCode && detail.colorId && open && page.dataset.viewerWardrobe === 'true') {
+    } else if (!personalView && palette && paletteCode && ownsPalette && detail.colorId && open) {
       controls.append(button('Customize This Color', () => open(current, 'customize')));
     }
     refreshItems();

@@ -492,10 +492,9 @@ async function requireSignedWardrobeActor(url) {
   return requireWardrobeBeta({ id, tags: await readCurrentCustomerTags(id) });
 }
 
-async function resolveOwnedPaletteColor(owner, body, { customize = false, tags = null } = {}) {
+async function resolveOwnedPaletteColor(owner, body, { tags = null } = {}) {
   const paletteCode = String(body.paletteCode || "").trim().toUpperCase();
   tags ||= await readCurrentCustomerTags(owner);
-  if (customize) requireWardrobeBeta({ id: owner, tags });
   if (!PALETTE_TAGS.has(paletteCode) || !tags.some((tag) => tag.trim().toUpperCase() === paletteCode)) {
     throw Object.assign(new Error("This palette is not available to your account."), { status: 403 });
   }
@@ -526,7 +525,7 @@ async function handlePersonalColors(request, url) {
     const owner = requireSignedCustomerId(url);
     return personalColorsResponse(request, owner, {
       countReferences: (id) => countWardrobeColorReferences(owner, id),
-      paletteColor: (body, options) => resolveOwnedPaletteColor(owner, body, options)
+      paletteColor: (body) => resolveOwnedPaletteColor(owner, body)
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: error.status || 503, headers: wardrobePrivateHeaders });
