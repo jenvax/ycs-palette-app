@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { evaluationErrors, evaluationSections, evaluationTemplates, normalizeEvaluation, oliveChroma, professionalTraits } from "../shopify-theme/assets/ycs-review-evaluation.js";
 import { diySnapshot, paidReviewLines, professionalReviewResponse, purchaseReference, reviewActor, reviewAppearance, reviewTransition } from "../app/services/professional-reviews.server.js";
 
 const request = (params = "", input) => new Request("https://example.test/apps/palette-data?action=professionalReview" + params,
@@ -155,7 +156,7 @@ test("analyst start, draft, photo request, resume and delivery preserve the orig
           return { metafieldsSet: { userErrors: [] } };
         }
         if (query.includes("DeliverPalette")) {
-          assert.deepEqual(variables, { id: "gid://shopify/Customer/" + owner, tags: ["CWL"] });
+          assert.deepEqual(variables, { id: "gid://shopify/Customer/" + owner, tags: ["MO"] });
           if (failGrant) return { tagsAdd: { userErrors: [{ message: "Unavailable" }] } };
           grants++;
           return { tagsAdd: { userErrors: [] } };
@@ -170,8 +171,9 @@ test("analyst start, draft, photo request, resume and delivery preserve the orig
   assert.equal(stored.status, "inProgress");
   assert.equal(stored.startedBy, "123");
   assert.ok(stored.startedAt);
-  await admin("draft", { code: "CWL" });
-  assert.deepEqual(stored.draft, { code: "CWL", explanation: "" });
+  const partial = normalizeEvaluation({ variant: "refine", introduction: "Hi Sam," });
+  await admin("draft", { code: "CWL", evaluation: partial });
+  assert.deepEqual(stored.draft, { code: "CWL", evaluation: partial });
   await admin("requestPhotos", { instructions: "Please send a daylight photo." });
   assert.equal(stored.status, "photosRequested");
   assert.equal(stored.draft.code, "CWL");
@@ -181,8 +183,10 @@ test("analyst start, draft, photo request, resume and delivery preserve the orig
   await assert.rejects(admin("draft"), { status: 409 });
   await admin("resume");
   assert.equal(stored.photosReadyAt, undefined);
-  await assert.rejects(admin("complete", { code: "CWL", explanation: " " }), { status: 400 });
-  const result = { code: "CWL", explanation: "First paragraph.\n\nSecond paragraph." };
+  await assert.rejects(admin("complete", { code: "MO", evaluation: partial }), { status: 422 });
+  const result = { code: "MO", evaluation: normalizeEvaluation({ variant: "refine",
+    introduction: "First paragraph.\n\nSecond paragraph.", depth: "Medium depth balanced the features.",
+    undertone: "The olive comparison was the most harmonious.", chroma: oliveChroma + "\n\nThe muted comparison flattened the features." }) };
   await assert.rejects(admin("complete", result), { status: 503 });
   assert.equal(stored.status, "delivering");
   failGrant = false;
@@ -190,10 +194,28 @@ test("analyst start, draft, photo request, resume and delivery preserve the orig
   await admin("complete", result);
   assert.equal(grants, 1);
   assert.equal(stored.status, "completed");
-  assert.equal(stored.findings.explanation, result.explanation);
+  assert.deepEqual(stored.findings.evaluation, result.evaluation);
+  assert.equal(stored.findings.chroma, "Clear");
+  assert.ok(evaluationSections(stored.findings).some(([heading]) => heading === "Chroma: Clear"));
   assert.deepEqual(stored.analysis, original.analysis);
   assert.equal(stored.notes, original.notes);
   assert.deepEqual(stored.photos, [{ id: "original" }, { id: "new-photo" }]);
+});
+
+test("professional templates distinguish Clear Olive from standard Clear and Soft", () => {
+  for (const [code, depth] of [["LO", "Light"], ["MO", "Medium"], ["DO", "Deep"]]) {
+    assert.deepEqual(professionalTraits(code), { depth, undertone: "Olive", chroma: "Clear" });
+    const template = evaluationTemplates(code, "refine", { firstName: "Sam", diyName: "Clear Warm Medium" });
+    assert.equal(template.chroma, oliveChroma);
+    assert.match(template.introduction, /Hi Sam,[\s\S]+Clear Warm Medium/);
+    assert.match(evaluationErrors(code, normalizeEvaluation({ ...template, variant: "refine" })).chroma, /own observations/);
+    assert.match(evaluationErrors(code, normalizeEvaluation({ ...template, chroma: "", variant: "refine" })).chroma, /Complete/);
+  }
+  assert.notEqual(evaluationTemplates("CWM", "confirm").chroma, oliveChroma);
+  assert.notEqual(evaluationTemplates("CWM", "confirm").chroma, evaluationTemplates("SCM", "confirm").chroma);
+  assert.equal(professionalTraits("SWDG").depth, "Deep");
+  assert.match(evaluationErrors("MO", normalizeEvaluation({ introduction: "Hi [First Name]" })).introduction, /placeholders/);
+  assert.equal(evaluationSections({ explanation: "Original review", chroma: "Not applicable" }), null);
 });
 
 test("a review requires a recognized DIY result and complete preliminary traits", () => {

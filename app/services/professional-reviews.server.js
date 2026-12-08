@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { PALETTE_NAMES } from "./palette-codes.server.js";
+import { evaluationErrors, normalizeEvaluation, professionalTraits } from "../../shopify-theme/assets/ycs-review-evaluation.js";
 
 const namespace = "$app:professional-review";
 const key = "review";
@@ -161,7 +162,7 @@ async function reviewPhoto({ id, format }) {
 }
 
 const profile = async (query, id) => (await query({
-  query: `query ReviewCustomer($id: ID!) { customer(id: $id) { id displayName email tags ${field} } }`,
+  query: `query ReviewCustomer($id: ID!) { customer(id: $id) { id displayName firstName email tags ${field} } }`,
   variables: { id: gid(id) }
 })).customer;
 function loadRecord(customer) {
@@ -286,7 +287,8 @@ export async function professionalReviewResponse(request, { actorId, query }) {
     const editing = !adminView && url.searchParams.get("edit") === "1";
     if (editing && (!entitled || status !== "submitted")) throw fail("This review can no longer be edited. Email support@yourcolorstyle.com for corrections.", 409);
     if (adminView || (!editing && !["purchased", "photosRequested"].includes(status))) return json({ status, record: presented(record, adminView),
-      ...(adminView ? { customer: { name: customer.displayName, email: customer.email },
+      ...(adminView ? { customer: { name: customer.displayName, firstName: customer.firstName, email: customer.email },
+        analystName: actor.displayName || "",
         canResetTestReview: canResetTestReview(target, record) } : {}) });
     const photos = await personalPhotos(actorId);
     const candidate = url.searchParams.get("candidate");
@@ -303,7 +305,9 @@ export async function professionalReviewResponse(request, { actorId, query }) {
   if (!request.headers.get("Content-Type")?.startsWith("application/json")) throw fail("JSON request required.", 415);
   const input = await request.json();
   if (adminView && input.operation === "complete" && status === "completed" &&
-      input.code === record.findings?.code && text(input.explanation, 8100) === record.findings.explanation) {
+      input.code === record.findings?.code && (record.findings.evaluation
+        ? JSON.stringify(normalizeEvaluation(input.evaluation)) === JSON.stringify(normalizeEvaluation(record.findings.evaluation))
+        : text(input.explanation, 8100) === record.findings.explanation)) {
     return json({ status, record });
   }
   if (input.operation === "resetTestReview") {
@@ -379,11 +383,19 @@ export async function professionalReviewResponse(request, { actorId, query }) {
   if (["draft", "complete", "requestPhotos"].includes(input.operation) &&
       (input.operation !== "requestPhotos" || Object.hasOwn(input, "code"))) {
     const code = status === "delivering" ? record.draft.code : text(input.code, 8);
-    const explanation = status === "delivering" ? record.draft.explanation : text(input.explanation, 8100);
     if (code && !Object.hasOwn(PALETTE_NAMES, code)) throw fail("Choose a valid digital palette.");
-    next.draft = { code, explanation };
+    const evaluation = status === "delivering" ? record.draft.evaluation : normalizeEvaluation(input.evaluation);
+    const explanation = (!Object.hasOwn(input, "evaluation") && status !== "delivering" && text(input.explanation, 8100)) ||
+      record.draft?.explanation || "";
+    next.draft = status === "delivering" ? record.draft : { code, evaluation, ...(explanation ? { explanation } : {}) };
     if (input.operation === "complete") {
-      if (!code || !explanation) throw fail("Choose a palette and add your explanation.");
+      if (status !== "delivering" || evaluation) {
+        const errors = Object.values(evaluationErrors(code, evaluation || normalizeEvaluation()));
+        if (errors.length) throw fail(errors[0], 422);
+        if (evaluation.variant === "confirm" && record.analysis?.code && record.analysis.code !== code) {
+          throw fail("The professional color type differs from the DIY result. Choose another introduction variation.", 422);
+        }
+      } else if (!code || !explanation) throw fail("Choose a palette and add your explanation.");
       if (!await purchaseReference(query, target, record.entitlement)) throw fail("The review's paid order could not be verified.", 409);
       if (status !== "delivering") await save(query, customer, next);
       const result = await query({
@@ -396,9 +408,8 @@ export async function professionalReviewResponse(request, { actorId, query }) {
       if (pending?.status === "completed") return json({ status: "completed", record: pending });
       if (pending?.status !== "delivering" || pending.draft.code !== code) throw fail("The review changed while delivering.", 409);
       next.status = "completed";
-      const name = PALETTE_NAMES[code];
-      const [first, second, third] = name.split(" ");
-      next.findings = { code, name, explanation, depth: third || first, undertone: second, chroma: third ? first : "Not applicable" };
+      next.findings = { code, name: PALETTE_NAMES[code], ...professionalTraits(code),
+        ...(evaluation ? { evaluation, analystName: text(actor.displayName, 150) } : { explanation }) };
       next.completedAt = now;
       delete next.draft;
       await save(query, current, next);

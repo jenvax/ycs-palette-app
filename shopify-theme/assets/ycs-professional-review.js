@@ -1,4 +1,6 @@
 import { paletteLabels } from './ycs-color-identity.js';
+import { evaluationErrors, evaluationFields, evaluationSections, evaluationTemplates, introductionChoices,
+  normalizeEvaluation, professionalTraits } from './ycs-review-evaluation.js';
 
 const page = '/pages/diy-color-analysis?view=diy-color-analysis&professionalReview=1';
 const api = '/apps/palette-data?action=professionalReview';
@@ -12,6 +14,27 @@ const states = {
 };
 const paletteCodes = 'CCL CCM CCD CWL CWM CWD SCL SCM SCD SWL SWM SWD LO MO DO CWLG CWMG CWDG SWLG SWMG SWDG'.split(' ');
 const paletteName = (code) => paletteLabels[code] || code;
+function renderProfessionalFindings(container, findings, { preview = false, linkToPalette = false } = {}) {
+  const blocks = evaluationSections(findings);
+  if (!blocks) {
+    container.append(element('p', findings.explanation, { class: 'ycs-review-explanation' }));
+    return;
+  }
+  container.append(element('h3', 'Your Color Type: ' + findings.name));
+  for (const [heading, value] of blocks) {
+    if (heading) container.append(element('h3', heading));
+    container.append(element('p', value, { class: 'ycs-review-explanation' }));
+  }
+  container.append(element('h3', 'Your Digital Color Palette'));
+  container.append(element('p', preview
+    ? 'Palette access will be granted when the review is delivered.'
+    : 'Your complete ' + findings.name + ' Digital Color Palette has been added to your My YCS account. You can access it in the My Colors module on your dashboard.'));
+  container.append(element('p', 'Use your digital color palette as a guide when shopping, coordinating outfits and exploring your personal colors.'));
+  container.append(element('p', 'I hope this review gives you greater clarity and confidence in understanding your natural coloring!'));
+  container.append(element('p', 'To your colorful life,\n\n' + (findings.analystName ? findings.analystName + '\n\n' : '') + 'Your Color Style',
+    { class: 'ycs-review-explanation' }));
+  if (linkToPalette) container.append(link('Open My Digital Palette', '/pages/my-colors?view=my-colors-personal&colorTab=palette&palette=' + encodeURIComponent(findings.code), true));
+}
 const consent = 'I authorize my reviewing color analyst to access my selected photos, DIY color analysis results and notes for the purpose of completing my professional color review.';
 function element(tag, value = '', attrs = {}) {
   const el = document.createElement(tag);
@@ -361,7 +384,7 @@ export async function startProfessionalReview() {
       const result = section('Professional Results');
       pairs(result, [['Final color type', record.findings.name], ['Assigned digital palette', record.findings.code],
         ['Completed', record.completedAt && date(record.completedAt)], ['Analyst ID', record.assignedAnalyst]]);
-      result.append(element('p', record.findings.explanation, { class: 'ycs-review-explanation' }));
+      renderProfessionalFindings(result, record.findings);
     } else if (['inProgress', 'photosRequested', 'delivering'].includes(reviewStatus)) {
       const panel = section('Professional Evaluation');
       const palette = element('label', 'Final Color Type and Digital Palette');
@@ -370,30 +393,120 @@ export async function startProfessionalReview() {
       for (const code of paletteCodes) select.append(element('option', paletteName(code), { value: code }));
       select.value = record.draft?.code || '';
       palette.append(select);
-      const explanation = element('label', 'Personalized Explanation');
-      const body = element('textarea', '', { maxlength: '8100', rows: '9', placeholder: "Explain your professional findings, the customer's color type, and any important color recommendations." });
-      body.value = record.draft?.explanation || '';
-      explanation.append(body);
-      panel.append(palette, explanation);
+      panel.append(palette);
       const editable = reviewStatus === 'inProgress' && !readyToResume;
       select.disabled = !editable;
-      body.readOnly = !editable;
+      const initial = normalizeEvaluation(record.draft?.evaluation);
+      const context = { firstName: person?.firstName, diyName: record.analysis?.name || paletteName(record.analysis?.code || '') };
+      let templates = evaluationTemplates(select.value, initial.variant, context);
+      const legacy = record.draft?.explanation;
+      if (legacy) {
+        const prior = element('details');
+        prior.append(element('summary', 'Original free-form draft'), element('p', legacy, { class: 'ycs-review-explanation' }));
+        panel.append(prior);
+      }
+      const intro = element('fieldset', '', { class: 'ycs-review-eval-choices' });
+      intro.append(element('legend', 'Review Introduction'));
+      for (const [value, label] of Object.entries(introductionChoices)) {
+        const choice = element('label');
+        const radio = element('input', '', { type: 'radio', name: 'intro-variant', value });
+        radio.checked = initial.variant === value;
+        radio.disabled = !editable;
+        choice.append(radio, ' ' + label);
+        intro.append(choice);
+      }
+      panel.append(intro);
+      const variantError = element('small', '', { id: 'review-error-variant', class: 'ycs-review-field-error' });
+      intro.setAttribute('aria-describedby', variantError.id);
+      intro.append(variantError);
+      const fields = {};
+      const labels = { introduction: 'Introduction', depth: 'Depth', undertone: 'Undertone', chroma: 'Chroma', notes: 'Additional Notes' };
+      const hints = {
+        depth: "Add observations about the customer's natural depth.",
+        undertone: "Explain what you observed and why this undertone is the best fit.",
+        chroma: 'Describe what you observed when comparing colors.',
+        notes: 'Address any specific questions or concerns the customer shared, or include additional observations relevant to their professional color analysis.'
+      };
+      const introWarning = element('p', '', { role: 'status' });
+      let checkIntro = false;
+      for (const key of evaluationFields) {
+        const field = element('div', '', { class: 'ycs-review-eval-field' });
+        const label = element('label', labels[key], { for: 'review-eval-' + key });
+        const body = element('textarea', '', { id: 'review-eval-' + key, rows: key === 'introduction' ? '7' : '4', maxlength: '4000' });
+        const problem = element('small', '', { id: 'review-error-' + key, class: 'ycs-review-field-error' });
+        body.setAttribute('aria-describedby', (hints[key] ? 'review-hint-' + key + ' ' : '') + problem.id);
+        body.value = initial[key];
+        body.readOnly = !editable;
+        field.append(label);
+        if (hints[key]) field.append(element('small', hints[key], { id: 'review-hint-' + key }));
+        if (key === 'notes') body.placeholder = "Include any additional observations about the customer's coloring, gray hair, colored hair, olive undertones, or questions they raised in their submission.";
+        field.append(body, problem);
+        if (editable && key !== 'notes') field.append(action('Reset to template', () => {
+          if (body.value.trim() && body.value !== templates[key] && !window.confirm('Replace your edited copy with the current template?')) return;
+          body.value = templates[key] || '';
+          if (key === 'introduction') checkIntro = false;
+          update();
+        }));
+        if (key === 'introduction') field.append(introWarning);
+        panel.append(field);
+        fields[key] = { body, label, problem };
+      }
+      const getVariant = () => intro.querySelector('input:checked')?.value || '';
+      const payload = () => ({ code: select.value, evaluation: normalizeEvaluation({
+        variant: getVariant(), ...Object.fromEntries(evaluationFields.map((key) => [key, fields[key].body.value]))
+      }) });
+      function updateTemplates(variant, previous) {
+        const updated = evaluationTemplates(select.value, variant, context);
+        for (const key of ['introduction', 'depth', 'undertone', 'chroma']) {
+          const body = fields[key].body;
+          if (!body.value.trim() || body.value === previous[key]) body.value = updated[key] || '';
+          else if (key === 'introduction' && previous[key] !== updated[key]) checkIntro = true;
+        }
+        templates = updated;
+      }
+      let complete, preview;
+      function update() {
+        const { code, evaluation } = payload();
+        const traits = professionalTraits(code);
+        for (const key of ['depth', 'undertone', 'chroma']) fields[key].label.textContent = labels[key] + (traits ? ': ' + traits[key] : ' Explanation');
+        const mismatch = evaluation.variant === 'confirm' && record.analysis?.code && code && record.analysis.code !== code;
+        introWarning.textContent = mismatch ? 'The professional color type differs from the DIY result. Check the introduction variation.'
+          : checkIntro ? 'The final palette changed. Check your personalized introduction before delivering.' : '';
+        const errors = editable && code ? evaluationErrors(code, evaluation) : {};
+        variantError.textContent = errors.variant || '';
+        for (const key of evaluationFields) {
+          fields[key].problem.textContent = errors[key] || '';
+          fields[key].body.setAttribute('aria-invalid', Boolean(errors[key]));
+        }
+        if (editable) draftDirty = code !== (record.draft?.code || '') || JSON.stringify(evaluation) !== JSON.stringify(initial);
+        if (complete) complete.disabled = !code || (editable && (Boolean(Object.keys(errors).length) || Boolean(mismatch)));
+        if (preview) preview.disabled = !code;
+      }
+      select.addEventListener('change', () => { updateTemplates(getVariant(), templates); update(); });
+      for (const field of Object.values(fields)) field.body.addEventListener('input', update);
+      let variant = initial.variant;
+      intro.addEventListener('change', () => {
+        const next = getVariant();
+        const body = fields.introduction.body;
+        if (body.value.trim() && body.value !== templates.introduction &&
+            !window.confirm('Replace your edited introduction with this variation?')) {
+          intro.querySelectorAll('input').forEach((radio) => { radio.checked = radio.value === variant; });
+          return;
+        }
+        body.value = '';
+        variant = next;
+        checkIntro = false;
+        updateTemplates(next, templates);
+        update();
+      });
       if (editable || reviewStatus === 'delivering') {
-        const payload = () => ({ code: select.value, explanation: body.value });
         const row = element('div', '', { class: 'ycs-review-actions' });
-        const complete = action(reviewStatus === 'delivering' ? 'Retry Delivery' : 'Complete & Deliver Review', () => {
+        complete = action(reviewStatus === 'delivering' ? 'Retry Delivery' : 'Complete & Deliver Review', () => {
           ask('Complete and Deliver Review?', form => {
             pairs(form, [['Customer', name], ['Final color type', paletteName(select.value)], ['Digital palette', select.value]]);
             form.append(element('p', "This will complete the professional color analysis review and deliver the selected digital color palette to the customer's My YCS account. The customer can view their results in My YCS."));
           }, 'Complete & Deliver Review', () => send({ operation: 'complete', ...payload() }));
         }, true);
-        const update = () => {
-          draftDirty = select.value !== (record.draft?.code || '') || body.value !== (record.draft?.explanation || '');
-          complete.disabled = !select.value || !body.value.trim();
-        };
-        select.addEventListener('change', update);
-        body.addEventListener('input', update);
-        update();
         if (editable) {
           const draft = action('Save Draft', () => send({ operation: 'draft', ...payload() }));
           const request = action('Request Additional Photos', () => {
@@ -407,11 +520,20 @@ export async function startProfessionalReview() {
               form.append(label);
             }, 'Send Request', () => send({ operation: 'requestPhotos', ...payload(), instructions: instructions.value }));
           });
-          row.append(draft, request);
+          preview = action('Preview Review', () => {
+            const { code, evaluation } = payload();
+            ask('Administrative Preview', form => {
+              form.append(element('h3', 'Your Professional Color Analysis Review'));
+              renderProfessionalFindings(form, { code, name: paletteName(code), ...professionalTraits(code), evaluation,
+                analystName: data.analystName }, { preview: true });
+            }, 'Close', () => {});
+          });
+          row.append(draft, request, preview);
         }
         row.append(complete);
         panel.append(row);
       }
+      update();
     }
     if (data.canResetTestReview) {
       section('Administrative Testing').append(action('Reset Test Review', () => {
@@ -445,11 +567,11 @@ export async function startProfessionalReview() {
       }
       if (record?.submittedAt) content.append(element('p', 'Submitted ' + new Date(record.submittedAt).toLocaleDateString()));
       if (record?.findings) {
-        const results = section('Your professional results');
-        results.append(element('p', record.findings.name || record.findings.code),
-          element('p', [record.findings.depth, record.findings.undertone, record.findings.chroma].filter(Boolean).join(' / ')),
-          element('p', record.findings.explanation, { class: 'ycs-review-explanation' }));
-        if (!admin) results.append(link('Open My Digital Palette', '/pages/my-colors?view=my-colors-personal&colorTab=palette&palette=' + encodeURIComponent(record.findings.code), true));
+        const results = section(record.findings.evaluation ? 'Your Professional Color Analysis Review' : 'Your professional results');
+        if (!record.findings.evaluation) results.append(element('p', record.findings.name || record.findings.code),
+          element('p', [record.findings.depth, record.findings.undertone, record.findings.chroma].filter(Boolean).join(' / ')));
+        renderProfessionalFindings(results, record.findings, { linkToPalette: true });
+        if (!record.findings.evaluation) results.append(link('Open My Digital Palette', '/pages/my-colors?view=my-colors-personal&colorTab=palette&palette=' + encodeURIComponent(record.findings.code), true));
       }
       if (record?.photoRequests?.length && data.status === 'photosRequested') {
         section('Instructions from your analyst').append(element('p', record.photoRequests.at(-1).instructions, { class: 'ycs-review-explanation' }));

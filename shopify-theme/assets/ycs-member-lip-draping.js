@@ -26,12 +26,17 @@
   const REVIEW_URL = REVIEW_MODE ? '/apps/palette-data?' + new URLSearchParams({
     action: 'professionalReview', mode: 'admin', customer: REVIEW_CUSTOMER, photo: REVIEW_PHOTO
   }) : '';
+  const REVIEW_PREP_URL = '/pages/tools-photo-prep?' + new URLSearchParams({
+    workflow: 'lip-draping', reviewCustomer: REVIEW_CUSTOMER, reviewPhoto: REVIEW_PHOTO
+  });
+  const reviewPrepModule = REVIEW_MODE && document.currentScript?.src
+    ? new URL('ycs-review-photo-prep.js', document.currentScript.src).href : '';
   if (REVIEW_MODE) {
     const back = document.createElement('a');
     back.href = '/pages/diy-color-analysis?view=diy-color-analysis&professionalReview=1&mode=admin&customer=' + REVIEW_CUSTOMER;
     back.textContent = 'Back to Professional Review';
     appEl.querySelector('.ycs-analysis-header')?.prepend(back);
-    for (const id of ['photo-prep-link', 'save-position', 'restore-position', 'save-left', 'save-right']) {
+    for (const id of ['save-position', 'restore-position', 'save-left', 'save-right']) {
       appEl.querySelector('#ycs-analysis-' + id)?.style.setProperty('display', 'none', 'important');
     }
   }
@@ -2258,6 +2263,10 @@ function refreshSignatureSideHighlights() {
 
   function updatePhotoPrepLink() {
   if (!photoPrepLink) return;
+  if (REVIEW_MODE) {
+    photoPrepLink.href = REVIEW_PREP_URL;
+    return;
+  }
 
   const currentSignatureUrl =
     window.location.pathname + window.location.search;
@@ -3421,6 +3430,20 @@ requestAnimationFrame(function () {
     if (REVIEW_MODE) {
       try {
         await loadPhotoIntoPanels(REVIEW_URL);
+        if (reviewPrepModule) {
+          try {
+            const { readReviewAdjustment, renderPhotoAdjustment } = await import(reviewPrepModule);
+            const adjustment = readReviewAdjustment(REVIEW_CUSTOMER, REVIEW_PHOTO);
+            if (adjustment) {
+              const adjusted = await renderPhotoAdjustment(REVIEW_URL, adjustment);
+              await loadPhotoIntoPanels(adjusted);
+              return { activePhotoUrl: adjusted, photoTransform: null,
+                activePhotoSessionKey: REVIEW_URL + ':prep:' + JSON.stringify(adjustment) };
+            }
+          } catch {
+            await loadPhotoIntoPanels(REVIEW_URL);
+          }
+        }
         return { activePhotoUrl: REVIEW_URL, photoTransform: null };
       } catch {
         alert('Could not load the submitted review photo.');
