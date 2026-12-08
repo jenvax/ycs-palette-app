@@ -2,6 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizePersonalHex, personalColorsResponse, snapshotItemColors } from "../app/services/personal-colors.server.js";
 import { combinedColorCollection, colorUsageItems, colorViewerParams, filterSavedColors, indexColorUsage } from "../shopify-theme/assets/ycs-color-identity.js";
+import { readAllPersonalColors } from "../shopify-theme/assets/ycs-my-colors.js";
+
+test("shared Saved Colors loader follows pagination and preserves same-HEX entries", async (t) => {
+  const first = { id: "recOne", hex: "#ABCDEF", name: "One" };
+  const second = { id: "recTwo", hex: "#ABCDEF", name: "Two" };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (path) => {
+    const params = new URL(path, "https://example.test").searchParams;
+    calls.push(params.get("offset"));
+    assert.equal(params.get("action"), "personalColors");
+    return Response.json(params.has("offset") ? { colors: [second] } : { colors: [first], offset: "next" });
+  });
+  assert.deepEqual(await readAllPersonalColors(), [first, second]);
+  assert.deepEqual(calls, [null, "next"]);
+});
 
 test("normalizes valid hex and rejects malformed colors", () => {
   assert.equal(normalizePersonalHex("  00aaFF "), "#00AAFF");

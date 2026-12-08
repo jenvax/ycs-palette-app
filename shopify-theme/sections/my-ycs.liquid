@@ -62,7 +62,7 @@
     {% assign wardrobe_owned = false %}
     {% if wardrobe_beta == 'true' %}{% assign wardrobe_owned = true %}{% endif %}
     {% assign ycs_colors_owned = ycs_has_owned_palettes %}
-    {% if wardrobe_owned %}{% assign ycs_colors_owned = true %}{% endif %}
+    {% if wardrobe_owned or ycs_member_tags contains ',DRAPINGSTUDIO,' %}{% assign ycs_colors_owned = true %}{% endif %}
     <section aria-labelledby="ycs-personal-heading">
       <h2 class="ycs-member-hub__section-heading" id="ycs-personal-heading">Personal Color &amp; Wardrobe</h2>
       <p class="ycs-hub-section-description">Discover your best colors and bring them to life in your everyday wardrobe.</p>

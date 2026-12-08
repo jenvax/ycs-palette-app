@@ -137,6 +137,11 @@ const HAS_DRAPING_STUDIO_STARTER = appEl
 const HAS_DRAPING_STUDIO_FULL = appEl
   ? (readAppData('hasDrapingStudioFull') === 'true')
   : false;
+const SAVED_SOURCE = '__saved_colors__';
+const WARDROBE_SOURCE = '__wardrobe_colors__';
+const isAccountColorSource = (code) => code === SAVED_SOURCE || code === WARDROBE_SOURCE;
+const canUseSavedColors = HAS_DRAPING_STUDIO_FULL && !IS_SAMPLE_USER;
+const canUseWardrobeColors = canUseSavedColors && readAppData('hasWardrobe') === 'true';
 
   const photoLoadingTextEl = photoLoadingEl
     ? photoLoadingEl.querySelector('.ycs-drape-loading__text')
@@ -541,6 +546,8 @@ const HAS_DRAPING_STUDIO_FULL = appEl
   }
 
   function getPaletteDisplayName(code) {
+    if (code === SAVED_SOURCE) return 'Saved Colors';
+    if (code === WARDROBE_SOURCE) return 'Wardrobe Colors';
     if (isCustomPaletteCode(code)) {
       const match = getCustomPaletteOptions().find(function (palette) {
         return palette.code === code;
@@ -1200,9 +1207,10 @@ savePositionButtons.forEach(function (btn) {
   }
 
   ownedPalettes = orderPalettesWithCustomPalettes(ownedPalettes);
+  if (canUseSavedColors) ownedPalettes.push(SAVED_SOURCE);
+  if (canUseWardrobeColors) ownedPalettes.push(WARDROBE_SOURCE);
 
   ownedPaletteCodes = ownedPalettes.slice();
-
   if (!ownedPalettes.length) {
     const option = document.createElement('option');
     option.value = '';
@@ -1429,12 +1437,15 @@ savePositionButtons.forEach(function (btn) {
     });
   }
 
+  const comparisonLoads = { left: 0, right: 0 };
   async function loadComparisonSide(side) {
     const elements = getComparisonElements(side);
     if (!elements.paletteSelect || !elements.paletteSelect.value) return;
 
     const paletteCode = elements.paletteSelect.value;
+    const request = ++comparisonLoads[side];
     const colors = await fetchPaletteColors(paletteCode);
+    if (request !== comparisonLoads[side]) return;
 
     if (side === 'right') {
       comparisonState.rightPaletteCode = paletteCode;
@@ -1502,6 +1513,21 @@ function updateFilterArrows() {
 
   async function fetchPaletteColors(paletteCode) {
     try {
+      if (paletteCode === SAVED_SOURCE) {
+        if (!canUseSavedColors) return [];
+        const { readAllPersonalColors } = await import(readAppData('savedColorsModule'));
+        return await readAllPersonalColors();
+      }
+      if (paletteCode === WARDROBE_SOURCE) {
+        if (!canUseWardrobeColors) return [];
+        const [{ deriveWardrobeColors }, response] = await Promise.all([
+          import(readAppData('wardrobeColorsModule')),
+          fetch('/apps/palette-data?action=wardrobes')
+        ]);
+        if (!response.ok) throw new Error('Could not load Wardrobe Colors.');
+        const { shades } = deriveWardrobeColors(await response.json(), { ownership: 'owned' });
+        return shades.sort((a, b) => b.associated.size - a.associated.size || a.name.localeCompare(b.name));
+      }
       if (isCustomPaletteCode(paletteCode)) {
         const match = getCustomPaletteOptions().find(function (palette) {
           return palette.code === paletteCode;
@@ -1530,7 +1556,7 @@ function updateFilterArrows() {
   }
 
   async function loadFavorites(paletteCode) {
-    if (!CUSTOMER_ID || !paletteCode) return;
+    if (!CUSTOMER_ID || !paletteCode || isAccountColorSource(paletteCode)) return new Set();
 
     try {
       const response = await fetch(
@@ -1548,17 +1574,17 @@ function updateFilterArrows() {
         throw new Error(data.error || 'Could not load favorites');
       }
 
-      favorites = new Set((data.favorites || []).map(normalizeHex));
+      return new Set((data.favorites || []).map(normalizeHex));
     } catch (err) {
       console.error('Failed to load favorites', err);
-      favorites = new Set();
+      return new Set();
     }
   }
 
   function updateFavoriteButton() {
     if (!favBtn) return;
 
-    const hasColor = !!selectedHex;
+    const hasColor = !!selectedHex && !isAccountColorSource(paletteSelect?.value);
     favBtn.style.visibility = hasColor ? 'visible' : 'hidden';
     if (!hasColor) return;
 
@@ -1581,7 +1607,7 @@ function updateFilterArrows() {
   }
 
   async function toggleFavorite() {
-    if (!favBtn || !CUSTOMER_ID || !selectedHex || !paletteSelect || !paletteSelect.value) return;
+    if (!favBtn || !CUSTOMER_ID || !selectedHex || !paletteSelect || !paletteSelect.value || isAccountColorSource(paletteSelect.value)) return;
 
     const nameEl = selectedColorEl ? selectedColorEl.querySelector('.ycs-selected-name') : null;
     const name = nameEl ? nameEl.textContent : 'Color';
@@ -1739,7 +1765,16 @@ function updateFilterArrows() {
     }
 
     if (!colors.length) {
-      swatchesEl.innerHTML = '<p style="font-size:13px;color:#7b746c;">No colors found</p>';
+      const empty = document.createElement('p');
+      if (paletteSelect?.value === SAVED_SOURCE || paletteSelect?.value === WARDROBE_SOURCE) {
+        const saved = paletteSelect.value === SAVED_SOURCE;
+        empty.append(saved ? 'No saved colors to show. ' : 'No wardrobe colors to show. ');
+        const manage = document.createElement('a');
+        manage.href = saved ? '/pages/my-colors?view=my-colors-personal&colorTab=saved' : '/pages/my-colors';
+        manage.textContent = saved ? 'Open My Saved Colors' : 'Open Wardrobe Colors';
+        empty.append(manage);
+      } else empty.textContent = 'No colors found';
+      swatchesEl.append(empty);
       if (selectedColorEl) {
         const nameEl = selectedColorEl.querySelector('.ycs-selected-name');
         if (nameEl) nameEl.textContent = '—';
@@ -1811,7 +1846,7 @@ function updateFilterArrows() {
     const params = getQueryParams();
     if (!params.hex) return false;
 
-    const swatches = Array.from(document.querySelectorAll('.ycs-drape-swatch'));
+    const swatches = Array.from(swatchesEl?.querySelectorAll('.ycs-drape-swatch') || []);
 
     const exactMatch = swatches.find(function (btn) {
       const btnHex = normalizeHex(btn.dataset.hex || '');
@@ -1847,21 +1882,26 @@ function updateFilterArrows() {
     return false;
   }
 
-  async function renderSwatchesForPalette(paletteCode) {
+  let swatchRequest = 0;
+  async function renderSwatchesForPalette(paletteCode, { deepLink = false } = {}) {
     if (!swatchesEl) return;
 
     showSwatchLoading();
     selectedHex = '';
+    updateFavoriteButton();
 
-    currentPaletteColors = await fetchPaletteColors(paletteCode);
-    await loadFavorites(paletteCode);
+    const request = ++swatchRequest;
+    const [colors, nextFavorites] = await Promise.all([fetchPaletteColors(paletteCode), loadFavorites(paletteCode)]);
+    if (request !== swatchRequest) return;
+    currentPaletteColors = colors;
+    favorites = nextFavorites;
 
     activeFilter = 'all';
 
     renderFilterButtons();
     renderFilteredSwatches();
     setTimeout(updateFilterArrows, 50);
-    applyDeepLinkedColor();
+    if (deepLink) applyDeepLinkedColor();
     hideSwatchLoading();
   }
 
@@ -2256,7 +2296,7 @@ function updateFilterArrows() {
 
     const initialPalette = paletteSelect ? paletteSelect.value : '';
     if (initialPalette) {
-      renderSwatchesForPalette(initialPalette);
+      renderSwatchesForPalette(initialPalette, { deepLink: true });
     } else if (urlParams.get('viewerColor') === '1') {
       applyDeepLinkedColor();
     }

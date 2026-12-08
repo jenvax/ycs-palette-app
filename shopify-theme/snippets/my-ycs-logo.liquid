@@ -116,7 +116,7 @@
             <a href="/pages/draping-studio?view=draping-studio&amp;mode=personal"{% if ycs_nav_context == 'draping' %} class="is-active" aria-current="page"{% endif %}>Draping Studio</a>
             <a href="/pages/my-photos"{% if ycs_nav_context == 'photos' %} class="is-active" aria-current="page"{% endif %}>My Photos</a>
           {% endif %}
-          {% if ycs_nav_has_palette %}<a href="/pages/my-colors?view=my-colors-personal">My Colors</a>{% endif %}
+          {% if ycs_nav_has_palette or ycs_nav_tags contains ',DRAPINGSTUDIO,' %}<a href="/pages/my-colors?view=my-colors-personal">My Colors</a>{% endif %}
         {% when 'colors' %}
           <a href="/pages/my-colors?view=my-colors-personal" class="is-active" aria-current="page">My Colors</a>
         {% when 'professional' %}

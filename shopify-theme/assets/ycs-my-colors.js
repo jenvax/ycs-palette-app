@@ -22,6 +22,17 @@ export async function personalColorsApi(params, data) {
     return result;
 }
 
+export async function readAllPersonalColors() {
+  let offset;
+  const colors = [];
+  do {
+    const page = await personalColorsApi(offset ? { offset } : {});
+    colors.push(...page.colors);
+    offset = page.offset;
+  } while (offset);
+  return colors;
+}
+
 export function readColorEditRevision() {
   try { return sessionStorage.getItem('ycs:color-edit-revision'); } catch { return null; }
 }
@@ -223,16 +234,6 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
     }
     return paletteCache.get(code);
   }
-  async function readSaved() {
-    let offset;
-    const colors = [];
-    do {
-      const page = await personalColorsApi(offset ? { offset } : {});
-      colors.push(...page.colors);
-      offset = page.offset;
-    } while (offset);
-    return colors;
-  }
   function saveWardrobeView() {
     if (!canBrowseWardrobe) return;
     const next = new URL(location.href);
@@ -302,7 +303,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         favoriteMessage: !favorites ? 'Favorites could not be loaded. Reload to try again.'
           : category.value === favoritesCategory ? 'No favorite colors match.' : '' };
     }
-    const saved = await (savedRequest ||= readSaved().catch((error) => { savedRequest = null; throw error; }));
+    const saved = await (savedRequest ||= readAllPersonalColors().catch((error) => { savedRequest = null; throw error; }));
     const collection = saved.map((color) => ({ ...color, kind: isIntentionalColor(color) ? 'custom' : 'saved' }));
     const filtered = filterSavedColors(collection, { q: q.value, sort: sort.value, usage: usageAvailable ? usage.value : '' }, usageIndex);
     const start = append ? offset : 0;

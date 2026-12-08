@@ -66,6 +66,7 @@
 {% if has_draping_studio_starter or has_draping_studio %}
   {% assign has_draping_studio_access = true %}
 {% endif %}
+{% capture draping_wardrobe_access %}{% render 'ycs-wardrobe-beta-access', member: customer %}{% endcapture %}
 
 
 <div
@@ -75,6 +76,9 @@
   data-has-draping-studio="{% if has_draping_studio_access %}true{% else %}false{% endif %}"
 data-has-draping-studio-starter="{% if has_draping_studio_starter %}true{% else %}false{% endif %}"
 data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% endif %}"
+  data-has-wardrobe="{{ draping_wardrobe_access | strip }}"
+  data-saved-colors-module="{{ 'ycs-my-colors.js' | asset_url }}"
+  data-wardrobe-colors-module="{{ 'ycs-wardrobe-color-scope.js' | asset_url }}"
   data-is-sample-user="false"
   data-customer-id="{{ customer.id }}"
   data-customer-first-name="{{ customer.first_name | escape }}"
@@ -380,7 +384,7 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
             </div>
 
             <div class="ycs-palette-select-wrap">
-              <select id="ycs-drape-palette-select" class="ycs-palette-select"></select>
+              <select id="ycs-drape-palette-select" class="ycs-palette-select" aria-label="Color source"></select>
             </div>
           </div>
 
@@ -452,7 +456,7 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
         </div>
 
         <aside class="ycs-drape-comparison-controls">
-          <label for="ycs-drape-left-palette-select" class="ycs-drape-label">Left Palette</label>
+          <label for="ycs-drape-left-palette-select" class="ycs-drape-label">Left Color Source</label>
           <div class="ycs-palette-select-wrap">
             <select id="ycs-drape-left-palette-select" class="ycs-palette-select"></select>
           </div>
@@ -533,7 +537,7 @@ data-has-draping-studio-full="{% if has_draping_studio %}true{% else %}false{% e
         </div>
 
         <aside class="ycs-drape-comparison-controls">
-          <label for="ycs-drape-right-palette-select" class="ycs-drape-label">Right Palette</label>
+          <label for="ycs-drape-right-palette-select" class="ycs-drape-label">Right Color Source</label>
           <div class="ycs-palette-select-wrap">
             <select id="ycs-drape-right-palette-select" class="ycs-palette-select"></select>
           </div>
