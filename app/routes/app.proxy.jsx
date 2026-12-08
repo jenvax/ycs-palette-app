@@ -23,6 +23,7 @@ import { authenticate } from "../shopify.server";
 import crypto from "node:crypto";
 import { countWardrobeColorReferences, wardrobeResponse } from "../services/wardrobes.server.js";
 import { normalizePersonalHex, personalColorsResponse } from "../services/personal-colors.server.js";
+import { saveDrapingPhotoPosition } from "../services/draping-photo-position.server.js";
 import { shopifyAdminGraphQL as queryShopifyAdmin } from "../services/shopify-admin.server.js";
 import { requireWardrobeBeta, wardrobePrivateHeaders } from "../services/wardrobe-beta.server.js";
 
@@ -2439,6 +2440,20 @@ async function fetchMemberDrapingHistoryMap({ baseId, token }) {
 export async function action({ request }) {
   const url = new URL(request.url);
   const actionName = String(url.searchParams.get("action") || "").trim();
+  if (actionName === "saveDrapingPhotoPosition") {
+    try {
+      const owner = requireSignedCustomerId(url);
+      const config = { baseId: process.env.AIRTABLE_BASE_ID, token: process.env.AIRTABLE_TOKEN };
+      await saveDrapingPhotoPosition(owner, await request.json(), {
+        find: (tableName, formula) => fetchAllAirtableRecords({ ...config, tableName, formula }),
+        update: (tableName, recordId, fields) => updateAirtableRecord({ ...config, tableName, recordId, fields })
+      });
+      return Response.json({ success: true }, { headers: wardrobePrivateHeaders });
+    } catch (error) {
+      const status = error.status || 503;
+      return Response.json({ error: status < 500 ? error.message : "Could not save photo position." }, { status, headers: wardrobePrivateHeaders });
+    }
+  }
   if (actionName === "accountPaletteFavorites") return handleAccountPaletteFavorites(request, url);
   if (actionName === "professionalReview") return handleProfessionalReview(request, url);
   if (actionName === "personalColors") return handlePersonalColors(request, url);

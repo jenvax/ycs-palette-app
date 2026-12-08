@@ -231,6 +231,7 @@ const canUseWardrobeColors = canUseSavedColors && readAppData('hasWardrobe') ===
     startDistance: 0,
     startScale: 1,
     imgLoaded: false,
+    activePhoto: null,
     firstName: URL_FIRST_NAME || VIEWER_FIRST_NAME || ''
   };
 
@@ -583,14 +584,17 @@ const canUseWardrobeColors = canUseSavedColors && readAppData('hasWardrobe') ===
     });
   }
 
-  function loadSavedPhoto(url, savedTransform) {
+  function loadSavedPhoto(url, savedTransform, photo = null) {
   if (!url) return;
 
+  state.imgLoaded = false;
+  state.activePhoto = null;
   showPhotoProcessing('Loading your saved photo…');
 
     previewImg.onload = function () {
     previewImg.classList.add('is-visible');
     state.imgLoaded = true;
+    state.activePhoto = photo?.id && photo?.source ? photo : null;
 
     previewImg.style.display = 'block';
     photoFrame.style.display = 'block';
@@ -638,6 +642,7 @@ const canUseWardrobeColors = canUseSavedColors && readAppData('hasWardrobe') ===
 if (SELECTED_PHOTO_ID) {
   query.set('photoId', SELECTED_PHOTO_ID);
   query.set('photoSource', SELECTED_PHOTO_SOURCE || 'PersonalStudioPhotos');
+  if (MODE === 'personal') query.set('strictPhoto', '1');
 }
 
 const res = await fetch(
@@ -645,9 +650,11 @@ const res = await fetch(
 );
       const data = await res.json();
 
-      if (data && data.activePhotoUrl) {
+      if (res.ok && data?.activePhotoUrl) {
   state.firstName = data.firstName || state.firstName || '';
-  loadSavedPhoto(data.activePhotoUrl, data.photoTransform || null);
+  loadSavedPhoto(data.activePhotoUrl, data.photoTransform || null, {
+    id: data.photoRecordId || data.photoId, source: data.photoSource
+  });
 }
     } catch (err) {
       console.error('Failed to load saved photo', err);
@@ -664,18 +671,17 @@ const res = await fetch(
       let response;
 
       if (MODE === 'personal') {
-        if (!PERSONAL_PHOTO_ID) {
-          alert('No personal photo ID found.');
+        if (!state.activePhoto) {
+          alert('Open a saved photo from My Photos before saving its position.');
           return;
         }
 
-      response = await fetch(APP_BASE_URL + '/api/save-personal-studio-photo-transform', {
+      response = await fetch('/apps/palette-data?action=saveDrapingPhotoPosition', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-  customerId: CUSTOMER_ID,
-  photoId: PERSONAL_PHOTO_ID,
-  photoSource: 'PersonalStudioPhotos',
+  photoId: state.activePhoto.id,
+  photoSource: state.activePhoto.source,
   photoTransform: {
     x: state.x,
     y: state.y,
@@ -1938,11 +1944,11 @@ function updateFilterArrows() {
         ? '/pages/my-photos?mode=personal'
         : '/pages/photo-prep?mode=personal&workflow=photo-draping';
 
-      if (PERSONAL_PHOTO_ID) {
-        href += '&photoId=' + encodeURIComponent(PERSONAL_PHOTO_ID);
+      if (state.activePhoto) {
+        href += '&photoId=' + encodeURIComponent(state.activePhoto.id);
       }
 
-      href += '&photoSource=' + encodeURIComponent(SELECTED_PHOTO_SOURCE || 'PersonalStudioPhotos');
+      href += '&photoSource=' + encodeURIComponent(state.activePhoto?.source || 'PersonalStudioPhotos');
       href += '&returnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
 
       window.location.href = href;
@@ -2034,7 +2040,8 @@ function updateFilterArrows() {
 
       showPhotoProcessing('Finalizing your photo…');
 
-      const saveResponse = await fetch(APP_BASE_URL + '/api/save-photo', {
+      const saveEndpoint = MODE === 'personal' ? '/api/save-personal-studio-photo' : '/api/save-photo';
+      const saveResponse = await fetch(APP_BASE_URL + saveEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2057,11 +2064,16 @@ function updateFilterArrows() {
       }
 
       cachedProcessedImage = saveData.imageUrl;
+      state.activePhoto = null;
+      state.imgLoaded = false;
       showPhotoProcessing('Preparing your photo…');
 
       previewImg.onload = function () {
         previewImg.classList.add('is-visible');
         state.imgLoaded = true;
+        if (MODE === 'personal' && saveData.photoId && saveData.photoSource) {
+          state.activePhoto = { id: saveData.photoId, source: saveData.photoSource };
+        }
         resetPhotoPosition();
         previewImg.style.display = 'block';
         photoFrame.style.display = 'block';

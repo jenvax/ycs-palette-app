@@ -150,7 +150,8 @@ const airtableUrl =
 
     let record = data.records?.[0] || null;
 
-if (!record && tableName === "PersonalStudioPhotos" && customerId && !clientRecordId) {
+if (!record && tableName === "PersonalStudioPhotos" && customerId && !clientRecordId &&
+    url.searchParams.get("strictPhoto") !== "1") {
   const customerPhotosFormula = `AND({CustomerId}="${customerId}")`;
   const customerPhotosUrl =
     `https://api.airtable.com/v0/${airtableBase}/CustomerPhotos` +
@@ -239,6 +240,7 @@ const customerPaletteCode =
       photoTransform,
       lipMask,
       photoId: photoId || fields.PhotoId || null,
+      photoRecordId: record.id,
       photoSource: tableName,
         customerId: customerId || null,
         clientRecordId: clientRecordId || null,
