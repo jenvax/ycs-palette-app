@@ -560,7 +560,7 @@ export async function startProfessionalReview() {
         edit.addEventListener('click', () => refresh(true));
         content.append(edit);
       }
-      if (!admin && ['inProgress', 'photosRequested', 'delivering', 'completed'].includes(data.status)) {
+      if (!admin && ['inProgress', 'photosRequested', 'delivering'].includes(data.status)) {
         const correction = element('p', 'Need to correct your submission? Email ');
         correction.append(link('support@yourcolorstyle.com', 'mailto:support@yourcolorstyle.com'), '.');
         content.append(correction);
