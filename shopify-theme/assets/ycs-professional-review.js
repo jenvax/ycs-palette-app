@@ -1,6 +1,6 @@
 import { paletteLabels } from './ycs-color-identity.js';
 import { evaluationErrors, evaluationFields, evaluationSections, evaluationTemplates, introductionChoices,
-  normalizeEvaluation, professionalTraits } from './ycs-review-evaluation.js';
+  normalizeEvaluation, professionalTraits } from './ycs-review-evaluation.js?v=2';
 
 const page = '/pages/diy-color-analysis?view=diy-color-analysis&professionalReview=1';
 const api = '/apps/palette-data?action=professionalReview';
@@ -435,7 +435,7 @@ export async function startProfessionalReview() {
         const body = element('textarea', '', { id: 'review-eval-' + key, rows: key === 'introduction' ? '7' : '4', maxlength: '4000' });
         const problem = element('small', '', { id: 'review-error-' + key, class: 'ycs-review-field-error' });
         body.setAttribute('aria-describedby', (hints[key] ? 'review-hint-' + key + ' ' : '') + problem.id);
-        body.value = initial[key];
+        body.value = initial[key] || (editable ? templates[key] || '' : '');
         body.readOnly = !editable;
         field.append(label);
         if (hints[key]) field.append(element('small', hints[key], { id: 'review-hint-' + key }));
