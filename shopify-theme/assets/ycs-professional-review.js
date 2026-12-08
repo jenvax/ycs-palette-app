@@ -23,6 +23,18 @@ async function load(url, payload) {
   if (!response.ok) throw Error(value.error || 'Professional review could not be loaded.');
   return value;
 }
+function readEyePhoto(file) {
+  if (!file) return Promise.resolve(undefined);
+  if (file.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    return Promise.reject(Error('Choose a JPEG, PNG, or WebP eye photo under 2 MB.'));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(Error('The eye photo could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
 export async function startReviewCards() {
   const cards = [...document.querySelectorAll('[data-diy-professional-review][data-purchased]')];
   if (!cards.length) return;
@@ -74,11 +86,11 @@ export async function startProfessionalReview() {
     content.append(node);
     return node;
   }
-  function photosGrid(photos, key, select) {
+  function photosGrid(photos, key, select, imageLabel = 'Prepared photo') {
     const grid = element('div', '', { class: 'ycs-review-photos' });
     photos.forEach(({ id }, index) => {
       const tile = element(select ? 'label' : 'div');
-      tile.append(element('img', '', { src: url + '&' + key + '=' + encodeURIComponent(id), alt: 'Prepared photo ' + (index + 1), loading: 'lazy' }));
+      tile.append(element('img', '', { src: url + '&' + key + '=' + encodeURIComponent(id), alt: imageLabel + ' ' + (index + 1), loading: 'lazy' }));
       if (select) tile.append(element('input', '', { type: 'checkbox', name: 'photo', value: id }), ' Photo ' + (index + 1));
       grid.append(tile);
     });
@@ -105,7 +117,7 @@ export async function startProfessionalReview() {
     const photos = element('section');
     photos.append(element('h2', 'Select Your Photos'),
       photosGrid(data.photos || [], 'candidate', true), link('Manage My Photos', '/pages/diy-photo-prep?mode=diy'));
-    const notes = element('label', "Is there anything you'd like your analyst to know? (optional)");
+    const notes = element('label', "Anything else you'd like us to know? (optional)");
     notes.append(element('textarea', '', { name: 'notes', maxlength: '4000', placeholder: "I wasn't sure whether my undertone was warm or olive..." }));
     const permission = element('label');
     permission.append(element('input', '', { type: 'checkbox', name: 'consent', required: '' }), ' ' + consent);
@@ -114,15 +126,51 @@ export async function startProfessionalReview() {
       submit.disabled = !data.analysis?.complete || !form.elements.consent.checked || !form.querySelector('[name=photo]:checked');
     };
     form.append(photos);
-    if (data.status === 'purchased') form.append(notes);
+    if (data.status === 'purchased') {
+      const appearance = element('section');
+      appearance.append(element('h2', 'Your Eyes and Hair'));
+      function field(label, name, required = false) {
+        const wrapper = element('label', label);
+        wrapper.append(element('input', '', { type: 'text', name, maxlength: '1500', ...(required ? { required: '' } : {}) }));
+        appearance.append(wrapper);
+        return wrapper;
+      }
+      field('Describe the color of your eyes.', 'eyes', true);
+      const eye = element('label', 'Upload a close-up photo of your eye (optional)');
+      eye.append(element('input', '', { type: 'file', name: 'eyePhoto', accept: 'image/jpeg,image/png,image/webp' }));
+      appearance.append(eye, element('small', 'JPEG, PNG, or WebP, up to 2 MB.'));
+      field('Describe your current hair color.', 'hair', true);
+      const color = element('label', 'Do you color your hair?');
+      const choice = element('select', '', { name: 'colorsHair', required: '' });
+      for (const [value, label] of [['', 'Select an answer'], ['yes', 'Yes'], ['no', 'No']]) choice.append(element('option', label, { value }));
+      color.append(choice);
+      appearance.append(color);
+      const followup = field('What would your hair color be if you did not color it?', 'naturalHair');
+      followup.hidden = true;
+      choice.addEventListener('change', () => {
+        followup.hidden = choice.value !== 'yes';
+        followup.querySelector('input').required = !followup.hidden;
+      });
+      field('What was your hair color before going gray? (if applicable)', 'beforeGray');
+      form.append(appearance, notes);
+    }
     const feedback = element('p', '', { role: 'status' });
     form.append(permission, submit, feedback);
     form.addEventListener('change', ready);
-    form.addEventListener('submit', (event) => {
+    let preparing = false;
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (submit.disabled) return;
-      send({ operation: 'submit', photos: [...form.querySelectorAll('[name=photo]:checked')].map(el => el.value),
-        consent: form.elements.consent.checked, notes: form.elements.notes?.value }, feedback);
+      if (submit.disabled || preparing || busy) return;
+      preparing = true;
+      try {
+        const fields = form.elements;
+        const appearance = fields.eyes ? { eyes: fields.eyes.value, hair: fields.hair.value,
+          colorsHair: fields.colorsHair.value === 'yes', naturalHair: fields.naturalHair.value, beforeGray: fields.beforeGray.value } : undefined;
+        const eyePhoto = await readEyePhoto(fields.eyePhoto?.files[0]);
+        await send({ operation: 'submit', photos: [...form.querySelectorAll('[name=photo]:checked')].map(el => el.value),
+          consent: fields.consent.checked, notes: fields.notes?.value, appearance, eyePhoto }, feedback);
+      } catch (error) { feedback.textContent = error.message; }
+      finally { preparing = false; }
     });
     ready();
     content.append(form);
@@ -228,7 +276,23 @@ export async function startProfessionalReview() {
       });
       submitted.append(grid);
     }
-      if (record?.notes) section('Notes for the analyst').append(element('p', record.notes, { class: 'ycs-review-explanation' }));
+      if (record?.appearance || record?.eyePhoto) {
+        const details = section('Submitted eye and hair details');
+        const answers = record.appearance;
+        if (answers) {
+          const list = element('dl');
+          for (const [label, value] of [['Eye color', answers.eyes], ['Current hair color', answers.hair],
+            ['Colors hair', answers.colorsHair ? 'Yes' : 'No'], ['Hair color without coloring', answers.naturalHair],
+            ['Hair color before going gray', answers.beforeGray]]) {
+            if (value) list.append(element('dt', label), element('dd', value));
+          }
+          details.append(list);
+        }
+        if (record.eyePhoto) {
+          details.append(element('h3', 'Eye close-up'), photosGrid([record.eyePhoto], 'photo', false, 'Eye close-up'));
+        }
+      }
+      if (record?.notes) section('Anything else you shared').append(element('p', record.notes, { class: 'ycs-review-explanation' }));
       if (admin) showAdmin(data);
       if (!admin && ['purchased', 'photosRequested'].includes(data.status)) showForm(data);
       else if (record?.analysis) analysisPanel(record.analysis);

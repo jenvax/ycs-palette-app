@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { PALETTE_NAMES } from "./palette-codes.server.js";
 
 const namespace = "$app:professional-review";
@@ -94,9 +95,42 @@ async function imageBytes(source) {
 }
 
 async function snapshotPhoto(source, ref) {
+  return storeReviewPhoto(await imageBytes(source), ref);
+}
+
+export function reviewAppearance(input = {}) {
+  const eyes = text(input?.eyes, 1500);
+  const hair = text(input?.hair, 1500);
+  const colorsHair = input?.colorsHair;
+  const naturalHair = colorsHair === true ? text(input.naturalHair, 1500) : "";
+  if (!eyes || !hair || typeof colorsHair !== "boolean" || (colorsHair && !naturalHair)) {
+    throw fail("Answer the eye and hair color questions before submitting.", 422);
+  }
+  return { eyes, hair, colorsHair, naturalHair, beforeGray: text(input.beforeGray, 1500) };
+}
+
+async function prepareEyePhoto(value) {
+  if (value == null) return null;
+  if (typeof value !== "string" || value.length > 2_796_230 ||
+    !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    throw fail("Choose a JPEG, PNG, or WebP eye photo under 2 MB.", 422);
+  }
+  try {
+    const input = Buffer.from(value.split(",")[1], "base64");
+    if (input.length > 2 * 1024 * 1024) throw Error("Too large");
+    const image = sharp(input, { limitInputPixels: 20_000_000 });
+    const { format } = await image.metadata();
+    if (!["jpeg", "png", "webp"].includes(format)) throw Error("Invalid format");
+    const bytes = await image.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
+    return new Blob([bytes], { type: "image/jpeg" });
+  } catch {
+    throw fail("The eye photo could not be read. Choose another image or submit without one.", 422);
+  }
+}
+
+async function storeReviewPhoto(file, ref) {
   const cloud = process.env.CLOUDINARY_CLOUD_NAME;
   if (!cloud || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) throw fail("Private review photo storage is unavailable.", 503);
-  const file = await imageBytes(source);
   const params = { public_id: ref, overwrite: "false", type: "authenticated", timestamp: Math.floor(Date.now() / 1000), signature_algorithm: "sha256" };
   const { signature_algorithm: _algorithm, ...signed } = params;
   const form = new FormData();
@@ -230,7 +264,7 @@ export async function professionalReviewResponse(request, { actorId, query }) {
   if (request.method === "GET") {
     const photo = url.searchParams.get("photo");
     if (photo) {
-      const snapshot = record?.photos.find(({ id }) => id === photo);
+      const snapshot = record?.photos.find(({ id }) => id === photo) || (record?.eyePhoto?.id === photo ? record.eyePhoto : null);
       if (!snapshot) throw fail("Photo not found.", 404);
       return reviewPhoto(snapshot);
     }
@@ -271,6 +305,7 @@ export async function professionalReviewResponse(request, { actorId, query }) {
   const now = new Date().toISOString();
   if (!adminView) {
     if (input.consent !== true) throw fail("Photo-sharing permission is required.");
+    const appearance = record ? record.appearance : reviewAppearance(input.appearance);
     const wanted = Array.isArray(input.photos) ? [...new Set(input.photos)] : [];
     if (wanted.length < 1 || wanted.length > 3) throw fail("Select one to three prepared photos.");
     const photos = await personalPhotos(actorId);
@@ -281,11 +316,13 @@ export async function professionalReviewResponse(request, { actorId, query }) {
     const entitlement = await purchaseReference(query, actorId, record?.entitlement);
     if (!entitlement) throw fail("We could not verify an unused paid review purchase. Contact support for help.", 409);
     const reviewId = record?.id || randomUUID();
+    const eyeFile = !record ? await prepareEyePhoto(input.eyePhoto) : null;
     const snapshots = await Promise.all(selected.map((photo) => snapshotPhoto(photo.source, `ycs-review-${randomUUID()}`)));
+    const eyePhoto = eyeFile ? await storeReviewPhoto(eyeFile, `ycs-review-${randomUUID()}`) : record?.eyePhoto;
     const next = { ...record, id: reviewId, status: nextStatus, analysis,
       entitlement, assignedAnalyst: record?.assignedAnalyst || null,
-      photos: [...(record?.photos || []), ...snapshots], notes: record?.notes || text(input.notes, 4000),
-      consents: [...(record?.consents || []), { at: now, text: consentText, photoIds: snapshots.map(({ id }) => id) }],
+      photos: [...(record?.photos || []), ...snapshots], appearance, eyePhoto, notes: record ? record.notes : text(input.notes, 4000),
+      consents: [...(record?.consents || []), { at: now, text: consentText, photoIds: [...snapshots, ...(eyeFile ? [eyePhoto] : [])].map(({ id }) => id) }],
       submittedAt: record?.submittedAt || now, updatedAt: now };
     await save(query, customer, next);
     return json({ status: next.status, record: presented(next, false) });

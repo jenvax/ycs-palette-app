@@ -1,9 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diySnapshot, paidReviewLines, professionalReviewResponse, purchaseReference, reviewActor, reviewTransition } from "../app/services/professional-reviews.server.js";
+import { diySnapshot, paidReviewLines, professionalReviewResponse, purchaseReference, reviewActor, reviewAppearance, reviewTransition } from "../app/services/professional-reviews.server.js";
 
 const request = (params = "", input) => new Request("https://example.test/apps/palette-data?action=professionalReview" + params,
   input ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) } : {});
+
+test("eye and hair descriptions are required; natural hair is required only for colored hair", () => {
+  assert.throws(() => reviewAppearance({}), { status: 422 });
+  const answers = { eyes: " Hazel ", hair: "Gray", colorsHair: false, beforeGray: "Dark brown" };
+  assert.deepEqual(reviewAppearance(answers), { ...answers, eyes: "Hazel", naturalHair: "" });
+  assert.throws(() => reviewAppearance({ ...answers, colorsHair: true }), { status: 422 });
+  assert.equal(reviewAppearance({ ...answers, colorsHair: true, naturalHair: "Medium brown" }).naturalHair, "Medium brown");
+});
 const run = (params, customer, input) => professionalReviewResponse(request(params, input), {
   actorId: "123",
   query: async ({ variables }) => {
@@ -22,13 +30,6 @@ test("customer requests cannot select another customer or access the admin queue
   await assert.rejects(run("&mode=admin", { tags: ["CA_REVIEW"] }), { status: 403 });
   await assert.rejects(run("&customer=456&summary=1", { tags: [] }), { status: 403 });
   await assert.rejects(run("&photo=other-photo", { tags: ["CA_REVIEW"] }), { status: 404 });
-});
-
-test("stored customer views omit professional drafts and notification addresses", async () => {
-  const record = { status: "inProgress", draft: { explanation: "unpublished" }, notifications: [{ to: "secret@example.test" }] };
-  const response = await run("&customer=456", { tags: ["CA_REVIEW"], professionalReview: { value: JSON.stringify(record) } });
-  assert.deepEqual(await response.json(), { status: "inProgress", record: { status: "inProgress" } });
-  assert.equal(response.headers.get("cache-control"), "private, no-store");
 });
 
 test("only administrators can reset the designated complimentary review", async () => {
@@ -70,6 +71,13 @@ test("only administrators can reset the designated complimentary review", async 
   assert.deepEqual(await (await runReset({ input })).json(), { status: "purchased", record: null });
   assert.equal((await (await runReset()).json()).canResetTestReview, false);
   assert.equal(mutations, 1);
+});
+
+test("stored customer views omit professional drafts and notification addresses", async () => {
+  const record = { status: "inProgress", draft: { explanation: "unpublished" }, notifications: [{ to: "secret@example.test" }] };
+  const response = await run("&customer=456", { tags: ["CA_REVIEW"], professionalReview: { value: JSON.stringify(record) } });
+  assert.deepEqual(await response.json(), { status: "inProgress", record: { status: "inProgress" } });
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
 });
 
 test("requires consent and rejects repeated submissions and customer findings", async () => {
