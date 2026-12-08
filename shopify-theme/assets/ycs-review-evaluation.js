@@ -6,7 +6,7 @@ export const oliveChroma = 'Your olive skin tone needs some clarity in your colo
 const depths = { L: 'Light', M: 'Medium', D: 'Deep' };
 const depthCopy = {
   Light: 'Your overall coloring is light. The combination of your skin, eyes and hair creates a naturally light appearance. Lighter colors tend to be more harmonious with your natural coloring, while very deep colors may feel visually overpowering.',
-  Medium: 'Your overall coloring is medium. Your natural features create a balance between light and deep coloring. Colors with a medium level of depth tend to complement your natural coloring without overwhelming your features.',
+  Medium: 'Your overall coloring is medium. Your darkest natural feature is medium in depth - not super light or dark. Colors with a medium level of depth tend to complement your natural coloring without overwhelming your features.',
   Deep: 'Your overall coloring is deep. The depth present in your natural features allows you to wear richer, deeper colors harmoniously.'
 };
 const undertoneCopy = {
@@ -15,9 +15,11 @@ const undertoneCopy = {
   Olive: 'Your coloring is most harmonious with the Your Color Style olive color palette. Olive skin has unique color characteristics that can make traditional warm and cool color comparisons more challenging.'
 };
 const chromaCopy = {
-  Clear: 'Your natural coloring is most harmonious with clear colors. During my evaluation, I compared clear and soft colors to determine which level of color intensity best complements your natural features.',
-  Soft: 'Your natural coloring is most harmonious with soft colors. During my evaluation, I compared clear and soft colors to determine which level of color intensity best complements your natural features.'
+  Clear: 'Your natural coloring is most harmonious with clear colors. During my evaluation, I compared clear and soft colors to determine which best complements your natural features. Clear colors can still appear soft when they have white or black added to them. However, your palette also includes some sharper colors that you will not find in a soft color palette.',
+  Soft: 'Your natural coloring is most harmonious with soft colors. During my evaluation, I compared clear and soft colors to determine which best complements your natural features. Soft colors can appear soft when they have white or black added to them. They can also be softened with gray. Most importantly, your color palette does not include sharp or overly bright colors as these will overpower you.'
 };
+const previousDepthCopy = 'Your overall coloring is medium. Your natural features create a balance between light and deep coloring. Colors with a medium level of depth tend to complement your natural coloring without overwhelming your features.';
+const previousChromaCopy = ['clear', 'soft'].map((trait) => `Your natural coloring is most harmonious with ${trait} colors. During my evaluation, I compared clear and soft colors to determine which level of color intensity best complements your natural features.`);
 
 // Use the existing palette code taxonomy, not the display names.
 export function professionalTraits(code) {
@@ -57,8 +59,8 @@ export function evaluationErrors(code, evaluation) {
   const normalize = (value) => value?.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, '').toLowerCase();
   if (!professionalTraits(code)) errors.code = 'Choose a valid digital palette.';
   if (!evaluation.variant) errors.variant = 'Select an introduction variation.';
-  const starters = { depth: Object.values(depthCopy), undertone: Object.values(undertoneCopy),
-    chroma: [...Object.values(chromaCopy), oliveChroma] };
+  const starters = { depth: [...Object.values(depthCopy), previousDepthCopy], undertone: Object.values(undertoneCopy),
+    chroma: [...Object.values(chromaCopy), oliveChroma, ...previousChromaCopy] };
   for (const key of evaluationFields) {
     const value = evaluation[key] || '';
     if (!value && key !== 'notes') errors[key] = 'Complete this explanation.';
