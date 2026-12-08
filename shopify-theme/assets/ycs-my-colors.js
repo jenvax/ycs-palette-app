@@ -349,12 +349,6 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         hex.className = 'ycs-management-card-meta';
         hex.dataset.colorUsagePaletteId = color.colorId || '';
         hex.dataset.colorKind = color.kind;
-        const colorSourceLabel = document.createElement('small');
-        colorSourceLabel.className = 'ycs-management-card-meta';
-        colorSourceLabel.hidden = source === 'palette';
-        colorSourceLabel.textContent = color.kind === 'palette' ? paletteLabels[color.paletteCode]
-          : color.kind === 'custom' ? 'Custom Color' : 'Saved Color';
-        if (source === 'wardrobe' && color.kind === 'snapshot') colorSourceLabel.textContent = 'Item Color';
         hex.dataset.colorUsageId = color.id || '';
         if (source === 'wardrobe') {
           hex.removeAttribute('data-color-usage-id');
@@ -365,7 +359,14 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         card.type = 'button';
         card.className = 'ycs-color-card';
         card.append(chip, label);
-        if (source !== 'palette') card.append(colorSourceLabel, hex);
+        if (source === 'wardrobe') {
+          const colorSourceLabel = document.createElement('small');
+          colorSourceLabel.className = 'ycs-management-card-meta';
+          colorSourceLabel.textContent = color.kind === 'palette' ? paletteLabels[color.paletteCode]
+            : color.kind === 'custom' ? 'Custom Color' : color.kind === 'snapshot' ? 'Item Color' : 'Saved Color';
+          card.append(colorSourceLabel);
+        }
+        if (source !== 'palette') card.append(hex);
         card.addEventListener('click', () => openColor(color));
         li.append(card);
         if (source === 'palette') {
