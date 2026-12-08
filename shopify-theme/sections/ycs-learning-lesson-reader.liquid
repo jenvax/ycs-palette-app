@@ -86,6 +86,13 @@
       {% if page.content != blank and legacy_result_offer == false %}
         <div class="ycs-lesson__content rte">{{ page.content }}</div>
       {% endif %}
+      {% if page.handle == 'free-color-analysis-training' %}
+        {% render 'ycs-training-next-step', lesson_tags: lesson_tags, lesson_access: lesson_access, lesson_is_free_member: lesson_is_free_member %}
+        <script type="module">
+          import { replaceTrainingOffer } from {{ 'ycs-training-next-step.js' | asset_url | json }};
+          replaceTrainingOffer(document.querySelector('.ycs-lesson__content'), document.querySelector('[data-ycs-training-next-template]'));
+        </script>
+      {% endif %}
       {% if lesson_is_diy and page.handle contains 'take-a-good-photo' %}
         <a class="ycs-lesson__button" href="/pages/diy-photo-prep?mode=diy&amp;returnUrl=%2Fpages%2Fdiy-color-analysis">Upload and Adjust My Photo</a>
       {% endif %}

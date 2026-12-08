@@ -1,0 +1,84 @@
+<template data-ycs-training-next-template>
+  <section class="ycs-lesson-next" aria-labelledby="ycs-training-next-title">
+    <header class="ycs-lesson-next__header">
+      <p class="ycs-lesson__kicker">Your Next Step</p>
+      <h2 id="ycs-training-next-title">Ready to put what you've learned into practice?</h2>
+      <p>Whether you want to discover your own best colors or learn to analyze others, Your Color Style has a path for you.</p>
+    </header>
+    <div class="ycs-lesson-next__grid">
+      <div class="ycs-lesson-next__card">
+        <p class="ycs-lesson__kicker">For Your Own Colors</p>
+        <h3>Discover your personal color type.</h3>
+        <p>Put what you've learned into practice with DIY Color Analysis, a guided experience using your own photos.</p>
+        <ul>
+          <li>Step-by-step lessons</li>
+          <li>Interactive color analysis tools</li>
+          <li>Your personal mini color palette</li>
+        </ul>
+        <div class="ycs-lesson-next__callout">
+          {% if lesson_tags contains ',CA_REVIEW,' %}
+            <strong>Your Professional Color Analysis Review</strong>
+            <p><a href="/pages/diy-color-analysis?view=diy-color-analysis&amp;professionalReview=1" data-ycs-cta="professional-review" data-ycs-cta-location="training-next-step">Open your existing review</a> to submit your analysis or see your results.</p>
+          {% else %}
+            <strong>Want expert confirmation?</strong>
+            <p>An optional $49 <a href="/products/professional-color-analysis-review" data-ycs-cta="professional-review" data-ycs-cta-location="training-next-step">Professional Color Analysis Review</a> includes a personalized evaluation of your results and your complete Digital Color Palette.</p>
+          {% endif %}
+        </div>
+        <div class="ycs-lesson-next__bottom">
+          <p><strong class="ycs-lesson-next__price">Free</strong><br><small>No payment or subscription required.</small></p>
+          {% if lesson_tags contains ',DIYMEMBER,' %}
+            <a href="/pages/diy-color-analysis" class="ycs-lesson__button ycs-lesson-next__secondary" data-ycs-training-cta="diy">Continue DIY Color Analysis</a>
+          {% else %}
+            <a href="/products/diy-color-analysis-online" class="ycs-lesson__button ycs-lesson-next__secondary" data-ycs-training-cta="diy">Start DIY Color Analysis</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="ycs-lesson-next__card ycs-lesson-next__card--professional">
+        <p class="ycs-lesson__kicker">For Aspiring &amp; Professional Analysts</p>
+        <h3>Build your color analysis skills with confidence.</h3>
+        <p>Learn the Your Color Style method, practice with guided assignments and access professional tools to confidently analyze other people.</p>
+        <ul>
+          <li>Professional training and guided assignments</li>
+          <li>Structured Analysis and Lip &amp; Draping Studio</li>
+          <li>Client management and professional report-building tools</li>
+          <li>Digital color palette tools for client deliverables</li>
+        </ul>
+        <div class="ycs-lesson-next__callout">
+          <strong>Personal feedback on your first complete color analysis report is included.</strong>
+          <p>Complete the required assignments, then submit your first full color analysis report for professional feedback.</p>
+        </div>
+        <p class="ycs-lesson-next__qualification"><small>Your report review is included once per new membership, after completing the required assignments. Client palette delivery credits are purchased separately. Membership does not include certification.</small></p>
+        <div class="ycs-lesson-next__bottom">
+          <p><strong class="ycs-lesson-next__price">$49/month</strong><br><small>YCS Professional Membership</small></p>
+          {% if lesson_access and lesson_is_free_member == false %}
+            <a href="/pages/learn" class="ycs-lesson__button ycs-lesson-next__primary" data-ycs-training-cta="professional">Access Professional Training</a>
+          {% else %}
+            <a href="/products/ycs-professional-membership" class="ycs-lesson__button ycs-lesson-next__primary" data-ycs-training-cta="professional">Explore Professional Membership</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+{% style %}
+  .ycs-lesson-next { margin-block: 28px 0; color: var(--my-ycs-ink, #12253f); font-size: 16px; line-height: 1.55; }
+  .ycs-lesson-next :is(h2,h3,p,ul) { margin: 0; }
+  .ycs-lesson-next .ycs-lesson-next__header { display: grid; gap: 6px; margin-bottom: 16px; }
+  .ycs-lesson-next .ycs-lesson-next__header h2 { font-size: 28px; line-height: 1.2; }
+  .ycs-lesson-next .ycs-lesson-next__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .ycs-lesson-next .ycs-lesson-next__card { display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--my-ycs-border, #e5dfef); border-radius: 8px; background: #fff; }
+  .ycs-lesson-next .ycs-lesson-next__card--professional { border-color: var(--my-ycs-violet, #6546ce); }
+  .ycs-lesson-next .ycs-lesson-next__card h3 { font-size: 22px; line-height: 1.25; }
+  .ycs-lesson-next ul { padding-inline-start: 20px; }
+  .ycs-lesson-next .ycs-lesson-next__callout { padding: 10px 12px; border-left: 2px solid var(--my-ycs-border, #ded8ef); background: #f8f7fa; }
+  .ycs-lesson-next .ycs-lesson-next__card--professional .ycs-lesson-next__callout { border-color: var(--my-ycs-violet, #6546ce); background: var(--my-ycs-lavender, #f1ecff); }
+  .ycs-lesson-next .ycs-lesson-next__callout p { margin-top: 4px; }
+  .ycs-lesson-next .ycs-lesson-next__qualification { line-height: 1.45; }
+  .ycs-lesson-next .ycs-lesson-next__bottom { margin-top: auto; padding-top: 4px; }
+  .ycs-lesson-next .ycs-lesson-next__price { font-size: 22px; }
+  .ycs-lesson-next .ycs-lesson__button { display: flex; justify-content: center; margin-top: 10px; min-height: 44px; border: 1px solid var(--my-ycs-violet, #6546ce); border-radius: 8px; text-align: center; text-transform: uppercase; font-size: 13px; }
+  .ycs-lesson-next .ycs-lesson-next__secondary { background: #fff; color: var(--my-ycs-violet, #6546ce) !important; }
+  .ycs-lesson-next .ycs-lesson-next__secondary:hover { background: var(--my-ycs-lavender, #f1ecff); }
+  .ycs-lesson-next .ycs-lesson-next__primary { color: #fff !important; background: linear-gradient(135deg, #592eb3, #6546ce); }
+  @media(max-width: 680px) { .ycs-lesson-next .ycs-lesson-next__grid { grid-template-columns: minmax(0, 1fr); } }
+{% endstyle %}
