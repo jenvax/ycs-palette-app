@@ -207,3 +207,24 @@
   .ycs-management-page .ycs-management-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ycs-management-page .ycs-management-filter-row input[type="search"] { flex-basis: 100%; }
 }
+.ycs-card-favorite {
+  display: grid; place-items: center; flex: none;
+  width: var(--favorite-hit-size, 32px); height: var(--favorite-hit-size, 32px);
+  padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--favorite-ink, #fffffff5); cursor: pointer;
+}
+.ycs-card-favorite::before {
+  content: ""; grid-area: 1 / 1; width: var(--favorite-halo-size, 24px);
+  height: var(--favorite-halo-size, 24px); border-radius: 50%;
+  background: var(--favorite-halo, #ffffff2e); backdrop-filter: blur(2px);
+}
+.ycs-card-favorite:hover::before { background: var(--favorite-halo-hover, #ffffff52); }
+.ycs-card-favorite svg {
+  grid-area: 1 / 1; position: relative; width: var(--favorite-icon-size, 16px); height: var(--favorite-icon-size, 16px);
+  fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+  filter: var(--favorite-shadow, drop-shadow(0 1px 2px #0006)); pointer-events: none;
+}
+.ycs-card-favorite[aria-pressed="true"]::before { background: transparent; }
+.ycs-card-favorite[aria-pressed="true"] svg { fill: currentColor; }
+.ycs-card-favorite:focus-visible { outline: 2px solid var(--my-ycs-violet, #5c31bd); outline-offset: -2px; }
+.ycs-card-favorite:disabled { opacity: .6; cursor: default; }

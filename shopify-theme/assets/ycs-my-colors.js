@@ -1,10 +1,10 @@
 import { announceColorDeletion, createColorDeletion, takeColorDeletion } from './ycs-color-deletion.js';
 import { colorUsageItems, colorViewerParams, isIntentionalColor, filterSavedColors, indexColorUsage, paletteLabels } from './ycs-color-identity.js';
 import { UNASSIGNED_WARDROBE, deriveWardrobeColors, readWardrobeColorScope, wardrobeColorScopeParams, wardrobeColorViewerParams } from './ycs-wardrobe-color-scope.js?v=2';
+import { favoriteHeart } from './ycs-management-cards.js?v=2';
 
 const favoritesCategory = '__favorites__';
 const favoriteKey = (hex) => String(hex || '').replace(/^#/, '').toUpperCase();
-const favoriteHeart = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 20.2c-.2 0-.4-.1-.6-.2C10.1 19 4 14.7 4 9.6 4 6.9 5.9 5 8.5 5c1.5 0 2.8.7 3.5 1.8C12.7 5.7 14 5 15.5 5 18.1 5 20 6.9 20 9.6c0 5.1-6.1 9.4-7.4 10.4-.2.1-.4.2-.6.2z"/></svg>';
 
 export function filterPaletteColors(colors, category, query, favorites) {
   const term = query.trim().toLocaleLowerCase();
@@ -373,7 +373,7 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
         if (source === 'palette') {
           const heart = document.createElement('button');
           heart.type = 'button';
-          heart.className = 'ycs-color-card__favorite';
+          heart.className = 'ycs-card-favorite ycs-color-card__favorite';
           heart.innerHTML = favoriteHeart;
           const key = favoriteKey(color.hex);
           function paintFavorite(active) {
