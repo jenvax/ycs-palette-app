@@ -19,6 +19,24 @@
   .ycs-review-page dd { margin: 0 0 8px; overflow-wrap: anywhere; }
   .ycs-review-page textarea { display: block; width: 100%; min-height: 88px; }
   .ycs-review-page .ycs-review-explanation { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ycs-review-admin.ycs-management-page { max-width: 1180px; }
+  .ycs-review-admin-header { display: grid; justify-items: start; gap: 8px; padding-block: 0 12px; overflow-wrap: anywhere; }
+  .ycs-review-admin-header :is(p,h2) { margin: 0; }
+  .ycs-review-admin-meta, .ycs-review-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .ycs-review-status-badge { padding: 4px 8px; border-radius: 6px; background: var(--my-ycs-lavender); color: var(--my-ycs-violet); }
+  .ycs-review-admin-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
+  .ycs-review-admin .ycs-review-admin-photos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr)); }
+  .ycs-review-admin-photos figure { margin: 0; min-width: 0; }
+  .ycs-review-photo-zoom { width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: hidden; cursor: zoom-in; }
+  .ycs-review-photo-zoom img { display: block; }
+  .ycs-review-admin-photos figcaption a { font-size: 14px; }
+  .ycs-review-admin .ycs-review-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin-block: 8px; }
+  .ycs-review-admin .ycs-review-facts dd { margin: 0; }
+  .ycs-review-admin textarea { resize: vertical; }
+  .ycs-review-dialog { width: min(620px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px; border: 1px solid var(--my-ycs-border); border-radius: 8px; color: var(--my-ycs-ink); }
+  .ycs-review-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+  .ycs-review-enlarged { display: block; max-width: 100%; max-height: 70vh; margin-inline: auto; object-fit: contain; }
+  @media(max-width: 720px) { .ycs-review-admin-columns { grid-template-columns: minmax(0, 1fr); gap: 0; } }
   @media(max-width:1100px) { .ycs-review-page.ycs-management-page { padding-top: 92px; } }
 </style>
 <script type="module">

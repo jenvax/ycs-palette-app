@@ -34,10 +34,11 @@ export function diySnapshot(fields = {}) {
 export function reviewTransition(status, operation, admin) {
   const transitions = admin ? {
     start: { submitted: "inProgress" },
-    requestPhotos: { submitted: "photosRequested", inProgress: "photosRequested" },
-    complete: { submitted: "delivering", inProgress: "delivering", delivering: "delivering" },
-    draft: { submitted: "inProgress", inProgress: "inProgress" }
-  } : { submit: { purchased: "submitted", photosRequested: "submitted" }, editSubmission: { submitted: "submitted" } };
+    resume: { inProgress: "inProgress" },
+    requestPhotos: { inProgress: "photosRequested" },
+    complete: { inProgress: "delivering", delivering: "delivering" },
+    draft: { inProgress: "inProgress" }
+  } : { submit: { purchased: "submitted", photosRequested: "inProgress" }, editSubmission: { submitted: "submitted" } };
   const next = transitions[operation]?.[status];
   if (!next) throw fail("This action is not available for the current review status.", 409);
   return next;
@@ -163,7 +164,19 @@ const profile = async (query, id) => (await query({
   query: `query ReviewCustomer($id: ID!) { customer(id: $id) { id displayName email tags ${field} } }`,
   variables: { id: gid(id) }
 })).customer;
-const loadRecord = (customer) => customer?.professionalReview ? JSON.parse(customer.professionalReview.value) : null;
+function loadRecord(customer) {
+  const record = customer?.professionalReview ? JSON.parse(customer.professionalReview.value) : null;
+  const requestedAt = record?.photoRequests?.[0]?.at;
+  if (!requestedAt) return record;
+  const responses = (record.consents || []).filter(({ at }) => at >= requestedAt);
+  record.additionalPhotoIds ??= responses.flatMap(({ photoIds }) => photoIds || []);
+  // Older submissions returned to Awaiting Review after a photo response.
+  if (record.status === "submitted" && responses.length) {
+    record.status = "inProgress";
+    record.photosReadyAt = responses.at(-1).at;
+  }
+  return record;
+}
 const canResetTestReview = (target, record) =>
   target === complimentaryTestCustomer && record?.entitlement?.type === "complimentaryTest" &&
   Boolean(record.id) && record.status !== "delivering";
@@ -249,7 +262,8 @@ export async function professionalReviewResponse(request, { actorId, query }) {
       for (const customer of customers.nodes) {
         const record = loadRecord(customer);
         rows.push({ customerId: customer.id.split("/").pop(), name: customer.displayName, email: customer.email,
-          status: record?.status || "purchased", code: record?.analysis?.code, submittedAt: record?.submittedAt });
+          status: record?.status || "purchased", photosReadyAt: record?.photosReadyAt,
+          code: record?.analysis?.code, submittedAt: record?.submittedAt });
       }
       after = customers.pageInfo.hasNextPage ? customers.pageInfo.endCursor : null;
     } while (after);
@@ -288,6 +302,10 @@ export async function professionalReviewResponse(request, { actorId, query }) {
   if (!entitled) throw fail("The purchase entitlement is not active.", 403);
   if (!request.headers.get("Content-Type")?.startsWith("application/json")) throw fail("JSON request required.", 415);
   const input = await request.json();
+  if (adminView && input.operation === "complete" && status === "completed" &&
+      input.code === record.findings?.code && text(input.explanation, 8100) === record.findings.explanation) {
+    return json({ status, record });
+  }
   if (input.operation === "resetTestReview") {
     if (!adminView || target !== complimentaryTestCustomer) throw fail("Test review reset is not allowed.", 403);
     if (!canResetTestReview(target, record) || input.reviewId !== record.id) {
@@ -307,6 +325,9 @@ export async function professionalReviewResponse(request, { actorId, query }) {
   const editing = !adminView && input.operation === "editSubmission";
   if (editing && (status !== "submitted" || input.reviewId !== record?.id || input.updatedAt !== record?.updatedAt)) {
     throw fail("Your submission changed or is no longer editable. Refresh, or email support@yourcolorstyle.com for corrections.", 409);
+  }
+  if (adminView && status === "inProgress" && Boolean(record.photosReadyAt) !== (input.operation === "resume")) {
+    throw fail("Resume the review after additional photos are submitted before evaluating.", 409);
   }
   const nextStatus = reviewTransition(status, input.operation, adminView);
   const now = new Date().toISOString();
@@ -337,16 +358,26 @@ export async function professionalReviewResponse(request, { actorId, query }) {
       consents: [...(record?.consents || []), { at: now, text: consentText,
         photoIds: [...snapshots, ...(eyePhoto && (editing || eyeFile) ? [eyePhoto] : [])].map(({ id }) => id) }],
       submittedAt: record?.submittedAt || now, updatedAt: now };
+    if (status === "photosRequested") {
+      next.photosReadyAt = now;
+      next.additionalPhotoIds = [...(record.additionalPhotoIds || []), ...snapshots.map(({ id }) => id)];
+    }
     await save(query, customer, next);
     return json({ status: next.status, record: presented(next, false) });
   }
   const next = { ...record, status: nextStatus, assignedAnalyst: actorId, updatedAt: now };
+  if (input.operation === "start") {
+    next.startedAt = now;
+    next.startedBy = actorId;
+  }
+  if (input.operation === "resume") delete next.photosReadyAt;
   if (input.operation === "requestPhotos") {
     const instructions = text(input.instructions, 4000);
     if (!instructions) throw fail("Add instructions for the customer.");
     next.photoRequests = [...(record.photoRequests || []), { at: now, instructions }];
   }
-  if (["draft", "complete"].includes(input.operation)) {
+  if (["draft", "complete", "requestPhotos"].includes(input.operation) &&
+      (input.operation !== "requestPhotos" || Object.hasOwn(input, "code"))) {
     const code = status === "delivering" ? record.draft.code : text(input.code, 8);
     const explanation = status === "delivering" ? record.draft.explanation : text(input.explanation, 8100);
     if (code && !Object.hasOwn(PALETTE_NAMES, code)) throw fail("Choose a valid digital palette.");

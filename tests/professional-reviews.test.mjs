@@ -131,9 +131,69 @@ test("requires consent and rejects repeated submissions and customer findings", 
   await assert.rejects(run("", buyer, { operation: "submit", consent: false }), /permission/);
   await assert.rejects(run("", buyer, { operation: "complete", code: "CWM" }), { status: 409 });
   assert.throws(() => reviewTransition("submitted", "submit", false), { status: 409 });
-  assert.equal(reviewTransition("photosRequested", "submit", false), "submitted");
+  assert.equal(reviewTransition("photosRequested", "submit", false), "inProgress");
   assert.equal(reviewTransition("inProgress", "complete", true), "delivering");
   assert.throws(() => reviewTransition("delivering", "draft", true), { status: 409 });
+});
+
+test("analyst start, draft, photo request, resume and delivery preserve the original review", async () => {
+  const owner = "8932807803104";
+  const original = { id: "test", status: "submitted", photos: [{ id: "original" }],
+    analysis: { code: "CWM" }, notes: "Original notes", entitlement: { type: "complimentaryTest" } };
+  let stored = structuredClone(original);
+  let digest = 0;
+  let grants = 0;
+  let failGrant = true;
+  const admin = (operation, fields = {}) => professionalReviewResponse(
+    request("&mode=admin&customer=" + owner, { operation, ...fields }), {
+      actorId: "123",
+      query: async ({ query, variables }) => {
+        if (query.includes("SaveReview")) {
+          assert.equal(variables.values[0].compareDigest, String(digest));
+          stored = JSON.parse(variables.values[0].value);
+          digest++;
+          return { metafieldsSet: { userErrors: [] } };
+        }
+        if (query.includes("DeliverPalette")) {
+          assert.deepEqual(variables, { id: "gid://shopify/Customer/" + owner, tags: ["CWL"] });
+          if (failGrant) return { tagsAdd: { userErrors: [{ message: "Unavailable" }] } };
+          grants++;
+          return { tagsAdd: { userErrors: [] } };
+        }
+        return { customer: variables.id.endsWith("/123") ? { tags: ["YCS_ADMIN"] } : {
+          id: variables.id, tags: ["CA_REVIEW"], professionalReview: { value: JSON.stringify(stored), compareDigest: String(digest) }
+        } };
+      }
+    });
+  await assert.rejects(admin("draft"), { status: 409 });
+  await admin("start");
+  assert.equal(stored.status, "inProgress");
+  assert.equal(stored.startedBy, "123");
+  assert.ok(stored.startedAt);
+  await admin("draft", { code: "CWL" });
+  assert.deepEqual(stored.draft, { code: "CWL", explanation: "" });
+  await admin("requestPhotos", { instructions: "Please send a daylight photo." });
+  assert.equal(stored.status, "photosRequested");
+  assert.equal(stored.draft.code, "CWL");
+  await assert.rejects(admin("complete"), { status: 409 });
+  stored = { ...stored, status: "inProgress", photosReadyAt: "2026-12-08", additionalPhotoIds: ["new-photo"],
+    photos: [...stored.photos, { id: "new-photo" }] };
+  await assert.rejects(admin("draft"), { status: 409 });
+  await admin("resume");
+  assert.equal(stored.photosReadyAt, undefined);
+  await assert.rejects(admin("complete", { code: "CWL", explanation: " " }), { status: 400 });
+  const result = { code: "CWL", explanation: "First paragraph.\n\nSecond paragraph." };
+  await assert.rejects(admin("complete", result), { status: 503 });
+  assert.equal(stored.status, "delivering");
+  failGrant = false;
+  await admin("complete", result);
+  await admin("complete", result);
+  assert.equal(grants, 1);
+  assert.equal(stored.status, "completed");
+  assert.equal(stored.findings.explanation, result.explanation);
+  assert.deepEqual(stored.analysis, original.analysis);
+  assert.equal(stored.notes, original.notes);
+  assert.deepEqual(stored.photos, [{ id: "original" }, { id: "new-photo" }]);
 });
 
 test("a review requires a recognized DIY result and complete preliminary traits", () => {

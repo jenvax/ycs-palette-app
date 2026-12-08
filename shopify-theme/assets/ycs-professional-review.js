@@ -1,3 +1,5 @@
+import { paletteLabels } from './ycs-color-identity.js';
+
 const page = '/pages/diy-color-analysis?view=diy-color-analysis&professionalReview=1';
 const api = '/apps/palette-data?action=professionalReview';
 const states = {
@@ -9,6 +11,7 @@ const states = {
   completed: ['Review Complete', 'Your professional color analysis results and complete digital color palette are ready!', 'View My Professional Results']
 };
 const paletteCodes = 'CCL CCM CCD CWL CWM CWD SCL SCM SCD SWL SWM SWD LO MO DO CWLG CWMG CWDG SWLG SWMG SWDG'.split(' ');
+const paletteName = (code) => paletteLabels[code] || code;
 const consent = 'I authorize my reviewing color analyst to access my selected photos, DIY color analysis results and notes for the purpose of completing my professional color review.';
 function element(tag, value = '', attrs = {}) {
   const el = document.createElement(tag);
@@ -59,7 +62,10 @@ export async function startProfessionalReview() {
   const url = api + (admin ? '&mode=admin' + (customer ? '&customer=' + encodeURIComponent(customer) : '') : '');
   const status = root.querySelector('[data-review-status]');
   const content = root.querySelector('[data-review-body]');
-  if (admin) root.querySelector('h1').textContent = 'Professional Reviews';
+  if (admin) {
+    root.classList.add('ycs-review-admin');
+    root.querySelector('h1').textContent = 'Professional Reviews';
+  }
   let busy = false;
   async function send(payload, feedback = status) {
     if (busy) return;
@@ -69,7 +75,11 @@ export async function startProfessionalReview() {
     buttons.forEach(button => { button.disabled = true; });
     try {
       await load(url, payload);
+      draftDirty = false;
       await refresh();
+      if (payload.operation === 'draft') status.textContent = 'Draft saved.';
+      if (payload.operation === 'requestPhotos') status.textContent = 'Additional photos requested.';
+      if (payload.operation === 'complete') status.textContent = 'Review completed and digital palette delivered.';
       if (payload.operation === 'resetTestReview') status.textContent = 'Test review reset. The customer can submit again.';
       if (payload.operation === 'editSubmission') status.textContent = 'Your submission was updated.';
       if (payload.operation === 'submit') {
@@ -215,7 +225,7 @@ export async function startProfessionalReview() {
       for (const row of rows.filter(entry => !select.value || entry.status === select.value)) {
         const item = element('section');
         item.append(element('h2', row.name), element('p', row.email || ''),
-          element('p', [states[row.status]?.[0], row.code, row.submittedAt?.slice(0, 10)].filter(Boolean).join(' / ')),
+          element('p', [row.photosReadyAt ? 'Photos Resubmitted' : states[row.status]?.[0], row.code, row.submittedAt?.slice(0, 10)].filter(Boolean).join(' / ')),
           link('Open Review', page + '&mode=admin&customer=' + encodeURIComponent(row.customerId), true));
         list.append(item);
       }
@@ -225,49 +235,190 @@ export async function startProfessionalReview() {
     panel.append(select, list);
     render();
   }
+  let draftDirty = false;
+  window.addEventListener('beforeunload', (event) => {
+    if (!draftDirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
   function showAdmin(data) {
-    const record = data.record;
+    const { record, customer: person, status: reviewStatus } = data;
+    const name = person?.name || 'Customer';
+    const submitted = record?.submittedAt;
+    const date = (value) => new Date(value).toLocaleString();
+    const readyToResume = reviewStatus === 'inProgress' && record?.photosReadyAt;
+    const header = element('header', '', { class: 'ycs-review-admin-header' });
+    const back = link('Back to Professional Reviews', page + '&mode=admin');
+    header.append(back, element('h2', name));
+    if (person?.email) header.append(link(person.email, 'mailto:' + person.email));
+    const meta = element('div', '', { class: 'ycs-review-admin-meta' });
+    meta.append(element('strong', readyToResume ? 'Photos Resubmitted' : states[reviewStatus][0], { class: 'ycs-review-status-badge' }));
+    if (submitted) meta.append(element('span', 'Submitted ' + date(submitted)));
+    const entitlement = record?.entitlement;
+    if (entitlement?.type === 'complimentaryTest') meta.append(element('span', 'Complimentary test review'));
+    else if (entitlement?.orderName) meta.append(element('span', entitlement.orderName));
+    header.append(meta);
+    content.append(header);
     if (!record) return;
-    const panel = section('Professional evaluation');
-    const actions = element('div', '', { class: 'ycs-review-actions' });
-    const button = (label, args) => {
-      const control = element('button', label, { type: 'button', class: 'ycs-management-button' });
-      control.addEventListener('click', () => send(args()));
-      actions.append(control);
+
+    const action = (label, onClick, primary = false) => {
+      const control = element('button', label, { type: 'button', class: 'ycs-management-button' + (primary ? '' : ' ycs-management-button--secondary') });
+      control.addEventListener('click', onClick);
+      return control;
     };
-    if (data.status === 'submitted') button('Start Review', () => ({ operation: 'start' }));
-    if (['submitted', 'inProgress', 'delivering'].includes(data.status)) {
-      const palette = element('label', 'Final color type and digital palette ');
+    function ask(title, build, label, callback) {
+      const dialog = element('dialog', '', { class: 'ycs-review-dialog', 'aria-labelledby': 'review-dialog-title' });
+      const form = element('form');
+      form.append(element('h2', title, { id: 'review-dialog-title' }));
+      build(form);
+      const row = element('div', '', { class: 'ycs-review-actions' });
+      if (label !== 'Close') row.append(action('Cancel', () => dialog.close()));
+      row.append(element('button', label, { class: 'ycs-management-button', type: 'submit' }));
+      form.append(row);
+      form.addEventListener('submit', (event) => { event.preventDefault(); dialog.close(); callback(); });
+      dialog.addEventListener('close', () => dialog.remove(), { once: true });
+      dialog.append(form);
+      content.append(dialog);
+      dialog.showModal();
+    }
+    const pairs = (parent, fields) => {
+      const list = element('dl', '', { class: 'ycs-review-facts' });
+      for (const [key, value] of fields) if (value) list.append(element('dt', key), element('dd', value));
+      if (list.children.length) parent.append(list);
+    };
+    if (reviewStatus === 'submitted') {
+      header.append(element('p', 'The customer can still edit their submission. Starting the review will lock their submitted information and photos.'),
+        action('Start Review', () => send({ operation: 'start' }), true));
+    } else {
+      const locked = element('p', '', { class: 'ycs-review-lock' });
+      const icon = element('span', '', { 'aria-hidden': 'true' });
+      icon.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/></svg>';
+      locked.append(icon, 'Customer submission is locked.');
+      header.append(locked);
+      if (record.startedAt) header.append(element('p', 'Review started ' + date(record.startedAt)));
+      if (readyToResume) header.append(action('Resume Review', () => send({ operation: 'resume' }), true));
+      if (reviewStatus === 'photosRequested') header.append(element('p', 'Additional photos have been requested.'));
+    }
+
+    const columns = element('div', '', { class: 'ycs-review-admin-columns' });
+    const photos = element('section');
+    const info = element('div', '', { class: 'ycs-review-admin-info' });
+    photos.append(element('h2', 'Submitted Photos'));
+    columns.append(photos, info);
+    content.append(columns);
+    function photoGroup(title, entries, tools = false) {
+      if (!entries.length) return;
+      photos.append(element('h3', title));
+      const grid = element('div', '', { class: 'ycs-review-photos ycs-review-admin-photos' });
+      entries.forEach(({ id }, index) => {
+        const tile = element('figure');
+        const caption = title + ' ' + (index + 1);
+        const src = url + '&photo=' + encodeURIComponent(id);
+        const image = element('img', '', { src, alt: caption, loading: 'lazy' });
+        const zoom = action('', () => ask(caption, form => form.append(element('img', '', { src, alt: caption, class: 'ycs-review-enlarged' })), 'Close', () => {}));
+        zoom.className = 'ycs-review-photo-zoom';
+        zoom.setAttribute('aria-label', 'Enlarge ' + caption);
+        zoom.append(image);
+        tile.append(zoom);
+        if (tools) {
+          const search = new URLSearchParams({ reviewCustomer: customer, reviewPhoto: id });
+          const toolLinks = element('figcaption', '', { class: 'ycs-review-actions' });
+          for (const [label, path] of [['Open Structured Analysis', '/pages/tools-structured'], ['Open Lip & Draping Studio', '/pages/tools-lip-draping']]) {
+            const tool = link(label, path + '?' + search);
+            tool.target = '_blank';
+            tool.rel = 'noopener';
+            toolLinks.append(tool);
+          }
+          tile.append(toolLinks);
+        }
+        grid.append(tile);
+      });
+      photos.append(grid);
+    }
+    const additional = new Set(record.additionalPhotoIds || (record.photoRequests?.length
+      ? (record.consents || []).filter(({ at }) => at >= record.photoRequests[0].at).flatMap(({ photoIds }) => photoIds || []) : []));
+    const submittedPhotos = record.photos || [];
+    photoGroup('Analysis Photos', submittedPhotos.filter(({ id }) => !additional.has(id)), true);
+    if (record.eyePhoto) photoGroup('Eye Close-up', [record.eyePhoto]);
+    photoGroup('Additional Photos', submittedPhotos.filter(({ id }) => additional.has(id)), true);
+    const infoSection = (title) => {
+      const block = element('section');
+      block.append(element('h2', title));
+      info.append(block);
+      return block;
+    };
+    const answers = record.appearance;
+    if (answers) pairs(infoSection('Customer Details'), [['Eye color', answers.eyes], ['Current hair color', answers.hair],
+      ['Colors their hair', typeof answers.colorsHair === 'boolean' ? (answers.colorsHair ? 'Yes' : 'No') : ''],
+      ['Natural hair color', answers.colorsHair && answers.naturalHair], ['Hair color before going gray', answers.beforeGray]]);
+    if (record.notes) infoSection('Customer Notes').append(element('p', record.notes, { class: 'ycs-review-explanation' }));
+    if (record.analysis) pairs(infoSection("Customer's DIY Results"), [['Preliminary color type', record.analysis.name || record.analysis.code],
+      ['Depth', record.analysis.depth], ['Undertone', record.analysis.undertone], ['Chroma', record.analysis.chroma]]);
+    if (reviewStatus === 'photosRequested' && record.photoRequests?.length) {
+      infoSection('Instructions Sent to Customer').append(element('p', record.photoRequests.at(-1).instructions, { class: 'ycs-review-explanation' }));
+    }
+    if (reviewStatus === 'completed' && record.findings) {
+      const result = section('Professional Results');
+      pairs(result, [['Final color type', record.findings.name], ['Assigned digital palette', record.findings.code],
+        ['Completed', record.completedAt && date(record.completedAt)], ['Analyst ID', record.assignedAnalyst]]);
+      result.append(element('p', record.findings.explanation, { class: 'ycs-review-explanation' }));
+    } else if (['inProgress', 'photosRequested', 'delivering'].includes(reviewStatus)) {
+      const panel = section('Professional Evaluation');
+      const palette = element('label', 'Final Color Type and Digital Palette');
       const select = element('select');
       select.append(element('option', 'Select a palette', { value: '' }));
-      for (const code of paletteCodes) select.append(element('option', code, { value: code }));
+      for (const code of paletteCodes) select.append(element('option', paletteName(code), { value: code }));
       select.value = record.draft?.code || '';
       palette.append(select);
-      const explanation = element('label', 'Personalized explanation');
-      const body = element('textarea', '', { maxlength: '8100' });
+      const explanation = element('label', 'Personalized Explanation');
+      const body = element('textarea', '', { maxlength: '8100', rows: '9', placeholder: "Explain your professional findings, the customer's color type, and any important color recommendations." });
       body.value = record.draft?.explanation || '';
       explanation.append(body);
       panel.append(palette, explanation);
-      if (data.status !== 'delivering') {
-        const request = element('label', 'Instructions for additional photos');
-        const instructions = element('textarea', '', { maxlength: '4000' });
-        request.append(instructions);
-        panel.append(request);
-        button('Save Draft', () => ({ operation: 'draft', code: select.value, explanation: body.value }));
-        button('Request Additional Photos', () => ({ operation: 'requestPhotos', instructions: instructions.value }));
-      } else { select.disabled = true; body.disabled = true; }
-      button(data.status === 'delivering' ? 'Retry Delivery' : 'Complete & Deliver Review',
-        () => ({ operation: 'complete', code: select.value, explanation: body.value }));
+      const editable = reviewStatus === 'inProgress' && !readyToResume;
+      select.disabled = !editable;
+      body.readOnly = !editable;
+      if (editable || reviewStatus === 'delivering') {
+        const payload = () => ({ code: select.value, explanation: body.value });
+        const row = element('div', '', { class: 'ycs-review-actions' });
+        const complete = action(reviewStatus === 'delivering' ? 'Retry Delivery' : 'Complete & Deliver Review', () => {
+          ask('Complete and Deliver Review?', form => {
+            pairs(form, [['Customer', name], ['Final color type', paletteName(select.value)], ['Digital palette', select.value]]);
+            form.append(element('p', "This will complete the professional color analysis review and deliver the selected digital color palette to the customer's My YCS account. The customer can view their results in My YCS."));
+          }, 'Complete & Deliver Review', () => send({ operation: 'complete', ...payload() }));
+        }, true);
+        const update = () => {
+          draftDirty = select.value !== (record.draft?.code || '') || body.value !== (record.draft?.explanation || '');
+          complete.disabled = !select.value || !body.value.trim();
+        };
+        select.addEventListener('change', update);
+        body.addEventListener('input', update);
+        update();
+        if (editable) {
+          const draft = action('Save Draft', () => send({ operation: 'draft', ...payload() }));
+          const request = action('Request Additional Photos', () => {
+            let instructions;
+            ask('Request Additional Photos', form => {
+              const label = element('label', 'Instructions for the customer');
+              instructions = element('textarea', '', { required: '', maxlength: '4000', rows: '5',
+                placeholder: 'Explain which additional photos are needed and provide any specific lighting, positioning, or other instructions.' });
+              instructions.addEventListener('input', () => instructions.setCustomValidity(instructions.value.trim() ? '' : 'Add instructions for the customer.'));
+              label.append(instructions);
+              form.append(label);
+            }, 'Send Request', () => send({ operation: 'requestPhotos', ...payload(), instructions: instructions.value }));
+          });
+          row.append(draft, request);
+        }
+        row.append(complete);
+        panel.append(row);
+      }
     }
-    if (actions.childElementCount) panel.append(actions);
     if (data.canResetTestReview) {
-      const reset = element('button', 'Reset Test Review', { type: 'button', class: 'ycs-management-button' });
-      reset.addEventListener('click', () => {
+      section('Administrative Testing').append(action('Reset Test Review', () => {
         if (window.confirm('Permanently clear this test review? DIY progress, original photos, and access will stay unchanged.')) {
           send({ operation: 'resetTestReview', reviewId: record.id });
         }
-      });
-      section('Test review').append(reset);
+      }));
     }
   }
   async function refresh(editing = false) {
@@ -278,9 +429,7 @@ export async function startProfessionalReview() {
       content.replaceChildren();
       status.textContent = '';
       if (data.rows) { showQueue(data.rows); return; }
-      if (admin) content.append(link('Back to Professional Reviews', page + '&mode=admin'));
-      if (data.customer) content.append(element('h2', data.customer.name || 'Customer'),
-        element('p', data.customer.email || ''), element('p', record?.entitlement?.orderName || ''));
+      if (admin) { showAdmin(data); return; }
       const state = states[data.status];
       content.append(element('h2', state[0]), element('p', state[1]));
       if (editing) { showForm(data, true); return; }
@@ -308,13 +457,6 @@ export async function startProfessionalReview() {
     if (record?.photos?.length) {
       const submitted = section('Submitted photos');
       const grid = photosGrid(record.photos, 'photo', false);
-      if (admin) record.photos.forEach(({ id }, index) => {
-        const search = new URLSearchParams({ reviewCustomer: customer, reviewPhoto: id });
-        const tools = element('div', '', { class: 'ycs-review-actions' });
-        tools.append(link('Structured Analysis', '/pages/tools-structured?' + search),
-          link('Lip & Draping Studio', '/pages/tools-lip-draping?' + search));
-        grid.children[index].append(tools);
-      });
       submitted.append(grid);
     }
       if (record?.appearance || record?.eyePhoto) {
@@ -334,7 +476,6 @@ export async function startProfessionalReview() {
         }
       }
       if (record?.notes) section('Anything else you shared').append(element('p', record.notes, { class: 'ycs-review-explanation' }));
-      if (admin) showAdmin(data);
       if (!admin && ['purchased', 'photosRequested'].includes(data.status)) showForm(data);
       else if (record?.analysis) analysisPanel(record.analysis);
     } catch (error) { status.textContent = error.message; }
