@@ -186,7 +186,8 @@ export function startMyColors(bindColorPicker, managementEmptyState, renderGarme
   const total = root.querySelector('[data-library-total]');
   function updateHeading() {
     const code = search.elements.palette.value;
-    heading.textContent = source === 'wardrobe' ? 'Wardrobe Colors' : source === 'palette' ? paletteLabels[code] || 'My Digital Palettes' : 'My Saved Colors';
+    heading.hidden = source === 'saved';
+    heading.textContent = source === 'wardrobe' ? 'Wardrobe Colors' : source === 'palette' ? paletteLabels[code] || 'My Digital Palettes' : '';
     const count = source === 'palette' ? paletteCache.get(code)?.length : savedTotal;
     total.textContent = source === 'wardrobe' || count === undefined ? '' : source === 'palette'
       ? `${count} ${count === 1 ? 'color' : 'colors'} · Your Color Style Digital Color Palette`
