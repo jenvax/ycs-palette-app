@@ -87,12 +87,15 @@ export async function startProfessionalReview() {
     content.append(node);
     return node;
   }
-  function photosGrid(photos, key, select, imageLabel = 'Prepared photo') {
+  function photosGrid(photos, key, select, imageLabel = 'Prepared photo', editing = false) {
     const grid = element('div', '', { class: 'ycs-review-photos' });
     photos.forEach(({ id }, index) => {
       const tile = element(select ? 'label' : 'div');
-      tile.append(element('img', '', { src: url + '&' + key + '=' + encodeURIComponent(id), alt: imageLabel + ' ' + (index + 1), loading: 'lazy' }));
-      if (select) tile.append(element('input', '', { type: 'checkbox', name: 'photo', value: id }), ' Photo ' + (index + 1));
+      const label = imageLabel + ' ' + (index + 1);
+      const params = new URLSearchParams({ [key]: id });
+      if (editing && key === 'candidate') params.set('edit', '1');
+      tile.append(element('img', '', { src: url + '&' + params, alt: label, loading: 'lazy' }));
+      if (select) tile.append(element('input', '', { type: 'checkbox', name: 'photo', value: id }), ' ' + label);
       grid.append(tile);
     });
     return grid;
@@ -116,8 +119,9 @@ export async function startProfessionalReview() {
     analysisPanel({ ...data.analysis, hasPhoto: Boolean(data.photos?.length) });
     const form = element('form');
     const photos = element('section');
-    photos.append(element('h2', 'Select Your Photos'),
-      photosGrid(data.photos || [], 'candidate', true), link('Manage My Photos', '/pages/diy-photo-prep?mode=diy'));
+    photos.append(element('h2', editing ? 'Add or Replace Photos' : 'Select Your Photos'));
+    if (data.photos?.length) photos.append(photosGrid(data.photos, 'candidate', true, 'Prepared photo', editing));
+    photos.append(link('Manage My Photos', '/pages/diy-photo-prep?mode=diy'));
     if (editing && data.record.photos?.length) {
       const current = photosGrid(data.record.photos, 'photo', true, 'Submitted photo');
       current.querySelectorAll('input').forEach(input => { input.checked = true; });
