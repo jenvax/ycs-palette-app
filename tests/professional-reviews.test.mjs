@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluationErrors, evaluationSections, evaluationTemplates, normalizeEvaluation, oliveChroma, professionalTraits } from "../shopify-theme/assets/ycs-review-evaluation.js";
-import { diySnapshot, paidReviewLines, professionalReviewResponse, purchaseReference, reviewActor, reviewAppearance, reviewTransition } from "../app/services/professional-reviews.server.js";
+import { diySnapshot, professionalReviewResponse, reviewActor, reviewAppearance, reviewEntitlement, reviewTransition } from "../app/services/professional-reviews.server.js";
 
 const request = (params = "", input) => new Request("https://example.test/apps/palette-data?action=professionalReview" + params,
   input ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) } : {});
@@ -138,9 +138,9 @@ test("requires consent and rejects repeated submissions and customer findings", 
 });
 
 test("analyst start, draft, photo request, resume and delivery preserve the original review", async () => {
-  const owner = "8932807803104";
+  const owner = "456";
   const original = { id: "test", status: "submitted", photos: [{ id: "original" }],
-    analysis: { code: "CWM" }, notes: "Original notes", entitlement: { type: "complimentaryTest" } };
+    analysis: { code: "CWM" }, notes: "Original notes", entitlement: { type: "tagGrant" } };
   let stored = structuredClone(original);
   let digest = 0;
   let grants = 0;
@@ -227,30 +227,46 @@ test("a review requires a recognized DIY result and complete preliminary traits"
   assert.equal(diySnapshot({ PhotoTransform: "bad data" }).complete, false);
 });
 
-test("only paid nonrefunded review lines belonging to the customer count", () => {
-  const order = { id: "order1", name: "#1000", customer: { id: "gid://shopify/Customer/123" },
-    displayFinancialStatus: "PARTIALLY_REFUNDED", lineItems: { nodes: [
-      { id: "refunded", currentQuantity: 0, product: { handle: "professional-color-analysis-review" } },
-      { id: "eligible", currentQuantity: 1, product: { handle: "professional-color-analysis-review" } },
-      { id: "unrelated", currentQuantity: 1, product: { handle: "wardrobe-builder" } }
-    ] } };
-  assert.equal(paidReviewLines(order, "123")[0].lineId, "eligible");
-  assert.equal(paidReviewLines(order, "123").length, 1);
-  assert.deepEqual(paidReviewLines(order, "456"), []);
-  assert.deepEqual(paidReviewLines({ ...order, cancelledAt: "2026-12-07" }, "123"), []);
-  assert.deepEqual(paidReviewLines({ ...order, displayFinancialStatus: "REFUNDED" }, "123"), []);
+test("a manually tagged customer can submit once without a Shopify order", async (t) => {
+  const settings = { CLOUDINARY_CLOUD_NAME: "test-cloud", CLOUDINARY_API_KEY: "test-key", CLOUDINARY_API_SECRET: "test-secret" };
+  for (const [key, value] of Object.entries(settings)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+  let record;
+  t.mock.method(globalThis, "fetch", async (input, options) => {
+    const url = String(input);
+    if (url.startsWith("https://api.airtable.com/")) return Response.json({ records: [{ id: "photo", fields: {
+      CustomerId: "123", ActivePhotoUrl: "https://res.cloudinary.com/test-cloud/image/upload/example.jpg",
+      PhotoTransform: JSON.stringify({ analysisDepthDecision: "Medium", analysisUndertoneDecision: "Warm", analysisChromaDecision: "Clear Warm Medium" })
+    } }] });
+    if (url.startsWith("https://res.cloudinary.com/")) return new Response("test", { headers: { "Content-Type": "image/jpeg" } });
+    assert.match(url, /^https:\/\/api\.cloudinary\.com\//);
+    return Response.json({ public_id: options.body.get("public_id"), type: "authenticated", format: "jpeg" });
+  });
+  const submit = (tags) => professionalReviewResponse(request("", {
+    operation: "submit", consent: true, photos: ["photo"], appearance: { eyes: "Hazel", hair: "Brown", colorsHair: false }
+  }), {
+    actorId: "123",
+    query: async ({ query, variables }) => {
+      if (query.includes("SaveReview")) {
+        record = JSON.parse(variables.values[0].value);
+        return { metafieldsSet: { userErrors: [] } };
+      }
+      assert.match(query, /query ReviewCustomer/);
+      return { customer: { id: variables.id, tags, professionalReview: record ? { value: JSON.stringify(record) } : null } };
+    }
+  });
+  await assert.rejects(submit(["DIYMEMBER"]), { status: 403 });
+  assert.equal((await (await submit(["DIYMEMBER", "CA_REVIEW"])).json()).status, "submitted");
+  assert.deepEqual(record.entitlement, { type: "tagGrant" });
+  await assert.rejects(submit(["CA_REVIEW"]), { status: 409 });
 });
 
-test("complimentary review applies to the approved test account only", async () => {
-  let orderLookups = 0;
-  const query = async () => {
-    orderLookups += 1;
-    return { orders: { nodes: [], pageInfo: { hasNextPage: false } } };
-  };
-  const grant = await purchaseReference(query, "8932807803104");
-  assert.equal(grant.type, "complimentaryTest");
-  assert.deepEqual(await purchaseReference(query, "8932807803104", grant), grant);
-  assert.equal(await purchaseReference(query, "123", grant), undefined);
-  assert.equal(await purchaseReference(query, "123"), undefined);
-  assert.equal(orderLookups, 1);
+test("existing purchase metadata and the approved test reset classification are preserved", () => {
+  const purchase = { orderId: "order", orderName: "#1000", lineId: "line" };
+  assert.equal(reviewEntitlement("123", purchase), purchase);
+  assert.equal(reviewEntitlement("8932807803104").type, "complimentaryTest");
+  assert.equal(reviewEntitlement("123").type, "tagGrant");
 });

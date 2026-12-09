@@ -182,43 +182,11 @@ const canResetTestReview = (target, record) =>
   target === complimentaryTestCustomer && record?.entitlement?.type === "complimentaryTest" &&
   Boolean(record.id) && record.status !== "delivering";
 
-export function paidReviewLines(order, owner) {
-  if (order?.customer?.id !== gid(owner) || order.cancelledAt ||
-    !["PAID", "PARTIALLY_REFUNDED"].includes(order.displayFinancialStatus)) return [];
-  return (order.lineItems?.nodes || []).filter((line) =>
-    line.currentQuantity > 0 && line.product?.handle === "professional-color-analysis-review")
-    .map((line) => ({ orderId: order.id, orderName: order.name, lineId: line.id }));
-}
-
-export async function purchaseReference(query, owner, previous) {
-  if (owner === complimentaryTestCustomer && (!previous || previous.type === "complimentaryTest")) {
-    return { type: "complimentaryTest", orderName: "Complimentary test review" };
-  }
-  if (previous?.type === "complimentaryTest") return undefined;
-  const selection = `id name cancelledAt displayFinancialStatus customer { id }
-    lineItems(first: 100) { nodes { id currentQuantity product { handle } } }`;
-  if (previous?.orderId) {
-    const { order } = await query({
-      query: `query ReviewOrder($id: ID!) { order(id: $id) { ${selection} } }`,
-      variables: { id: previous.orderId }
-    });
-    return paidReviewLines(order, owner).find(({ lineId }) => lineId === previous.lineId);
-  }
-  let after = null;
-  do {
-    const { orders } = await query({
-      query: `query ReviewOrders($filter: String!, $after: String) {
-        orders(first: 25, query: $filter, after: $after, sortKey: CREATED_AT, reverse: true) {
-          nodes { ${selection} } pageInfo { hasNextPage endCursor }
-        }
-      }`, variables: { filter: "customer_id:" + owner, after }
-    });
-    for (const order of orders.nodes) {
-      const [line] = paidReviewLines(order, owner);
-      if (line) return line;
-    }
-    after = orders.pageInfo.hasNextPage ? orders.pageInfo.endCursor : null;
-  } while (after);
+export function reviewEntitlement(owner, previous) {
+  if (previous) return previous;
+  return owner === complimentaryTestCustomer
+    ? { type: "complimentaryTest", orderName: "Complimentary test review" }
+    : { type: "tagGrant" };
 }
 
 async function save(query, customer, record) {
@@ -301,7 +269,7 @@ export async function professionalReviewResponse(request, { actorId, query }) {
     return json({ status, record: presented(record, false),
       analysis: editing && analysis.complete ? analysis : record?.analysis || analysis, photos: photos.map(({ id }) => ({ id })) });
   }
-  if (!entitled) throw fail("The purchase entitlement is not active.", 403);
+  if (!entitled) throw fail("Professional review access is not active.", 403);
   if (!request.headers.get("Content-Type")?.startsWith("application/json")) throw fail("JSON request required.", 415);
   const input = await request.json();
   if (adminView && input.operation === "complete" && status === "completed" &&
@@ -347,8 +315,7 @@ export async function professionalReviewResponse(request, { actorId, query }) {
     const latestAnalysis = photos.find(({ analysis }) => analysis.complete)?.analysis;
     const analysis = (editing && latestAnalysis) || record?.analysis || latestAnalysis;
     if (!analysis?.complete) throw fail("Complete your DIY analysis before submitting.");
-    const entitlement = editing ? record.entitlement : await purchaseReference(query, actorId, record?.entitlement);
-    if (!entitlement) throw fail("We could not verify an unused paid review purchase. Contact support for help.", 409);
+    const entitlement = reviewEntitlement(actorId, record?.entitlement);
     const reviewId = record?.id || randomUUID();
     const eyeFile = !record || editing ? await prepareEyePhoto(input.eyePhoto) : null;
     const snapshots = await Promise.all(selected.map((photo) =>
@@ -396,7 +363,6 @@ export async function professionalReviewResponse(request, { actorId, query }) {
           throw fail("The professional color type differs from the DIY result. Choose another introduction variation.", 422);
         }
       } else if (!code || !explanation) throw fail("Choose a palette and add your explanation.");
-      if (!await purchaseReference(query, target, record.entitlement)) throw fail("The review's paid order could not be verified.", 409);
       if (status !== "delivering") await save(query, customer, next);
       const result = await query({
         query: "mutation DeliverPalette($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { message } } }",
