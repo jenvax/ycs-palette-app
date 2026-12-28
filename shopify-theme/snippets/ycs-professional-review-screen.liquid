@@ -20,6 +20,55 @@
   .ycs-review-page textarea { display: block; width: 100%; min-height: 88px; }
   .ycs-review-page .ycs-review-explanation { white-space: pre-wrap; overflow-wrap: anywhere; }
   .ycs-review-admin.ycs-management-page { max-width: 1180px; }
+  .ycs-review-queue.ycs-management-page { max-width: 1440px; padding-inline: 24px; }
+  .ycs-review-queue .ycs-management-header h1 { font-size: 30px; font-weight: 700; }
+  .ycs-review-queue .ycs-management-header p { margin: 4px 0 0; }
+  .ycs-review-queue [data-review-status]:empty { display: none; }
+  .ycs-review-queue [data-review-body] { display: grid; gap: 16px; min-width: 0; font-size: 14px; }
+  .ycs-review-queue button { font: inherit; cursor: pointer; color: var(--my-ycs-violet); }
+  .ycs-review-queue button:disabled { cursor: default; opacity: .5; }
+  .ycs-review-queue :is(button, a, input, select, [tabindex]):focus-visible { outline: 2px solid var(--my-ycs-violet); outline-offset: 2px; }
+  .ycs-review-queue .ycs-queue-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 10px; }
+  .ycs-review-queue .ycs-queue-summary button {
+    display: grid; text-align: start; gap: 2px; padding: 10px 14px; background: white;
+    border: 1px solid var(--my-ycs-border); border-radius: 8px; color: inherit;
+  }
+  .ycs-review-queue .ycs-queue-summary button[aria-pressed="true"] { background: var(--my-ycs-lavender); border-color: var(--my-ycs-violet); }
+  .ycs-review-queue .ycs-queue-summary strong { font-size: 26px; line-height: 1.2; color: var(--my-ycs-ink); }
+  .ycs-review-queue .ycs-queue-tabs { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--my-ycs-border); }
+  .ycs-review-queue :is(.ycs-queue-tabs, .ycs-queue-toolbar, .ycs-queue-footer, th) button {
+    background: none; border: 0; min-height: 40px; padding: 4px; font-weight: 600;
+  }
+  .ycs-review-queue .ycs-queue-tabs button { border-bottom: 2px solid transparent; }
+  .ycs-review-queue .ycs-queue-tabs button[aria-pressed="true"] { border-bottom-color: currentColor; }
+  .ycs-review-queue .ycs-queue-toolbar, .ycs-review-queue .ycs-queue-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ycs-review-queue .ycs-queue-toolbar :is(input, select) {
+    font: inherit; min-height: 42px; min-width: 0; max-width: 100%; color: var(--my-ycs-ink); background: white;
+    border: 1px solid var(--my-ycs-border); border-radius: 8px; padding: 6px 12px;
+  }
+  .ycs-review-queue .ycs-queue-toolbar input { flex: 1 1 220px; }
+  .ycs-review-queue .ycs-queue-table { overflow-x: auto; border: 1px solid var(--my-ycs-border); border-radius: 8px; background: white; }
+  .ycs-review-queue table { width: 100%; margin: 0; border: 0; border-collapse: collapse; text-align: left; }
+  .ycs-review-queue thead { background: #f8f6ff; font-size: 13px; }
+  .ycs-review-queue :is(td,th) { border: 0; border-bottom: 1px solid var(--my-ycs-border); padding: 8px 14px; text-align: start; }
+  .ycs-review-queue tbody tr:last-child > * { border-bottom: 0; }
+  .ycs-review-queue tbody tr:hover { background: #faf9fc; }
+  .ycs-review-queue tr > :last-child { text-align: end; }
+  .ycs-review-queue tbody th { min-width: 120px; overflow-wrap: anywhere; }
+  .ycs-review-queue tbody small { display: block; font-size: 12px; font-weight: 400; color: #505868; }
+  .ycs-review-queue tbody a { display: inline-flex; align-items: center; min-height: 44px; color: var(--my-ycs-violet); font-weight: 600; }
+  .ycs-review-queue .ycs-queue-badge { display: inline-block; border-radius: 6px; padding: 3px 7px; background: #f2f2f2; color: #444; font-size: 12px; }
+  .ycs-review-queue [data-review-state="submitted"] { background: var(--my-ycs-lavender); color: var(--my-ycs-violet); }
+  .ycs-review-queue :is([data-review-state="purchased"], [data-review-state="photosRequested"]) { background: #fff4df; color: #805500; }
+  .ycs-review-queue :is([data-review-state="inProgress"], [data-review-state="resubmitted"]) { background: #eaf2fc; color: #245a91; }
+  .ycs-review-queue [data-review-state="completed"] { background: #eaf6ee; color: #246b45; }
+  .ycs-review-queue .ycs-queue-empty { padding: 24px 0; }
+  .ycs-review-queue .ycs-queue-footer [role="status"] { margin-inline-end: auto; }
+  @media (max-width: 640px) {
+    .ycs-review-queue.ycs-management-page { padding-inline: 16px; }
+    .ycs-review-queue :is(td,th) { padding-inline: 8px; }
+    .ycs-review-queue tr > :nth-child(3) { min-width: 86px; }
+  }
   .ycs-review-admin-header { display: grid; justify-items: start; gap: 8px; padding-block: 0 12px; overflow-wrap: anywhere; }
   .ycs-review-admin-header :is(p,h2) { margin: 0; }
   .ycs-review-admin-meta, .ycs-review-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }

@@ -6,7 +6,7 @@
 - The signed Shopify app proxy uses the existing `read_customers`, `write_customers`, and `read_orders` scopes. Review state uses an app-owned customer JSON metafield, with a digest comparison on writes. There is no database migration.
 - Verify the app can read the review line from a staging order. The existing order scope does not guarantee access to orders older than 60 days. Establish a support path for older purchases before launch. The initial release accepts one review record per customer; additional purchases require explicit lifecycle support.
 - Confirm the existing Airtable photo read credentials and Cloudinary signed uploads and downloads in staging. Review snapshots must be uploaded as authenticated assets, and must not resolve at an unsigned URL. Confirm review snapshot retention and customer deletion handling before launch.
-- No email provider is needed. New submissions appear in Professional Reviews, and customers check their status and results in My YCS.
+- New submissions appear in Professional Reviews. To also enable internal email alerts, configure `RESEND_API_KEY` (sending access) and `YCS_REVIEW_ALERT_FROM` (a sender on a verified domain) in the production server environment and redeploy. The alert links to the queue and goes only to support@yourcolorstyle.com. Edits and additional photos do not trigger alerts. Mail failures do not block submissions.
 
 ## Staging verification
 

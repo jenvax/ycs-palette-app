@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { PALETTE_NAMES } from "./palette-codes.server.js";
+import { notifyNewReview } from "./professional-review-alert.server.js";
 import { evaluationErrors, normalizeEvaluation, professionalTraits } from "../../shopify-theme/assets/ycs-review-evaluation.js";
 
 const namespace = "$app:professional-review";
@@ -334,6 +335,7 @@ export async function professionalReviewResponse(request, { actorId, query }) {
       next.additionalPhotoIds = [...(record.additionalPhotoIds || []), ...snapshots.map(({ id }) => id)];
     }
     await save(query, customer, next);
+    await notifyNewReview({ operation: input.operation, previousStatus: status, reviewId: next.id });
     return json({ status: next.status, record: presented(next, false) });
   }
   const next = { ...record, status: nextStatus, assignedAnalyst: actorId, updatedAt: now };

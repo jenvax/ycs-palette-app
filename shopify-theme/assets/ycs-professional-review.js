@@ -82,12 +82,17 @@ export async function startProfessionalReview() {
   const params = new URLSearchParams(location.search);
   const admin = params.get('mode') === 'admin';
   const customer = admin ? params.get('customer') : '';
+  const queue = admin && !customer;
   const url = api + (admin ? '&mode=admin' + (customer ? '&customer=' + encodeURIComponent(customer) : '') : '');
   const status = root.querySelector('[data-review-status]');
   const content = root.querySelector('[data-review-body]');
   if (admin) {
     root.classList.add('ycs-review-admin');
     root.querySelector('h1').textContent = 'Professional Reviews';
+    if (queue) {
+      root.classList.add('ycs-review-queue');
+      root.querySelector('h1').after(element('p', 'Manage customer submissions and deliver professional color analysis reviews.'));
+    }
   }
   let busy = false;
   async function send(payload, feedback = status) {
@@ -238,24 +243,132 @@ export async function startProfessionalReview() {
     content.append(form);
   }
   function showQueue(rows) {
-    const panel = section('Review Queue');
+    const labels = { purchased: 'Awaiting Submission', submitted: 'Ready for Review', inProgress: 'In Progress',
+      photosRequested: 'Awaiting Photos', completed: 'Completed', delivering: 'Delivering', resubmitted: 'Photos Resubmitted' };
+    const keyOf = row => row.photosReadyAt && row.status === 'inProgress' ? 'resubmitted' : row.status;
+    const labelOf = key => labels[key] || String(key || 'Unknown').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ');
+    const groups = ['purchased', 'submitted', 'inProgress', 'photosRequested', 'completed'];
+    const keys = [...new Set([...groups, ...rows.map(keyOf)])];
+    const count = key => rows.filter(row => keyOf(row) === key || (key === 'inProgress' && ['delivering', 'resubmitted'].includes(keyOf(row)))).length;
+    let tab = 'active', sort = '', direction = 1, index = 0;
+    const buttons = {};
+    const metrics = {};
+    const summary = element('div', '', { class: 'ycs-queue-summary' });
+    const tabs = element('nav', '', { class: 'ycs-queue-tabs', 'aria-label': 'Review queues' });
+    const toolbar = element('div', '', { class: 'ycs-queue-toolbar' });
+    const search = element('input', '', { type: 'search', placeholder: 'Search by name or email...', 'aria-label': 'Search by name or email' });
     const select = element('select', '', { 'aria-label': 'Filter by status' });
     select.append(element('option', 'All statuses', { value: '' }));
-    for (const [key, state] of Object.entries(states)) select.append(element('option', state[0], { value: key }));
-    const list = element('div');
-    const render = () => {
-      list.replaceChildren();
-      for (const row of rows.filter(entry => !select.value || entry.status === select.value)) {
-        const item = element('section');
-        item.append(element('h2', row.name), element('p', row.email || ''),
-          element('p', [row.photosReadyAt ? 'Photos Resubmitted' : states[row.status]?.[0], row.code, row.submittedAt?.slice(0, 10)].filter(Boolean).join(' / ')),
-          link('Open Review', page + '&mode=admin&customer=' + encodeURIComponent(row.customerId), true));
-        list.append(item);
-      }
-      if (!list.children.length) list.append(element('p', 'No reviews match this status.'));
+    for (const key of keys) select.append(element('option', labelOf(key), { value: key }));
+    const button = (label, handler) => {
+      const control = element('button', label, { type: 'button' });
+      control.addEventListener('click', handler);
+      return control;
     };
-    select.addEventListener('change', render);
-    panel.append(select, list);
+    const clear = button('Clear filters', () => { search.value = select.value = ''; update(); search.focus(); });
+    const list = element('div', '', { class: 'ycs-queue-table', tabindex: '0', role: 'region', 'aria-label': 'Professional review results' });
+    const table = element('table');
+    const head = element('thead');
+    const headers = element('tr');
+    const sortHeaders = {};
+    for (const [label, key] of [['Customer', 'name'], ['Status'], ['Submitted', 'submittedAt'], ['Action']]) {
+      const th = element('th', key ? '' : label, { scope: 'col' });
+      if (key) {
+        const control = button(label, () => {
+          direction = sort === key ? -direction : 1;
+          sort = key;
+          update();
+        });
+        th.append(control);
+        sortHeaders[key] = { th, control, label };
+      }
+      headers.append(th);
+    }
+    head.append(headers);
+    const body = element('tbody');
+    table.append(head, body);
+    list.append(table);
+    const empty = element('div', '', { class: 'ycs-queue-empty' });
+    const footer = element('div', '', { class: 'ycs-queue-footer' });
+    const results = element('span', '', { role: 'status' });
+    const previous = button('Previous', () => { index--; render(); });
+    const next = button('Next', () => { index++; render(); });
+    footer.append(results, previous, next);
+    const inTab = (row, view) => view === 'all' || (view === 'completed') === (row.status === 'completed');
+    const rank = key => ({ submitted: 0, resubmitted: 1, inProgress: 2, delivering: 3, photosRequested: 4, purchased: 5 })[key] ?? 6;
+    const date = value => Date.parse(value) || 0;
+    const compareDate = (a, b) => !a || !b ? Number(!a) - Number(!b) : (a - b) * (sort ? direction : 1);
+    const update = () => { index = 0; render(); };
+    const render = () => {
+      const term = search.value.trim().toLowerCase();
+      const filtered = rows.filter(row => inTab(row, tab) &&
+        (!select.value || keyOf(row) === select.value || (select.value === 'inProgress' && ['delivering', 'resubmitted'].includes(keyOf(row)))) &&
+        (!term || [row.name, row.email].some(value => String(value || '').toLowerCase().includes(term))));
+      const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''));
+      filtered.sort((a, b) => (sort === 'name' ? direction * byName(a, b)
+        : sort === 'submittedAt' ? compareDate(date(a.submittedAt), date(b.submittedAt))
+        : tab === 'active' ? rank(keyOf(a)) - rank(keyOf(b)) || compareDate(date(a.submittedAt), date(b.submittedAt))
+        : 0) || byName(a, b) || String(a.customerId).localeCompare(String(b.customerId)));
+      const start = index * 25;
+      body.replaceChildren();
+      for (const row of filtered.slice(start, start + 25)) {
+        const key = keyOf(row);
+        const tr = element('tr');
+        const cell = element('th', '', { scope: 'row' });
+        cell.append(element('strong', row.name || 'Customer'));
+        if (row.email) cell.append(element('small', row.email));
+        const stateCell = element('td');
+        stateCell.append(element('span', labelOf(key), { 'data-review-state': key, class: 'ycs-queue-badge' }));
+        const action = element('td');
+        action.append(link(['inProgress', 'resubmitted'].includes(key) ? 'Continue Review' : 'View Review',
+          page + '&mode=admin&customer=' + encodeURIComponent(row.customerId)));
+        tr.append(cell, stateCell, element('td', date(row.submittedAt)
+          ? new Date(row.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '\u2014'), action);
+        body.append(tr);
+      }
+      const hasFilters = Boolean(term || select.value);
+      clear.hidden = !hasFilters;
+      empty.hidden = Boolean(filtered.length);
+      empty.replaceChildren(element('h2', hasFilters ? 'No matching reviews.' : tab === 'active' ? "You're all caught up."
+        : tab === 'completed' ? 'No completed reviews yet.' : 'No professional reviews yet.'),
+      element('p', hasFilters ? 'Try a different customer name, email address or status filter.'
+        : tab === 'active' ? 'There are no active professional reviews at this time.'
+        : tab === 'completed' ? 'Completed professional reviews will appear here.' : 'Professional reviews will appear here.'));
+      list.hidden = !filtered.length;
+      results.textContent = filtered.length ? 'Showing ' + (start + 1) + '\u2013' + Math.min(start + 25, filtered.length) + ' of ' + filtered.length + ' reviews' : '0 reviews';
+      previous.hidden = next.hidden = filtered.length <= 25;
+      previous.disabled = index === 0;
+      next.disabled = start + 25 >= filtered.length;
+      for (const [key, control] of Object.entries(buttons)) control.setAttribute('aria-pressed', String(tab === key));
+      for (const [key, control] of Object.entries(metrics)) control.setAttribute('aria-pressed', String(select.value === key));
+      for (const [key, { th, control, label }] of Object.entries(sortHeaders)) {
+        if (key === sort) th.setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
+        else th.removeAttribute('aria-sort');
+        control.textContent = label + (key === sort ? direction === 1 ? ' \u2191' : ' \u2193' : '');
+      }
+    };
+    for (const key of groups) {
+      const control = button('', () => {
+        if (select.value === key) select.value = '';
+        else { tab = key === 'completed' ? 'completed' : 'active'; select.value = key; }
+        update();
+      });
+      control.append(element('strong', String(count(key))), element('span', labelOf(key)));
+      metrics[key] = control;
+      summary.append(control);
+    }
+    for (const [key, label] of [['active', 'Active Reviews'], ['completed', 'Completed'], ['all', 'All Reviews']]) {
+      buttons[key] = button(label + ' (' + rows.filter(row => inTab(row, key)).length + ')', () => {
+        tab = key;
+        if (key !== 'all' && select.value && (key === 'completed') !== (select.value === 'completed')) select.value = '';
+        update();
+      });
+      tabs.append(buttons[key]);
+    }
+    search.addEventListener('input', update);
+    select.addEventListener('change', update);
+    toolbar.append(search, select, clear);
+    content.append(summary, tabs, toolbar, list, empty, footer);
     render();
   }
   let draftDirty = false;
@@ -600,7 +713,14 @@ export async function startProfessionalReview() {
       if (record?.notes) section('Anything else you shared').append(element('p', record.notes, { class: 'ycs-review-explanation' }));
       if (!admin && ['purchased', 'photosRequested'].includes(data.status)) showForm(data);
       else if (record?.analysis) analysisPanel(record.analysis);
-    } catch (error) { status.textContent = error.message; }
+    } catch (error) {
+      status.textContent = queue ? 'Professional reviews could not be loaded.' : error.message;
+      if (queue) {
+        const retry = element('button', 'Retry', { type: 'button', class: 'ycs-management-button' });
+        retry.addEventListener('click', () => { retry.remove(); refresh(); });
+        content.replaceChildren(retry);
+      }
+    }
   }
   await refresh();
 }
